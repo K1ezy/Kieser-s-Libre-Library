@@ -2,7 +2,6 @@ import unittest
 import asyncio
 import json
 from pathlib import Path
-import bcrypt
 
 from core.database.mongo_manager import mongo_db
 from tools.reset_dev_data import RESET_COLLECTIONS, PROTECTED_COLLECTIONS
@@ -85,18 +84,16 @@ class TestResetAndBootstrap(unittest.TestCase):
             self.assertEqual(admin_user.get("role"), "admin")
             self.assertEqual(admin_user.get("email"), "admin@nemsu.edu.ph")
             
-            # Verify password hash (supports LibreAdmin2026! or custom admin123)
+            # Verify a password hash exists without embedding a usable credential.
             hashed_pwd = admin_user.get("hashed_password")
-            is_valid = (
-                bcrypt.checkpw("LibreAdmin2026!".encode('utf-8'), hashed_pwd.encode('utf-8')) or
-                bcrypt.checkpw("admin123".encode('utf-8'), hashed_pwd.encode('utf-8'))
-            )
-            self.assertTrue(is_valid, "Password hash must match standard administrator password.")
+            self.assertIsInstance(hashed_pwd, str)
+            self.assertRegex(hashed_pwd, r"^\$2[aby]\$\d{2}\$")
 
         loop = asyncio.new_event_loop()
         try:
             loop.run_until_complete(verify_db())
         finally:
+            loop.run_until_complete(mongo_db.close())
             loop.close()
 
 if __name__ == '__main__':

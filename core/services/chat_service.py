@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 import string
@@ -202,7 +203,7 @@ class ChatService:
         target_max_chars = 7500 if is_broad else 3500
 
         # 3. Query ChromaDB with full candidate list
-        primary_chunks = tars_archive.search_with_metadata(
+        primary_chunks = await asyncio.to_thread(tars_archive.search_with_metadata,
             query=normalized_query,
             top_k=top_k,
             filter_source=candidate_sources[0] if candidate_sources else focus_book_title,
@@ -216,7 +217,7 @@ class ChatService:
 
         # For broad/summary inquiries on focused documents, fetch introductory narrative chunks
         if is_broad and (candidate_ids or candidate_sources):
-            intro_chunks = tars_archive.get_book_intro_chunks(
+            intro_chunks = await asyncio.to_thread(tars_archive.get_book_intro_chunks,
                 book_id=candidate_ids[0] if candidate_ids else None,
                 candidate_sources=candidate_sources,
                 limit=4,
@@ -246,7 +247,10 @@ class ChatService:
         if not primary_chunks and not evidence_blocks:
             return "", []
 
-        expanded_chunks = self._expand_adjacent_chunks(primary_chunks, max_chars=target_max_chars) if primary_chunks else []
+        expanded_chunks = (
+            await asyncio.to_thread(self._expand_adjacent_chunks, primary_chunks, max_chars=target_max_chars)
+            if primary_chunks else []
+        )
 
         for item in expanded_chunks:
             meta = item.get("metadata") or {}

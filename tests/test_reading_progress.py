@@ -1,5 +1,6 @@
 import unittest
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import MagicMock, AsyncMock, patch
 from fastapi import FastAPI
 import httpx
@@ -82,6 +83,41 @@ class TestReadingProgressRepository(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(res)
         self.mock_db['reading_progress'].update_one.assert_not_called()
 
+    @patch('core.services.user_telemetry.telemetry_engine')
+    async def test_stale_progress_still_records_real_view_once(self, mock_telemetry):
+        self.mock_db['reading_progress'].find_one = AsyncMock(return_value={
+            'last_read_at': 1790000100.0, 'current_page': 50,
+        })
+        self.mock_db['reading_progress'].update_one = AsyncMock()
+        res = await self.repo.save_reading_progress(
+            user_id='student', book_id='book-a', current_page=5, total_pages=100,
+            client_timestamp=1790000050.0, viewed_pages=[5],
+        )
+        self.assertTrue(res)
+        self.mock_db['reading_progress'].update_one.assert_not_called()
+        mock_telemetry.record_viewed_pages.assert_called_once_with('student', 'book-a', 100, [5])
+
+    @patch('core.services.user_telemetry.telemetry_engine')
+    async def test_status_and_preference_saves_do_not_emit_views(self, mock_telemetry):
+        self.mock_db['reading_progress'].find_one = AsyncMock(return_value=None)
+        self.mock_db['reading_progress'].update_one = AsyncMock()
+        await self.repo.save_reading_progress(
+            user_id='student', book_id='book-a', current_page=100, total_pages=100,
+            status='completed', theme='sepia',
+        )
+        self.assertIsNone(mock_telemetry.record_reading_activity.call_args.kwargs['viewed_pages'])
+        mock_telemetry.record_viewed_pages.assert_not_called()
+
+
+class TestNativeReaderViews(unittest.IsolatedAsyncioTestCase):
+    async def test_scroll_records_visible_location_even_when_progress_is_unchanged(self):
+        reader = BookReader(book_id='book-a', current_page=5, total_pages=9, user_id='student')
+        reader.record_native_view = AsyncMock()
+        reader.save_progress = AsyncMock()
+        await reader.handle_scroll(SimpleNamespace(vertical_percentage=0.5))
+        reader.record_native_view.assert_awaited_once_with(5)
+        reader.save_progress.assert_not_awaited()
+
 
 class TestReadingProgressAPI(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -115,6 +151,26 @@ class TestReadingProgressAPI(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["progress_percent"], 10.0)
         self.assertEqual(data["cfi"], "epubcfi(/6/14[ch2]!/4/2:0)")
         mock_mongo.save_reading_progress.assert_called_once()
+
+    @patch('core.external_api.progress_router.mongo_db')
+    async def test_api_accepts_batched_views_and_ignores_invalid_locations(self, mock_mongo):
+        mock_mongo.save_reading_progress = AsyncMock(return_value=True)
+        mock_mongo.update_book_reading_status = AsyncMock(return_value=True)
+        res = await self.client.post('/api/progress/sync', json={
+            'book_id': 'book_108', 'user_id': 'student', 'current_page': 50,
+            'total_pages': 100, 'viewed_pages': [1, 50, 50, 101],
+        })
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(mock_mongo.save_reading_progress.call_args.kwargs['viewed_pages'], [1, 50])
+
+    @patch('core.external_api.progress_router.mongo_db')
+    async def test_api_rejects_oversized_view_batch(self, mock_mongo):
+        res = await self.client.post('/api/progress/sync', json={
+            'book_id': 'book_108', 'user_id': 'student', 'current_page': 1,
+            'total_pages': 1000, 'viewed_pages': list(range(1, 130)),
+        })
+        self.assertEqual(res.status_code, 422)
+        mock_mongo.save_reading_progress.assert_not_called()
 
     @patch('core.external_api.progress_router.mongo_db')
     async def test_api_sync_backward_navigation(self, mock_mongo):

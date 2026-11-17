@@ -4,6 +4,7 @@ import time
 from typing import Optional
 
 from core.database.mongo_manager import mongo_db
+from core.config import settings
 from core.ai_engine.llm_engine import tars_engine
 from core.ai_engine.rag_pipeline import tars_archive
 from core.services.background_indexer import get_background_indexer
@@ -24,15 +25,17 @@ async def _background_ai_warmup() -> None:
         await asyncio.to_thread(tars_archive.ensure_initialized)
         logger.info(f"[Startup] TARS ChromaDB & BM25 cache verified in {time.time() - t0:.3f}s.")
 
-        # Ensure LLM DB configuration is synced
-        await asyncio.to_thread(tars_engine.ensure_loaded)
-        logger.info(f"[Startup] TARS LLM Engine ready in {time.time() - t0:.3f}s.")
+        # Loading a local model can compete with active clients for CPU and RAM.
+        if settings.AI_WARMUP_ON_STARTUP:
+            await asyncio.to_thread(tars_engine.ensure_loaded)
+            logger.info(f"[Startup] TARS LLM Engine ready in {time.time() - t0:.3f}s.")
 
-        # Non-blocking background worker: checks if any books are unindexed and queues them quietly
-        books_col = mongo_db.db["books"] if mongo_db.db is not None else None
-        indexer = get_background_indexer(tars_archive, books_col)
-        indexer.start_non_blocking()
-        logger.info("[Startup] Non-blocking background indexer started successfully.")
+        # Bulk embedding is opt-in on a shared local server; staff can re-index in Admin.
+        if settings.AUTO_INDEX_ON_STARTUP:
+            books_col = mongo_db.db["books"] if mongo_db.db is not None else None
+            indexer = get_background_indexer(tars_archive, books_col)
+            indexer.start_non_blocking()
+            logger.info("[Startup] Background indexer started.")
     except Exception as exc:
         logger.warning(f"[Startup] Background AI warm-up note: {exc}")
 

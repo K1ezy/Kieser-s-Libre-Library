@@ -148,7 +148,7 @@
             }
         }
         // If no search input is found on the current page, navigate to /books
-        window.location.href = '/books';
+        window.open('/books', '_self');
         return true;
     }
 
@@ -367,35 +367,35 @@
                 return;
             } else if (key === 'h') {
                 e.preventDefault();
-                window.location.href = '/';
+                window.open('/', '_self');
                 return;
             } else if (key === 'b') {
                 e.preventDefault();
-                window.location.href = '/books';
+                window.open('/books', '_self');
                 return;
             } else if (key === 'c') {
                 e.preventDefault();
-                window.location.href = '/chat';
+                window.open('/chat', '_self');
                 return;
             } else if (key === 'p') {
                 e.preventDefault();
-                window.location.href = '/planner';
+                window.open('/planner', '_self');
                 return;
             } else if (key === 's') {
                 e.preventDefault();
-                window.location.href = '/summarizer';
+                window.open('/summarizer', '_self');
                 return;
             } else if (key === 'u') {
                 e.preventDefault();
-                window.location.href = '/upload';
+                window.open('/upload', '_self');
                 return;
             } else if (key === 'a') {
                 e.preventDefault();
-                window.location.href = '/admin';
+                window.open('/admin', '_self');
                 return;
             } else if (key === 'r') {
                 e.preventDefault();
-                window.location.href = '/profile';
+                window.open('/profile', '_self');
                 return;
             }
         }

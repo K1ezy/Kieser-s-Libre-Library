@@ -49,12 +49,14 @@ class BookCollection:
             'format_filter': 'All',
             'shelf_filter': 'All',
             'author_filter': 'All',
+            'campus_filter': 'All',
             'status_tab': 'all',  # 'all', 'favorites', 'reading', 'want_to_read', 'completed'
         }
 
         self.unique_formats = ['All', 'PDF', 'EPUB', 'DOCX', 'PPTX', 'TXT']
         self.unique_shelves = ['All']
         self.unique_authors = ['All']
+        self.unique_campuses = ['All']
 
         # UI References
         self.grid_container = None
@@ -63,6 +65,7 @@ class BookCollection:
         self.format_select = None
         self.shelf_select = None
         self.author_select = None
+        self.campus_select = None
         self.sort_select = None
         self.search_input = None
         self.active_filter_summary = None
@@ -75,6 +78,7 @@ class BookCollection:
         self.state['format_filter'] = 'All'
         self.state['shelf_filter'] = 'All'
         self.state['author_filter'] = 'All'
+        self.state['campus_filter'] = 'All'
         self.state['sort_by'] = 'Newest'
         self.state['status_tab'] = 'all'
         if self.search_input:
@@ -85,6 +89,8 @@ class BookCollection:
             self.shelf_select.value = 'All'
         if self.author_select:
             self.author_select.value = 'All'
+        if self.campus_select:
+            self.campus_select.value = 'All'
         if self.sort_select:
             self.sort_select.value = 'Newest'
         self.render_status_tabs()
@@ -99,7 +105,8 @@ class BookCollection:
         catalog_proj = {
             "_id": 0, "id": 1, "title": 1, "display_author": 1, "authors": 1,
             "file_type": 1, "formats": 1, "cover_image": 1, "custom_shelf": 1,
-            "added_at": 1, "created_at": 1, "is_favorite": 1
+            "added_at": 1, "created_at": 1, "is_favorite": 1,
+            "source_campus": 1,
         }
 
         try:
@@ -125,7 +132,9 @@ class BookCollection:
             # Extract distinct shelves
             shelves = set()
             authors = set()
+            campuses = set()
             for b in self.books:
+                campuses.add(b.get('source_campus') or 'Campus not specified')
                 s = b.get('custom_shelf')
                 if s and isinstance(s, str) and s.strip():
                     shelves.add(s.strip())
@@ -138,6 +147,7 @@ class BookCollection:
 
             self.unique_shelves = ['All'] + sorted(list(shelves))
             self.unique_authors = ['All'] + sorted(list(authors))
+            self.unique_campuses = ['All'] + sorted(campuses)
 
             if self.shelf_select:
                 self.shelf_select.options = self.unique_shelves
@@ -150,6 +160,12 @@ class BookCollection:
                 if self.author_select.value not in self.unique_authors:
                     self.author_select.value = 'All'
                 self.author_select.update()
+
+            if self.campus_select:
+                self.campus_select.options = self.unique_campuses
+                if self.campus_select.value not in self.unique_campuses:
+                    self.campus_select.value = 'All'
+                self.campus_select.update()
 
             self.render_status_tabs()
             self.apply_filters_and_sort()
@@ -255,6 +271,13 @@ class BookCollection:
                 if author in str(b.get('display_author', '')) or author in str(b.get('authors', ''))
             ]
 
+        campus = self.state['campus_filter']
+        if campus != 'All':
+            temp_list = [
+                b for b in temp_list
+                if (b.get('source_campus') or 'Campus not specified') == campus
+            ]
+
         # 6. Safe Sorting (Guaranteed no datetime vs float TypeErrors)
         sort_mode = self.state['sort_by']
         if sort_mode == 'Newest':
@@ -280,6 +303,7 @@ class BookCollection:
                 self.state['format_filter'] != 'All' or
                 self.state['shelf_filter'] != 'All' or
                 self.state['author_filter'] != 'All' or
+                self.state['campus_filter'] != 'All' or
                 self.state['sort_by'] != 'Newest' or
                 self.state['status_tab'] != 'all'
             )
@@ -309,11 +333,8 @@ class BookCollection:
                 with ui.column().classes('col-span-full items-center justify-center py-16 text-center'):
                     ui.icon('menu_book', size='3.5em').classes('text-slate-300 mb-2')
                     ui.label("No books found matching this filter").classes('text-base font-bold text-slate-500')
-                    ui.button('Reset Filters', on_click=lambda: (
-                        self.state.update({'search_term': '', 'format_filter': 'All', 'shelf_filter': 'All', 'author_filter': 'All', 'status_tab': 'all'}),
-                        self.render_status_tabs(),
-                        self.apply_filters_and_sort()
-                    )).props('flat color=indigo size=sm').classes('mt-2 font-bold')
+                    ui.button('Reset Filters', on_click=self.reset_filters)\
+                        .props('flat color=indigo size=sm').classes('mt-2 font-bold')
                 return
 
             can_delete = get_current_user_role() in ('admin', 'librarian')
@@ -421,8 +442,8 @@ class BookCollection:
                 # 2. Reading Status Tabs
                 self.status_tab_container = ui.row().classes('w-full mobile-scroll-row flex-nowrap sm:flex-wrap gap-2 sm:gap-2.5 items-center py-1.5 pb-2')
 
-                # 3. Filter Controls: 4 Columns with Clean Micro-Headers (eliminates duplicate label rendering)
-                with ui.grid().classes('w-full grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 pt-3 border-t border-slate-100'):
+                # 3. Catalog filters
+                with ui.grid().classes('w-full grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 pt-3 border-t border-slate-100'):
                     
                     # Column 1: Format
                     with ui.column().classes('gap-1 w-full'):
@@ -451,7 +472,17 @@ class BookCollection:
                                   on_change=lambda e: (self.state.update({'author_filter': e.value}), self.apply_filters_and_sort())) \
                             .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
 
-                    # Column 4: Sort By
+                    # Column 4: Source Campus
+                    with ui.column().classes('gap-1 w-full'):
+                        with ui.row().classes('items-center gap-1.5 px-0.5'):
+                            ui.icon('location_on', size='14px').classes('text-indigo-600')
+                            ui.label('Source Campus').classes('text-[11px] font-bold text-slate-500 uppercase tracking-wider')
+                        self.campus_select = ui.select(
+                            self.unique_campuses, value='All',
+                            on_change=lambda e: (self.state.update({'campus_filter': e.value}), self.apply_filters_and_sort()),
+                        ).props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
+
+                    # Column 5: Sort By
                     with ui.column().classes('gap-1 w-full'):
                         with ui.row().classes('items-center gap-1.5 px-0.5'):
                             ui.icon('swap_vert', size='14px').classes('text-indigo-600')

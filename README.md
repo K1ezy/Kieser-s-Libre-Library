@@ -35,7 +35,7 @@ Engineered to resolve traditional operational bottlenecks of university librarie
 1. **Multi-Format Academic Ingestion & Reading**: High-fidelity support for PDF, EPUB, DOCX, PPTX, TXT, and Markdown with dedicated in-browser viewers (PDF.js, EPUB.js), 4-theme appearance engine (Light, Warm Sepia, Slate Dark, OLED Black), persistent CFI & page progress synchronization, and contextual next-action workflows.
 2. **Interactive Highlighting & Study Notes Drawer**: 4-color pastel highlighters (Yellow, Green, Blue, Pink), inline sticky note composer, citation copy, floating in-reader TARS AI Socratic explainer, and aggregated slide-out study drawer with 1-click Markdown study guide export.
 3. **Autonomous Local AI Companion (TARS)**: 100% private, on-premise Retrieval-Augmented Generation (RAG) powered by ChromaDB vector embeddings and local Qwen 2.5 3B Instruct weights (`qwen2.5-3b-instruct-q4_k_m.gguf`) with 100% CUDA GPU offloading—ensuring zero student data leakage to external cloud APIs (complying with RA 10173 Philippine Data Privacy Act).
-4. **Resilient LLM Inference Engine**: Multi-provider runtime with bounded concurrency queuing (`MAX_LOCAL_QUEUE_DEPTH = 4`), 45-second lock acquisition timeouts, automatic fallback to configured OpenAI-compatible endpoints during load spikes, and client disconnect cancellation via `asyncio.CancelledError`.
+4. **Resilient LLM Inference Engine**: Multi-provider runtime that runs local model calls off the UI event loop and serializes access to one local model instance. The configured remote provider uses asynchronous HTTP requests.
 5. **Hybrid Vector & Lexical RAG Pipeline**: Thread-safe $O(1)$ `OrderedDict` LRU and TTL caching, lexical keyword overlap boosting combined with dense neural embeddings, and precise page/section citation attribution.
 6. **Hardened Ingestion Pipeline**: Binary magic-byte header validation (`%PDF-`, `PK\x03\x04`), 100 MB upload ceiling, strict Pydantic v2 metadata validation, and one-click recovery of unindexed documents from the Admin Console.
 7. **Contactless QR Attendance Gate with Role-Based Privacy Shield**: Sub-second camera QR/barcode scanner with styled standby viewport, latency badge ($< 0.2\text{s}$), tactile purpose-of-visit chips, dwell duration tracking, year levels, and institutional FM-LIBS-009 compliant CSV exports. Daily visitor ledgers and audit exports are strictly restricted to `admin` and `librarian` roles under RA 10173 data privacy rules, while students enjoy a dedicated fast pass scanner and personal digital QR pass.
@@ -161,7 +161,7 @@ graph TD
 
 ### 2. 🤖 TARS AI Librarian & RAG Pipeline ([`/chat`](ui/pages/chat.py))
 * **100% Offline & Private**: Zero cloud dependency; inference executes locally using quantized Qwen 2.5 3B Instruct weights (`qwen2.5-3b-instruct-q4_k_m.gguf`) via `llama-cpp-python` with 100% CUDA GPU offloading for instant ~3–5s responses.
-* **Bounded Concurrency & Failover**: Managed queue depth (`MAX_LOCAL_QUEUE_DEPTH = 4`), 45-second lock acquisition timeout, automatic failover to configured cloud/OpenAI endpoints, and immediate cancellation when tabs close.
+* **Local AI Concurrency**: Local model calls wait for a single model instance while the UI and other requests remain responsive. Cancellation is checked between generated tokens.
 * **Hybrid Lexical & Vector Search**: Queries dense vector embeddings while computing dynamic keyword overlap boosts for precise factual recall.
 * **Citation Chips**: Every AI response references exact document sources and page passages.
 * **Socratic Teaching Mode**: Toggles between direct answers and thought-provoking guided inquiry for active student learning.
@@ -330,7 +330,7 @@ The user interface was built strictly adhering to **10 Foundational Human-Comput
 
 | Subsystem | Optimization Technique | Measured Performance Impact |
 | :--- | :--- | :--- |
-| **Bounded LLM Queue & Concurrency** | `asyncio.Semaphore(4)` queue with 45s acquisition timeout and auto-failover to cloud endpoint. | Prevents out-of-memory GPU/CPU crashes under heavy concurrent reader traffic. |
+| **Local LLM Concurrency** | Local generation runs in a worker thread with serialized model access and configurable CPU thread limits. | Keeps other clients' page and WebSocket work responsive while AI requests wait. |
 | **RAG LRU Cache & TTL** | Thread-safe `OrderedDict` $O(1)$ LRU cache (256 max entries, 180s TTL) with instant invalidation on writes. | Repeated semantic search queries resolve in **$< 0.1\text{ms}$** without calling vector models. |
 | **Hybrid Search Re-Ranking** | Combined cosine similarity distance with dynamic term-overlap lexical boost (`_compute_lexical_boost`). | Significantly improves precision for technical terms and acronyms in academic textbooks. |
 | **File Header Magic-Byte Verification** | Enforces `%PDF-` and `PK\x03\x04` binary headers alongside a 100 MB ceiling. | Completely blocks file spoofing, directory traversal, and server resource exhaustion. |
@@ -577,6 +577,22 @@ Libre-Library/
    python main.py
    ```
    *The application will launch at `http://localhost:8080`.*
+
+   Each new browser tab, browser/PWA launch, or page reload starts at the sign-in form. A saved NiceGUI cookie or unexpired JWT never opens a protected page by itself. Navigation within an authenticated tab continues normally; opening Libre-Library again revokes the shared login in other tabs. A protected direct link returns to its requested page after sign-in. Keep new protected routes behind `require_page_auth()` in `main.py`; CI runs both route tests and a Chromium browser check for this rule.
+
+#### Five people on the same local network (free)
+
+Run one Libre-Library instance on the host computer, with MongoDB on that same host. Other devices must open `http://HOST_IPV4:8080` using the host's LAN IPv4 address from `ipconfig`; `localhost` on a second device points to that second device. Allow the Python server through the Windows firewall on the **Private** network. A wired host connection or a stable 5 GHz Wi-Fi network is preferable. Keep the host awake while people are using the library.
+
+The shared-server defaults leave CPU capacity for the UI: automatic bulk indexing and local-model warmup are off, local model generation uses at most four CPU threads, and a second launch will not kill the running server. Existing search vectors remain available. Newly added or unindexed books need **Admin → Re-index Failed / Unindexed Books** during an off-hours maintenance window; the local audit found 41 catalog books without matching vectors. If the host has spare capacity and you want automatic maintenance, set `AUTO_INDEX_ON_STARTUP=true` or `AI_WARMUP_ON_STARTUP=true` in `.env` and restart once. Leave `RELOAD=false` for shared use.
+
+From the host, run a repeatable five-client check. It holds five WebSocket connections open for 30 seconds while sending page requests:
+
+```powershell
+.venv\Scripts\python.exe -m tools.check_lan_capacity --url http://127.0.0.1:8080
+```
+
+This probe checks concurrent page requests and short-lived WebSocket stability. It does not measure Wi-Fi reliability or simultaneous AI answers. Local AI requests share one model and may wait in line; the catalog, reader, and other users should remain responsive while an answer is generated.
 
 ---
 

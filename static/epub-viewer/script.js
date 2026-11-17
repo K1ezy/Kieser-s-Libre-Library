@@ -29,11 +29,12 @@
 
     let book = null;
     let rendition = null;
-    let isRestoring = Boolean(initialCfi || (initialPage > 1));
     let lastNotifiedCfi = initialCfi || null;
     let lastNotifiedPage = initialPage;
     let saveDebounceTimer = null;
     let pendingSavePayload = null;
+    const pendingViewedPages = new Set();
+    const viewedThisSession = new Set();
 
     // 2. Global Reader Utilities
     function showToast(msg) {
@@ -72,7 +73,11 @@
             } catch (err) {}
         },
 
-        scheduleSave(payload) {
+        scheduleSave(payload, viewedPage = null) {
+            if (viewedPage !== null && !viewedThisSession.has(viewedPage)) {
+                viewedThisSession.add(viewedPage);
+                pendingViewedPages.add(viewedPage);
+            }
             pendingSavePayload = {
                 ...payload,
                 theme: window.ThemeManager.currentTheme,
@@ -86,12 +91,19 @@
 
         async persistReadingProgress(payload) {
             if (!payload || !payload.book_id) return;
+            const viewedPages = [...pendingViewedPages].slice(0, 128);
             try {
-                await fetch('/api/progress/sync', {
+                const response = await fetch('/api/progress/sync', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({ ...payload, viewed_pages: viewedPages })
                 });
+                if (!response.ok || (await response.json()).status !== 'ok') throw new Error('Progress sync failed');
+                viewedPages.forEach(page => pendingViewedPages.delete(page));
+                if (pendingSavePayload === payload) {
+                    if (pendingViewedPages.size) this.scheduleSave(payload);
+                    else pendingSavePayload = null;
+                }
             } catch (err) {
                 console.error("[EPUB Progress] Persist error:", err);
             }
@@ -99,11 +111,15 @@
 
         flushPendingSave() {
             if (!pendingSavePayload) return;
-            const data = JSON.stringify(pendingSavePayload);
-            if (navigator.sendBeacon) {
-                navigator.sendBeacon('/api/progress/sync', new Blob([data], { type: 'application/json' }));
-            } else {
-                fetch('/api/progress/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: data, keepalive: true });
+            if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+            const pages = [...pendingViewedPages];
+            for (let i = 0; i < Math.max(1, pages.length); i += 128) {
+                const data = JSON.stringify({ ...pendingSavePayload, viewed_pages: pages.slice(i, i + 128) });
+                if (navigator.sendBeacon) {
+                    navigator.sendBeacon('/api/progress/sync', new Blob([data], { type: 'application/json' }));
+                } else {
+                    fetch('/api/progress/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: data, keepalive: true });
+                }
             }
             pendingSavePayload = null;
         }
@@ -232,7 +248,7 @@
 
         if (initialCfi) {
             rendition.display(initialCfi).catch(() => rendition.display());
-        } else {
+        } else if (initialPage <= 1) {
             rendition.display();
         }
 
@@ -270,13 +286,17 @@
         // Instant Spine / Lazy CFI Restoration (Non-blocking)
         book.ready.then(() => {
             const spineLen = (book.spine && book.spine.length) || (book.spine && book.spine.spineItems && book.spine.spineItems.length) || (book.spine && book.spine.items && book.spine.items.length) || 0;
-            if (isRestoring && !initialCfi && initialPage > 1 && totalPages > 1 && spineLen > 0) {
+            if (!initialCfi && initialPage > 1 && totalPages > 1 && spineLen > 0) {
                 const fraction = Math.max(0, Math.min(1, (initialPage - 1) / (totalPages - 1)));
                 const spineIdx = Math.min(spineLen - 1, Math.floor(fraction * spineLen));
                 const item = book.spine.get ? book.spine.get(spineIdx) : (book.spine.spineItems ? book.spine.spineItems[spineIdx] : null);
                 if (item && item.href) {
-                    rendition.display(item.href).catch(() => {});
+                    rendition.display(item.href).catch(() => rendition.display());
+                } else {
+                    rendition.display();
                 }
+            } else if (!initialCfi && initialPage > 1) {
+                rendition.display();
             }
 
             // Generate precise CFI locations asynchronously during idle time without blocking UI
@@ -315,14 +335,7 @@
 
             ProgressSync.updateHud(curPage, totalPages, pctInt, curCfi);
 
-            if (isRestoring) {
-                isRestoring = false;
-                lastNotifiedCfi = curCfi;
-                lastNotifiedPage = curPage;
-                return;
-            }
-
-            if (curCfi === lastNotifiedCfi && curPage === lastNotifiedPage) return;
+            if (curCfi === lastNotifiedCfi && curPage === lastNotifiedPage && viewedThisSession.has(curPage)) return;
 
             lastNotifiedCfi = curCfi;
             lastNotifiedPage = curPage;
@@ -336,7 +349,7 @@
                 cfi: curCfi,
                 status: (curPage >= totalPages && totalPages > 1) ? 'completed' : 'reading',
                 client_timestamp: Date.now() / 1000
-            });
+            }, curPage);
         });
 
         const nextBtn = document.getElementById('next');

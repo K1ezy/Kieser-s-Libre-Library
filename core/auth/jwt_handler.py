@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
+import secrets
 from jose import JWTError, jwt
 from nicegui import app
 from core.config import settings
@@ -46,19 +47,29 @@ def is_user_authenticated() -> bool:
         return False
     return True
 
-def set_user_session(user: dict, token: str):
+def set_user_session(user: dict, token: str) -> str:
     """
     Sets user authentication details in app.storage.user.
     Preserves theme and client preferences.
     """
+    from nicegui import context
+
+    tab_id = context.client.tab_id
+    if not tab_id:
+        raise RuntimeError('A connected browser tab is required to sign in')
+    grant = secrets.token_urlsafe(32)
     app.storage.user.update({
         'token': token,
+        'auth_tab_id': tab_id,
+        'auth_grant': grant,
         'user_id': user.get('id'),
         'role': user.get('role', 'user'),
         'username': user.get('username', ''),
         'avatar_url': user.get('avatar_url') or '',
         'cover_url': user.get('cover_url') or '',
         'name': user.get('name') or user.get('username', ''),
+        'program': user.get('program') or '',
+        'department': user.get('department') or '',
     })
     uid = user.get('id')
     if uid:
@@ -67,14 +78,34 @@ def set_user_session(user: dict, token: str):
             telemetry_engine.record_session_login(str(uid))
         except Exception:
             pass
+    return grant
 
 def clear_user_session():
     """
     Safely clears authentication credentials from user storage while preserving
     client session state.
     """
-    for key in ['token', 'user_id', 'role', 'username', 'avatar_url', 'cover_url', 'name']:
+    had_credentials = bool(app.storage.user.get('token') or app.storage.user.get('auth_grant'))
+    for key in ['token', 'auth_tab_id', 'auth_grant', 'user_id', 'role', 'username', 'avatar_url', 'cover_url', 'name', 'program', 'department']:
         app.storage.user.pop(key, None)
+    if not had_credentials:
+        return
+    # A new browser visit revokes the shared login for every open tab.
+    try:
+        from nicegui import context
+        from nicegui.client import Client
+
+        current = context.client
+        session_id = current.request.session.get('id')
+        if not session_id:
+            return
+        for client in list(Client.instances.values()):
+            if (client is not current and client.tab_id != current.tab_id
+                    and client.has_socket_connection
+                    and client.request.session.get('id') == session_id):
+                client.open('/login')
+    except (RuntimeError, KeyError, AttributeError):
+        pass
 
 def get_current_user_info() -> Dict[str, Any]:
     """Returns basic auth info for the currently logged in user."""

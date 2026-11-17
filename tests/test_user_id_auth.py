@@ -122,6 +122,7 @@ class TestUserIdAuthIntegration(unittest.IsolatedAsyncioTestCase):
             await mongo_db.db['users'].delete_many(
                 {"id": {"$in": self.created_test_user_ids}}
             )
+        await mongo_db.close()
 
     async def test_sequence_seeding_and_annual_rollover(self):
         """Verifies annual counter seeding from existing accounts and clean year rollover."""

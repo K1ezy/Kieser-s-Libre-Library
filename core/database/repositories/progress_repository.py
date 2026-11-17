@@ -26,7 +26,8 @@ class ProgressRepository(BaseRepository):
         theme: Optional[str] = None,
         font_size: Optional[int] = None,
         font_family: Optional[str] = None,
-        line_height: Optional[float] = None
+        line_height: Optional[float] = None,
+        viewed_pages: Optional[List[int]] = None,
     ) -> bool:
         """Saves persistent reading position, percentage, CFI, and state for a user."""
         if self.db is None or not user_id or not book_id: return False
@@ -35,6 +36,12 @@ class ProgressRepository(BaseRepository):
             existing = await self.db['reading_progress'].find_one({"user_id": user_id, "book_id": book_id})
             if existing and existing.get("last_read_at", 0) > req_time + 1.0:
                 logger.warning(f"Discarding stale reading progress update for user={user_id}, book={book_id}")
+                if viewed_pages:
+                    try:
+                        from core.services.user_telemetry import telemetry_engine
+                        telemetry_engine.record_viewed_pages(user_id, book_id, total_pages, viewed_pages)
+                    except Exception as te_err:
+                        logger.debug(f"Telemetry recording skipped: {te_err}")
                 return True
 
             if progress_percent is not None:
@@ -88,7 +95,7 @@ class ProgressRepository(BaseRepository):
                     book_id=book_id,
                     current_page=current_page,
                     total_pages=total_pages,
-                    pages_delta=1
+                    viewed_pages=viewed_pages,
                 )
             except Exception as te_err:
                 logger.debug(f"Telemetry recording skipped: {te_err}")

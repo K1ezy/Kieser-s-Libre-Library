@@ -54,6 +54,25 @@ class BookReader:
         self.doc_card = None
         self.save_lock = asyncio.Lock()
         self._initial_saved = False
+        self._viewed_native_pages: set[int] = set()
+
+    async def record_native_view(self, page: int) -> None:
+        """Count a native-document location only after it reaches the reader view."""
+        if not self.user_id or page in self._viewed_native_pages:
+            return
+        self._viewed_native_pages.add(page)
+        try:
+            from core.services.user_telemetry import telemetry_engine
+            await asyncio.to_thread(
+                telemetry_engine.record_viewed_pages,
+                self.user_id,
+                self.book_id,
+                self.total_pages,
+                [page],
+            )
+        except Exception as err:
+            self._viewed_native_pages.discard(page)
+            logger.debug(f"Native page view recording skipped: {err}")
 
     def find_content_file(self) -> bool:
         """Security: Validates identifier and searches for supported format in book folder."""
@@ -270,6 +289,7 @@ class BookReader:
         pct = getattr(e, 'vertical_percentage', None)
         if pct is not None:
             calculated_p = max(1, min(self.total_pages, round(pct * (self.total_pages - 1)) + 1))
+            await self.record_native_view(calculated_p)
             if calculated_p != self.current_page:
                 await self.save_progress(calculated_p)
 
@@ -650,7 +670,7 @@ class BookReader:
             elif self.file_type == 'pdf':
                 encoded_highlight = f"&highlight={urllib.parse.quote(self.highlight)}" if self.highlight else ""
                 viewer_path = (
-                    f"/static/pdf-viewer/index.html?v=2.0.3&file={self.file_url}"
+                    f"/static/pdf-viewer/index.html?v=2.0.4&file={self.file_url}"
                     f"&book_id={self.book_id}&user_id={self.user_id}"
                     f"&page={self.current_page}&total={self.total_pages}{encoded_highlight}"
                 )
@@ -661,7 +681,7 @@ class BookReader:
             elif self.file_type == 'epub':
                 quoted_cfi = urllib.parse.quote(self.saved_cfi) if self.saved_cfi else ""
                 viewer_path = (
-                    f"/static/epub-viewer/index.html?file={self.file_url}"
+                    f"/static/epub-viewer/index.html?v=2.0.4&file={self.file_url}"
                     f"&book_id={self.book_id}&user_id={self.user_id}"
                     f"&cfi={quoted_cfi}&page={self.current_page}&total={self.total_pages}"
                 )
@@ -727,6 +747,9 @@ class BookReader:
                         ui.timer(0.4, lambda: self.scroll_area.scroll_to(percent=target_pct), once=True)
                 except Exception as e:
                     ui.notify(f"Error reading text: {e}", type='negative')
+
+        if found and self.scroll_area and self.current_page == 1:
+            await self.record_native_view(1)
 
 
 async def reader_page(

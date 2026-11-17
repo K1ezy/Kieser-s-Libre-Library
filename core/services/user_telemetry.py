@@ -1,6 +1,7 @@
 import datetime
 import math
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Optional, List, Dict
 from nicegui import ui
@@ -12,11 +13,16 @@ TELEMETRY_CSS = """
 /* Responsive 53-Week Grid that fits 100% of the card with NO scrollbar on desktop */
 .libre-heatmap-grid {
     display: grid;
-    grid-template-columns: 28px repeat(var(--weeks-count, 53), minmax(0, 1fr));
     gap: 3px;
     width: 100%;
     min-width: 620px;
     align-items: center;
+}
+.libre-heatmap-grid[data-weeks="53"] {
+    grid-template-columns: 28px repeat(53, minmax(0, 1fr)) !important;
+}
+.libre-heatmap-grid[data-weeks="54"] {
+    grid-template-columns: 28px repeat(54, minmax(0, 1fr)) !important;
 }
 
 /* Crisp GitHub-accurate Emerald & Indigo Color Scales */
@@ -127,10 +133,15 @@ class UserTelemetryEngine:
             self.db_path = str(db_path)
         self._ensure_schema()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         conn = sqlite3.connect(self.db_path, timeout=5.0)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _ensure_schema(self) -> None:
         with self._connect() as conn:
@@ -159,6 +170,20 @@ class UserTelemetryEngine:
             conn.execute("""
                 CREATE INDEX IF NOT EXISTS idx_telemetry_user_date
                 ON user_daily_telemetry (user_id, activity_date)
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS user_viewed_pages (
+                    user_id TEXT NOT NULL,
+                    book_id TEXT NOT NULL,
+                    activity_year INTEGER NOT NULL,
+                    page_number INTEGER NOT NULL,
+                    first_viewed_date TEXT NOT NULL,
+                    PRIMARY KEY (user_id, book_id, activity_year, page_number)
+                )
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_viewed_pages_user_date
+                ON user_viewed_pages (user_id, first_viewed_date)
             """)
 
     @staticmethod
@@ -223,9 +248,9 @@ class UserTelemetryEngine:
         book_id: str,
         current_page: int,
         total_pages: int,
-        pages_delta: int = 1,
+        viewed_pages: Optional[List[int]] = None,
     ) -> None:
-        """Records real book reading progress and automatically marks books finished at >=100%."""
+        """Records book progress and any reader-confirmed locations shown on screen."""
         if not user_id or not book_id:
             return
         tz_ph = datetime.timezone(datetime.timedelta(hours=8))
@@ -251,19 +276,46 @@ class UserTelemetryEngine:
             conn.execute(
                 """
                 INSERT INTO user_daily_telemetry (user_id, activity_date, login_count, pages_read, books_touched, last_seen_at)
-                VALUES (?, ?, 1, ?, 1, ?)
+                VALUES (?, ?, 1, 0, 1, ?)
                 ON CONFLICT(user_id, activity_date) DO UPDATE SET
-                    pages_read = user_daily_telemetry.pages_read + ?,
                     books_touched = user_daily_telemetry.books_touched + 1,
                     last_seen_at = excluded.last_seen_at
                 """,
-                (str(user_id), today_str, max(0, pages_delta), now.isoformat(), max(0, pages_delta)),
+                (str(user_id), today_str, now.isoformat()),
             )
+            self._insert_viewed_pages(conn, str(user_id), str(book_id), total_pages, viewed_pages, now.date())
+
+    @staticmethod
+    def _insert_viewed_pages(
+        conn: sqlite3.Connection,
+        user_id: str,
+        book_id: str,
+        total_pages: int,
+        viewed_pages: Optional[List[int]],
+        viewed_date: datetime.date,
+    ) -> None:
+        if not viewed_pages:
+            return
+        pages = {int(page) for page in viewed_pages if 1 <= int(page) <= total_pages}
+        conn.executemany(
+            """
+            INSERT OR IGNORE INTO user_viewed_pages
+                (user_id, book_id, activity_year, page_number, first_viewed_date)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            ((user_id, book_id, viewed_date.year, page, viewed_date.isoformat()) for page in pages),
+        )
+
+    def record_viewed_pages(self, user_id: str, book_id: str, total_pages: int, pages: List[int]) -> None:
+        """Record visible native-document locations without changing saved progress."""
+        if not user_id or not book_id or not pages:
+            return
+        with self._connect() as conn:
+            self._insert_viewed_pages(conn, str(user_id), str(book_id), max(1, int(total_pages)), pages, self._local_today())
 
     def sync_from_mongo_progress(self, user_id: str, progress_docs: List[Dict[str, Any]]) -> None:
         """
-        Synchronizes existing MongoDB reading progress records into SQLite
-        telemetry so historical reading activity appears in the heatmap.
+        Synchronizes existing MongoDB book progress without inventing page views.
         """
         if not user_id or not progress_docs:
             return
@@ -305,14 +357,13 @@ class UserTelemetryEngine:
                 )
                 conn.execute(
                     """
-                    INSERT INTO user_daily_telemetry (user_id, activity_date, login_count, pages_read, books_touched, last_seen_at)
-                    VALUES (?, ?, 1, ?, 1, ?)
+                    INSERT INTO user_daily_telemetry (user_id, activity_date, login_count, books_touched, last_seen_at)
+                    VALUES (?, ?, 1, 1, ?)
                     ON CONFLICT(user_id, activity_date) DO UPDATE SET
-                        pages_read = MAX(user_daily_telemetry.pages_read, excluded.pages_read),
                         books_touched = MAX(user_daily_telemetry.books_touched, 1),
                         last_seen_at = excluded.last_seen_at
                     """,
-                    (str(user_id), date_str, max(1, current_page), iso_str)
+                    (str(user_id), date_str, iso_str)
                 )
 
     @staticmethod
@@ -361,7 +412,7 @@ class UserTelemetryEngine:
         with self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT activity_date, login_count, pages_read, books_touched
+                SELECT activity_date, login_count, books_touched
                 FROM user_daily_telemetry
                 WHERE user_id = ?
                   AND activity_date BETWEEN ? AND ?
@@ -374,11 +425,24 @@ class UserTelemetryEngine:
                     dt = datetime.date.fromisoformat(r['activity_date'])
                     daily_map[dt] = {
                         'logins': int(r['login_count'] or 0),
-                        'pages': int(r['pages_read'] or 0),
+                        'pages': 0,
                         'books': int(r['books_touched'] or 0),
                     }
                 except ValueError:
                     continue
+
+            view_rows = conn.execute(
+                """
+                SELECT first_viewed_date, COUNT(*) AS page_count
+                FROM user_viewed_pages
+                WHERE user_id = ? AND first_viewed_date BETWEEN ? AND ?
+                GROUP BY first_viewed_date
+                """,
+                (str(user_id), f'{target_year - 1}-01-01', f'{target_year}-12-31'),
+            ).fetchall()
+            for view in view_rows:
+                dt = datetime.date.fromisoformat(view['first_viewed_date'])
+                daily_map.setdefault(dt, {'logins': 0, 'pages': 0, 'books': 0})['pages'] = int(view['page_count'])
 
             # Query book completion counts
             bk_row = conn.execute(
@@ -424,7 +488,7 @@ class UserTelemetryEngine:
             entry = daily_map.get(curr, {'logins': 0, 'pages': 0, 'books': 0})
             l_cnt = entry['logins']
             p_cnt = entry['pages']
-            # Unified activity intensity score (1 login = 1 pt, every 15 pages read = 1 pt)
+            # Unified activity intensity score (1 login = 1 pt, every 15 unique viewed pages = 1 pt)
             score = l_cnt + (1 if p_cnt > 0 else 0) + (p_cnt // 15)
 
             if curr <= today:
@@ -573,7 +637,6 @@ def render_readership_and_activity_section(
     Renders the complete Readership KPI Cards + Precision 53-Week Heatmap.
     Drop this directly inside your `/profile` container.
     """
-    ui.add_css(TELEMETRY_CSS)
     today_year = UserTelemetryEngine._local_today().year
     state = {'selected_year': today_year}
 
@@ -735,8 +798,8 @@ def render_readership_and_activity_section(
 
                 # Column-Locked CSS Grid (Month labels share the exact column as their week!)
                 with ui.element('div').classes('w-full overflow-x-auto heatmap-scroll pb-1'):
-                    grid = ui.element('div').classes('libre-heatmap-grid').style(
-                        f"--weeks-count: {data['total_weeks']};"
+                    grid = ui.element('div').classes('libre-heatmap-grid').props(
+                        f"data-testid=profile-activity-grid data-weeks={data['total_weeks']}"
                     )
                     with grid:
                         # ROW 0: Top-left corner spacer + 53 Month Header cells
@@ -770,7 +833,7 @@ def render_readership_and_activity_section(
                                         else:
                                             parts = [f"{cell['logins']} login(s)"]
                                             if cell['pages'] > 0:
-                                                parts.append(f"{cell['pages']} pages read")
+                                                parts.append(f"{cell['pages']} unique pages viewed")
                                             tip = f"{' • '.join(parts)} on {date_str}"
 
                                     today_cls = 'hm-today' if cell['is_today'] else ''
@@ -792,21 +855,20 @@ def render_readership_and_activity_section(
                         ui.label(f"Most Active Month: {data['peak_month']}").classes(
                             'font-semibold text-slate-700'
                         )
-                        if data['total_pages_year'] > 0:
-                            ui.label('•').classes('text-slate-300')
-                            ui.label(f"{data['total_pages_year']} pages read in {data['year']}").classes(
-                                'font-medium text-emerald-700'
-                            )
+                        ui.label('•').classes('text-slate-300')
+                        ui.label(f"{data['total_pages_year']} unique pages viewed in {data['year']}").classes(
+                            'font-medium text-emerald-700'
+                        )
 
                     # Dynamic Quartile Legend with Hover Threshold Explanations
                     with ui.row().classes('items-center gap-1.5'):
                         ui.label('Less').classes('text-[11px] text-slate-400 mr-0.5')
                         legend_specs = [
-                            ('hm-lvl-0', '0 sessions'),
-                            ('hm-lvl-1', f'Low (1–{q1} sessions)'),
-                            ('hm-lvl-2', f'Medium ({q1 + 1}–{q2} sessions)'),
-                            ('hm-lvl-3', f'High ({q2 + 1}–{q3} sessions)'),
-                            ('hm-lvl-4', f'Peak ({q3 + 1}+ sessions)'),
+                            ('hm-lvl-0', '0 activity points'),
+                            ('hm-lvl-1', f'Low (1–{q1} activity points)'),
+                            ('hm-lvl-2', f'Medium ({q1 + 1}–{q2} activity points)'),
+                            ('hm-lvl-3', f'High ({q2 + 1}–{q3} activity points)'),
+                            ('hm-lvl-4', f'Peak ({q3 + 1}+ activity points)'),
                         ]
                         for cls_name, tip_label in legend_specs:
                             swatch = ui.element('div').classes(f'w-3 h-3 rounded-[3px] {cls_name} hm-cell')

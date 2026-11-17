@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import threading
 from pathlib import Path
 from typing import AsyncGenerator, Dict, List, Optional, Any
 import httpx
@@ -42,6 +43,8 @@ class TarsEngine:
         self.openai_model = OPENAI_MODEL
         self._http_client: Optional[httpx.AsyncClient] = None
         self.lock = asyncio.Lock()
+        self._model_load_lock = threading.Lock()
+        self._inference_lock = threading.Lock()
         self._db_loaded = False
 
     @property
@@ -85,6 +88,10 @@ class TarsEngine:
             logger.debug("DB settings load note: %s", e)
 
     def load_model(self) -> None:
+        with self._model_load_lock:
+            self._load_model_unlocked()
+
+    def _load_model_unlocked(self) -> None:
         if self.llm is not None or self.provider != "local":
             return
 
@@ -96,8 +103,9 @@ class TarsEngine:
 
         import os
         cpu_ct = os.cpu_count() or 6
-        gen_threads = min(8, max(4, cpu_ct - 2 if cpu_ct > 6 else cpu_ct))
-        batch_threads = min(10, max(4, cpu_ct))
+        available_threads = max(1, cpu_ct - 2)
+        gen_threads = min(max(1, settings.LOCAL_LLM_THREADS), available_threads)
+        batch_threads = min(max(1, settings.LOCAL_LLM_BATCH_THREADS), available_threads)
 
         try:
             self.llm = Llama(
@@ -264,51 +272,57 @@ class TarsEngine:
                 yield token
             return
 
-        self.load_model()
-        loop = asyncio.get_running_loop()
-        queue: asyncio.Queue[Optional[str]] = asyncio.Queue()
+        async with self.lock:
+            await asyncio.to_thread(self.load_model)
+            loop = asyncio.get_running_loop()
+            queue: asyncio.Queue[Optional[str]] = asyncio.Queue()
+            effective_cancel = cancel_event or threading.Event()
 
-        def _producer():
+            def _queue_token(token: Optional[str]) -> None:
+                try:
+                    loop.call_soon_threadsafe(queue.put_nowait, token)
+                except RuntimeError:
+                    pass  # Client disconnected after the event loop closed.
+
+            def _producer():
+                try:
+                    with self._inference_lock:
+                        if effective_cancel.is_set():
+                            return
+                        stream = self.llm.create_chat_completion(
+                            messages=messages,
+                            temperature=eff_temp,
+                            top_p=eff_top_p,
+                            repeat_penalty=eff_repeat,
+                            max_tokens=max_tokens,
+                            stop=self._stop_tokens,
+                            stream=True,
+                        )
+                        for chunk in stream:
+                            if effective_cancel.is_set():
+                                break
+                            delta = (
+                                chunk.get("choices", [{}])[0]
+                                .get("delta", {})
+                                .get("content")
+                            )
+                            if delta:
+                                _queue_token(delta)
+                except Exception as exc:
+                    logger.error("Local GGUF inference error: %s", exc)
+                    _queue_token("\n\n*[Inference error: unable to complete generation.]*")
+                finally:
+                    _queue_token(None)
+
+            producer_future = loop.run_in_executor(None, _producer)
             try:
-                stream = self.llm.create_chat_completion(
-                    messages=messages,
-                    temperature=eff_temp,
-                    top_p=eff_top_p,
-                    repeat_penalty=eff_repeat,
-                    max_tokens=max_tokens,
-                    stop=self._stop_tokens,
-                    stream=True,
-                )
-                for chunk in stream:
-                    if cancel_event and cancel_event.is_set():
+                while True:
+                    token = await queue.get()
+                    if token is None:
                         break
-                    delta = (
-                        chunk.get("choices", [{}])[0]
-                        .get("delta", {})
-                        .get("content")
-                    )
-                    if delta:
-                        loop.call_soon_threadsafe(queue.put_nowait, delta)
-            except Exception as exc:
-                logger.error("Local GGUF inference error: %s", exc)
-                loop.call_soon_threadsafe(
-                    queue.put_nowait,
-                    "\n\n*[Inference error: unable to complete generation.]*",
-                )
+                    yield token
             finally:
-                loop.call_soon_threadsafe(queue.put_nowait, None)
-
-        producer_future = loop.run_in_executor(None, _producer)
-        try:
-            while True:
-                token = await queue.get()
-                if token is None:
-                    break
-                yield token
-        finally:
-            if not producer_future.done():
-                if cancel_event:
-                    cancel_event.set()
+                effective_cancel.set()
 
     async def create_completion(
         self,
@@ -345,49 +359,50 @@ class TarsEngine:
                 logger.error("OpenAI create_completion error: %s", ex)
                 return None
 
-        self.load_model()
-        if not self.llm:
-            return None
-
         def _infer():
             try:
-                if cancel_event and cancel_event.is_set():
-                    return None
+                with self._inference_lock:
+                    if cancel_event and cancel_event.is_set():
+                        return None
 
-                # If cancel_event is provided, use token streaming for instantaneous interruption
-                if cancel_event is not None:
-                    stream = self.llm.create_completion(
+                    # Token streaming permits cancellation between generated tokens.
+                    if cancel_event is not None:
+                        stream = self.llm.create_completion(
+                            prompt=prompt,
+                            max_tokens=max_tokens,
+                            temperature=temperature,
+                            top_p=self.top_p,
+                            repeat_penalty=self.repeat_penalty,
+                            stop=stop or self._stop_tokens,
+                            stream=True,
+                        )
+                        chunks = []
+                        for chunk in stream:
+                            if cancel_event.is_set():
+                                return None
+                            part = chunk.get("choices", [{}])[0].get("text", "")
+                            if part:
+                                chunks.append(part)
+                        return "".join(chunks)
+
+                    res = self.llm.create_completion(
                         prompt=prompt,
                         max_tokens=max_tokens,
                         temperature=temperature,
                         top_p=self.top_p,
                         repeat_penalty=self.repeat_penalty,
                         stop=stop or self._stop_tokens,
-                        stream=True,
                     )
-                    chunks = []
-                    for chunk in stream:
-                        if cancel_event.is_set():
-                            return None
-                        part = chunk.get("choices", [{}])[0].get("text", "")
-                        if part:
-                            chunks.append(part)
-                    return "".join(chunks)
-
-                res = self.llm.create_completion(
-                    prompt=prompt,
-                    max_tokens=max_tokens,
-                    temperature=temperature,
-                    top_p=self.top_p,
-                    repeat_penalty=self.repeat_penalty,
-                    stop=stop or self._stop_tokens,
-                )
-                return res["choices"][0]["text"]
+                    return res["choices"][0]["text"]
             except Exception as ex:
                 logger.error("Local GGUF create_completion error: %s", ex)
                 return None
 
-        return await asyncio.to_thread(_infer)
+        async with self.lock:
+            await asyncio.to_thread(self.load_model)
+            if not self.llm:
+                return None
+            return await asyncio.to_thread(_infer)
 
     async def generate_response(
         self,

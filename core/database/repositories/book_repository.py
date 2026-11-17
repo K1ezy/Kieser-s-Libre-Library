@@ -74,7 +74,7 @@ class BookRepository(BaseRepository):
             proj = {
                 "_id": 0, "id": 1, "title": 1, "display_author": 1,
                 "authors": 1, "file_type": 1, "formats": 1, "cover_image": 1,
-                "added_at": 1, "created_at": 1
+                "added_at": 1, "created_at": 1, "source_campus": 1
             }
             cursor = self.db['books'].find({}, proj).sort('added_at', -1).limit(limit)
             return await cursor.to_list(length=limit)

@@ -55,7 +55,8 @@ class IngestionService:
             return f"Invalid {ext.upper()} archive: missing ZIP/OpenXML header signature."
         return None
 
-    async def process_upload(self, file_obj, filename: str, progress_callback=None) -> dict:
+    async def process_upload(self, file_obj, filename: str, progress_callback=None,
+                             source_campus: str = "Campus not specified") -> dict:
         start_time = datetime.now()
         clean_filename = self._sanitize_filename(filename)
         ext = Path(clean_filename).suffix.lower()
@@ -177,6 +178,7 @@ class IngestionService:
                 title=clean_title,
                 authors=authors,
                 display_author=display_author,
+                source_campus=(source_campus or "Campus not specified").strip()[:80],
                 description=local_meta.get('description', ''),
                 subjects=local_meta.get('subjects', []),
                 added_at=time.time(),

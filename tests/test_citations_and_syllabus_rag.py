@@ -123,7 +123,7 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
         mock_db = MagicMock()
         mock_reqs = MagicMock()
         mock_books = MagicMock()
-        mock_db.__getitem__.side_effect = lambda key: mock_reqs if key == "requisitions" else mock_books
+        mock_db.__getitem__.side_effect = lambda key: mock_reqs if key == "faculty_requisitions" else mock_books
 
         class FakeAsyncCursor:
             def __init__(self, docs):
@@ -142,7 +142,7 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
         mock_reqs.find.return_value = FakeAsyncCursor([
             {
                 "course_code": "CS 401",
-                "title": "Operating Systems",
+                "book_title": "Operating Systems",
                 "isbn": "978-0133591620",
                 "department": "BSCS",
                 "course_title": "Operating Systems & Concurrency",
@@ -157,8 +157,12 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
         synced = await repo.sync_approved_requisitions_to_books()
 
         self.assertEqual(synced, 1)
+        self.assertEqual(mock_reqs.find.call_args.args[0], {
+            "status": {"$in": ["Approved", "In Procurement", "Available in Library"]}
+        })
         mock_books.update_many.assert_called_once()
         args, kwargs = mock_books.update_many.call_args
+        self.assertEqual(args[0], {"isbn": "978-0133591620"})
         self.assertIn("$addToSet", args[1])
         self.assertEqual(args[1]["$addToSet"]["course_codes"], "CS 401")
 
@@ -192,6 +196,7 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
             },
             {
                 "_id": "bid_cs401",
+                "id": "catalog_cs401",
                 "title": "Modern OS",
                 "course_codes": ["CS 401"],
                 "course_titles": {"CS 401": "Operating Systems"},
@@ -207,13 +212,13 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
         # BSCS program should prioritize CS 401 as first entry
         self.assertEqual(scopes[0]["course_code"], "CS 401")
         self.assertEqual(scopes[1]["course_code"], "IT 302")
-        self.assertIn("bid_cs401", scopes[0]["book_ids"])
+        self.assertIn("catalog_cs401", scopes[0]["book_ids"])
 
     async def test_get_course_syllabus_map_helper(self):
         mock_db = MagicMock()
         mock_books = MagicMock()
         mock_reqs = MagicMock()
-        mock_db.__getitem__.side_effect = lambda k: mock_reqs if k == "requisitions" else mock_books
+        mock_db.__getitem__.side_effect = lambda k: mock_reqs if k == "faculty_requisitions" else mock_books
 
         class FakeAsyncCursor:
             def __init__(self, docs):
@@ -233,6 +238,7 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
         mock_books.find.return_value = FakeAsyncCursor([
             {
                 "_id": "bid_cs401",
+                "id": "catalog_cs401",
                 "title": "Operating Systems",
                 "course_codes": ["CS 401"],
                 "course_titles": {"CS 401": "Operating Systems"},
@@ -242,7 +248,21 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
 
         s_map = await get_course_syllabus_map(mock_db)
         self.assertIn("CS 401", s_map)
-        self.assertEqual(s_map["CS 401"]["book_ids"], ["bid_cs401"])
+        self.assertEqual(s_map["CS 401"]["book_ids"], ["catalog_cs401"])
+
+    async def test_course_scope_returns_catalog_ids_for_chat_search(self):
+        mock_db = MagicMock()
+        mock_books = MagicMock()
+        mock_db.__getitem__.return_value = mock_books
+
+        async def matching_books():
+            yield {"_id": "mongo_object_id", "id": "catalog_book_id"}
+
+        mock_books.find.return_value = matching_books()
+        result = await SyllabusRepository(mock_db).get_book_ids_for_course("CS 401")
+
+        self.assertEqual(result, ["catalog_book_id", "mongo_object_id"])
+        self.assertEqual(mock_books.find.call_args.args[0], {"course_codes": "CS 401"})
 
 
 class TestChromaMultiBookScoping(unittest.TestCase):

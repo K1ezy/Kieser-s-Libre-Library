@@ -1,7 +1,7 @@
 import time
 import re
 import logging
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel, Field
 
@@ -25,6 +25,7 @@ class ProgressSyncRequest(BaseModel):
     font_size: Optional[int] = Field(None, ge=10, le=40, description="Preferred font size in px")
     font_family: Optional[str] = Field(None, description="Preferred font family: sans, serif, dyslexic")
     line_height: Optional[float] = Field(None, ge=1.0, le=3.0, description="Line height multiplier")
+    viewed_pages: List[int] = Field(default_factory=list, max_length=128, description="Reader locations actually displayed")
 
 class ReaderPreferencesPayload(BaseModel):
     theme: Optional[str] = Field("light", description="Reader theme: light, sepia, dark, black")
@@ -74,7 +75,8 @@ async def sync_reading_progress(payload: ProgressSyncRequest):
         theme=payload.theme,
         font_size=payload.font_size,
         font_family=payload.font_family,
-        line_height=payload.line_height
+        line_height=payload.line_height,
+        viewed_pages=sorted({page for page in payload.viewed_pages if 1 <= page <= tot_pages}),
     )
 
     if success:

@@ -1,4 +1,5 @@
 from nicegui import ui, app
+from core.auth.entry_gate import AUTH_NAVIGATION_SCRIPT
 
 # --- MODERN CLEAN LIGHT DESIGN SYSTEM ---
 GLOBAL_THEME_STYLES = r'''
@@ -849,6 +850,7 @@ GLOBAL_THEME_STYLES = r'''
 def apply_theme():
     """Applies clean, unified light design tokens, Inter typography, and crisp palette."""
     ui.add_head_html(GLOBAL_THEME_STYLES)
+    ui.add_head_html(AUTH_NAVIGATION_SCRIPT)
     ui.colors(
         primary="#4f46e5",    # Indigo 600
         secondary="#6366f1",  # Indigo 500

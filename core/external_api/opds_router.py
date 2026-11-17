@@ -11,13 +11,13 @@ from core.utils.security_utils import is_valid_book_id
 
 opds_router = APIRouter(prefix="/opds", tags=["OPDS"])
 
-async def check_opds_auth(request: Request) -> bool:
+async def check_opds_auth(request: Request, allow_initial_setup: bool = True) -> bool:
     """
     Verifies HTTP Basic authentication or Bearer token for OPDS access.
     Compatible with KOReader, Moon+ Reader, Apple Books, and standard e-readers.
     """
     user_count = await mongo_db.get_total_user_count()
-    if user_count == 0:
+    if user_count == 0 and allow_initial_setup:
         # Permit access during initial zero-user setup
         return True
 

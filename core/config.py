@@ -106,6 +106,10 @@ class Settings(BaseSettings):
     UI_THEME_COLOR: str = "#4f46e5"
     DEBUG: bool = False
     RELOAD: bool = False
+    AUTO_INDEX_ON_STARTUP: bool = False
+    AI_WARMUP_ON_STARTUP: bool = False
+    LOCAL_LLM_THREADS: int = 4
+    LOCAL_LLM_BATCH_THREADS: int = 4
     CORS_ALLOWED_ORIGINS: str = "http://localhost:8080,http://127.0.0.1:8080"
 
     # --- DATABASE CONFIGURATION ---

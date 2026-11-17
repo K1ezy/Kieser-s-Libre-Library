@@ -3,6 +3,7 @@ from datetime import datetime
 import uuid
 
 from core.database.mongo_manager import mongo_db
+from tests.fixture_cleanup import remove_test_book_folders
 from core.database.repositories.operations_repository import (
     PHT_TZ,
     LibraryOperationsRepository,
@@ -115,6 +116,8 @@ class TestRBACAndOperations(unittest.IsolatedAsyncioTestCase):
                     {"_id": {"$in": self.test_req_ids}},
                     {"requester_id": {"$in": self.test_user_ids}},
                 ]})
+        await mongo_db.close()
+        remove_test_book_folders(self.test_book_ids)
 
     # =========================================================================
     # 1. Permission Matrix Verification

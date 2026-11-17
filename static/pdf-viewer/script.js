@@ -47,9 +47,13 @@
     let nativePageWidth = 595;
     let nativePageHeight = 842;
     const renderedPages = new Set();
+    const visiblePages = new Set();
     const pageContainers = [];
     let saveDebounceTimer = null;
     let pendingSavePayload = null;
+    const pendingViewedPages = new Set();
+    const viewedThisSession = new Set();
+    let restoringInitialPage = initialPage > 1;
 
     // 2. Global Reader Utilities
     function showToast(msg) {
@@ -118,7 +122,11 @@
             } catch(e) {}
         },
 
-        scheduleSave(payload) {
+        scheduleSave(payload, viewedPage = null) {
+            if (viewedPage !== null && !viewedThisSession.has(viewedPage)) {
+                viewedThisSession.add(viewedPage);
+                pendingViewedPages.add(viewedPage);
+            }
             pendingSavePayload = {
                 ...payload,
                 theme: window.ThemeManager.currentTheme
@@ -129,12 +137,19 @@
 
         async persistProgress(payload) {
             if (!payload || !payload.book_id) return;
+            const viewedPages = [...pendingViewedPages].slice(0, 128);
             try {
-                await fetch('/api/progress/sync', {
+                const response = await fetch('/api/progress/sync', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({ ...payload, viewed_pages: viewedPages })
                 });
+                if (!response.ok || (await response.json()).status !== 'ok') throw new Error('Progress sync failed');
+                viewedPages.forEach(page => pendingViewedPages.delete(page));
+                if (pendingSavePayload === payload) {
+                    if (pendingViewedPages.size) this.scheduleSave(payload);
+                    else pendingSavePayload = null;
+                }
             } catch(e) {
                 console.error("[PDF Progress] Persist error:", e);
             }
@@ -142,11 +157,15 @@
 
         flushPendingSave() {
             if (!pendingSavePayload) return;
-            const data = JSON.stringify(pendingSavePayload);
-            if (navigator.sendBeacon) {
-                navigator.sendBeacon('/api/progress/sync', new Blob([data], { type: 'application/json' }));
-            } else {
-                fetch('/api/progress/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: data, keepalive: true });
+            if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+            const pages = [...pendingViewedPages];
+            for (let i = 0; i < Math.max(1, pages.length); i += 128) {
+                const data = JSON.stringify({ ...pendingSavePayload, viewed_pages: pages.slice(i, i + 128) });
+                if (navigator.sendBeacon) {
+                    navigator.sendBeacon('/api/progress/sync', new Blob([data], { type: 'application/json' }));
+                } else {
+                    fetch('/api/progress/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: data, keepalive: true });
+                }
             }
             pendingSavePayload = null;
         }
@@ -156,6 +175,24 @@
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') ProgressSync.flushPendingSave();
     });
+
+    function recordVisiblePage(pageNum) {
+        if (restoringInitialPage) return;
+        currentPage = pageNum;
+        ProgressSync.updateHud(pageNum, totalPages);
+        if (pageNum !== lastNotifiedPage || !viewedThisSession.has(pageNum)) {
+            lastNotifiedPage = pageNum;
+            ProgressSync.scheduleSave({
+                book_id: bookId,
+                user_id: userId,
+                current_page: pageNum,
+                total_pages: totalPages,
+                progress_percent: ProgressSync.calculatePercentage(pageNum, totalPages),
+                status: (pageNum >= totalPages && totalPages > 1) ? 'completed' : 'reading',
+                client_timestamp: Date.now() / 1000
+            }, pageNum);
+        }
+    }
 
     // 4. Zoom & Viewport Scaling
     function setScale(newScale) {
@@ -318,6 +355,7 @@
             }
 
             renderedPages.add(pageNum);
+            if (visiblePages.has(pageNum)) recordVisiblePage(pageNum);
             if (window.AnnotationManager) {
                 window.AnnotationManager.renderHighlightsForPage(pageNum, container);
             }
@@ -384,27 +422,13 @@
     const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             const pageNum = parseInt(entry.target.getAttribute('data-page-number'), 10);
+            if (entry.intersectionRatio > 0.45) visiblePages.add(pageNum);
+            else visiblePages.delete(pageNum);
             if (entry.isIntersecting) {
                 if (!renderedPages.has(pageNum)) {
                     renderPage(pageNum, entry.target);
                 }
-                if (entry.intersectionRatio > 0.45 && pageNum !== currentPage) {
-                    currentPage = pageNum;
-                    ProgressSync.updateHud(currentPage, totalPages);
-
-                    if (pageNum !== lastNotifiedPage) {
-                        lastNotifiedPage = pageNum;
-                        ProgressSync.scheduleSave({
-                            book_id: bookId,
-                            user_id: userId,
-                            current_page: pageNum,
-                            total_pages: totalPages,
-                            progress_percent: ProgressSync.calculatePercentage(pageNum, totalPages),
-                            status: (pageNum >= totalPages && totalPages > 1) ? 'completed' : 'reading',
-                            client_timestamp: Date.now() / 1000
-                        });
-                    }
-                }
+                if (entry.intersectionRatio > 0.45 && renderedPages.has(pageNum)) recordVisiblePage(pageNum);
             }
         });
     }, { root: viewerContainer, threshold: [0.1, 0.5] });
@@ -610,7 +634,10 @@
             window.AnnotationManager.fetchAnnotations();
 
             if (initialPage > 1) {
-                setTimeout(() => scrollToPage(initialPage), 150);
+                setTimeout(() => {
+                    restoringInitialPage = false;
+                    scrollToPage(initialPage);
+                }, 150);
             }
         })
         .catch(err => {

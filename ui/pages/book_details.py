@@ -202,6 +202,7 @@ class BookDetailsPage:
         has_real_synopsis = bool(synopsis_text and len(synopsis_text.strip()) > 30 and not synopsis_text.startswith("No synopsis"))
 
         file_type = (self.book.get('format') or self.book.get('file_type') or 'EPUB').upper()
+        document_available = bool(mongo_db.resolve_document_path(self.book_id, self.book))
         raw_date = self.book.get('date_added')
         formatted_date = mongo_db.books.format_added_date(raw_date) if hasattr(mongo_db, 'books') else 'Recently'
         
@@ -255,12 +256,16 @@ class BookDetailsPage:
                         ui.tooltip('Click to preview full-size cover')
 
                     with ui.column().classes('w-full gap-2.5 mt-2'):
-                        ui.button('Read Now', icon='menu_book', on_click=lambda: ui.navigate.to(f"/read/{self.book_id}"))\
+                        read_button = ui.button('Read Now', icon='menu_book', on_click=lambda: ui.navigate.to(f"/read/{self.book_id}"))\
                             .props('unelevated rounded-xl size=lg color=indigo').classes('w-full font-bold shadow-md shadow-indigo-100 py-3 text-sm sm:text-base')
                         ui.button('Borrow Physical Copy', icon='local_library', on_click=lambda: open_borrow_dialog(self.book_id, self.book))\
                             .props('unelevated rounded-xl size=md color=emerald-700').classes('w-full font-bold shadow-md shadow-emerald-100 py-2.5 text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white')
-                        ui.button(f"Download {file_type}", icon='download', on_click=lambda: self.handle_download(title, file_type))\
+                        download_button = ui.button(f"Download {file_type}", icon='download', on_click=lambda: self.handle_download(title, file_type))\
                             .props('outline rounded-xl size=md color=slate').classes('w-full font-bold bg-white text-slate-700 hover:bg-slate-50 hover:text-indigo-600 border border-slate-200 py-2.5 text-xs sm:text-sm shadow-xs')
+                        if not document_available:
+                            read_button.disable()
+                            download_button.disable()
+                            ui.label('Digital file unavailable. Please ask library staff.').classes('text-xs text-amber-700')
 
                     self.reading_card_container = ui.column().classes('w-full')
                     self.render_reading_card()
@@ -297,6 +302,9 @@ class BookDetailsPage:
 
                         with ui.row().classes('items-center gap-2'):
                             ui.label(f"by {author_name}").classes('text-base sm:text-xl text-indigo-600 font-bold')
+                            ui.label(
+                                f"Source campus: {self.book.get('source_campus') or 'Campus not specified'}"
+                            ).classes('text-xs text-slate-500')
 
                     render_specs_grid(
                         file_type=file_type,

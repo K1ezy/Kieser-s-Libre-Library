@@ -411,6 +411,43 @@ def render_digital_pass_card(
             with history_container:
                 render_history_list()
 
+        if user_id:
+            with ui.card().classes(
+                'w-full max-w-sm sm:max-w-md p-4 sm:p-5 rounded-3xl bg-white '
+                'border border-slate-200 shadow-sm mt-3 text-left gap-3'
+            ):
+                with ui.row().classes('w-full items-center justify-between gap-2'):
+                    ui.label('My Visit History').classes('text-sm font-bold text-slate-800')
+                    visit_history_button = ui.button('Show recent visits', icon='history')\
+                        .props('flat dense color=indigo no-caps')
+                visit_history_container = ui.column().classes('w-full gap-2')
+
+                async def show_visit_history():
+                    visit_history_button.disable()
+                    visit_history_container.clear()
+                    try:
+                        visits = await mongo_db.get_user_visit_history(
+                            user_id=user_id, identifier=student_id, limit=30
+                        )
+                        with visit_history_container:
+                            if not visits:
+                                ui.label('No visits recorded yet.').classes('text-xs text-slate-500')
+                            for visit in visits:
+                                with ui.column().classes('w-full gap-0.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200'):
+                                    ui.label(f"{visit.get('date_str', 'Date unavailable')} · {visit.get('purpose', 'Library visit')}")\
+                                        .classes('text-xs font-bold text-slate-800')
+                                    ui.label(
+                                        f"{visit.get('time_in_str') or '-'} to {visit.get('time_out_str') or '-'} · "
+                                        f"{visit.get('status') or 'Status unavailable'}"
+                                    ).classes('text-xs text-slate-600')
+                    except Exception:
+                        with visit_history_container:
+                            ui.label('Visit history could not load. Please try again.').classes('text-xs text-rose-700')
+                    finally:
+                        visit_history_button.enable()
+
+                visit_history_button.on('click', show_visit_history)
+
     # Gentle background poll for elapsed minute counter & fallback synchronization
     async def periodic_attendance_sync():
         try:

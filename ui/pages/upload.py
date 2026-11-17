@@ -1,7 +1,7 @@
 from nicegui import ui, app
 from components.sidebar import sidebar
 from components.header import header
-from core.services.ingestion_service import ingestion_service
+from core.services.ingestion_service import ingestion_service, MAX_UPLOAD_BYTES
 import asyncio
 from datetime import datetime
 
@@ -236,6 +236,10 @@ class IngestionHub:
         """Orchestrates the upload and ingestion telemetry stream."""
         adapter = SmartFileAdapter(e)
         filename = adapter.name
+        source_campus = (self.source_campus_input.value or '').strip()
+        if not source_campus:
+            ui.notify('Enter the campus that provided this material.', type='warning')
+            return
 
         # 1. Initialize Indicator Screen
         self.upload_state = {
@@ -265,7 +269,10 @@ class IngestionHub:
             await asyncio.sleep(0.04)  # Brief UI frame yield
 
         try:
-            result = await ingestion_service.process_upload(adapter, filename, progress_callback=on_progress)
+            result = await ingestion_service.process_upload(
+                adapter, filename, progress_callback=on_progress,
+                source_campus=source_campus,
+            )
             
             if result['success']:
                 book_id = result.get('book_id')
@@ -371,17 +378,21 @@ class IngestionHub:
                             ui.icon('upload_file').classes('text-xl sm:text-2xl text-indigo-600')
                             ui.label('File Drop').classes('text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-widest')
                         with ui.element('span').classes('text-[11px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-full'):
-                            ui.label('Up to 200MB')
+                            ui.label('Up to 100 MB')
                     
                     # 1. Live Upload & Ingestion Indicator (Progress Wheel / Small disappearing bar)
                     self.render_upload_indicator()
 
                     # 2. The Upload Widget
+                    self.source_campus_input = ui.input(
+                        'Source campus', value='Tandag Campus',
+                        placeholder='Campus that provided this material',
+                    ).props('outlined dense maxlength=80').classes('w-full mb-3')
                     ui.upload(
                         on_upload=self.handle_upload, 
                         multiple=True, 
                         auto_upload=True,
-                        max_file_size=200_000_000
+                        max_file_size=MAX_UPLOAD_BYTES
                     ).props(
                         'accept=".pdf,.epub,.docx,.pptx,.txt,.md" color=indigo flat bordered text-color=indigo-10'
                     ).classes('w-full h-48 sm:h-56 custom-file-drop')

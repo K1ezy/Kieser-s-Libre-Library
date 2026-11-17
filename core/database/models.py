@@ -43,6 +43,7 @@ class BookMetadata(BaseModel):
     title: str
     authors: List[str] = Field(default_factory=lambda: ["Unknown"])
     display_author: str = "Unknown"
+    source_campus: str = "Campus not specified"
     description: str = ""
     subjects: List[str] = Field(default_factory=list)
     isbn: Optional[str] = None

@@ -2,6 +2,8 @@ from nicegui import ui, app
 import bcrypt
 import re
 import logging
+import json
+from urllib.parse import urlencode
 
 from core.database.mongo_manager import mongo_db
 from core.database.repositories.user_repository import (
@@ -11,11 +13,10 @@ from core.database.repositories.user_repository import (
 )
 from core.auth.jwt_handler import (
     create_access_token,
-    is_user_authenticated,
     set_user_session,
     clear_user_session,
-    get_current_user_info
 )
+from core.auth.entry_gate import GRANT_KEY, safe_next_path
 
 logger = logging.getLogger("AUTH_PAGE")
 
@@ -39,29 +40,8 @@ def create_password_toggle(input_field):
             toggle_icon.update()
         toggle_icon.on('click', toggle)
 
-async def login_page():
-    # If already logged in, show active session with option to continue or switch
-    if is_user_authenticated():
-        user_info = get_current_user_info()
-        user_name = user_info.get('username') or 'User'
-        with ui.row().classes('w-full min-h-[100dvh] h-[100dvh] m-0 p-0 items-center justify-center bg-slate-50'):
-            with ui.card().classes('w-full max-w-md p-6 sm:p-8 bg-white border border-slate-200 shadow-xl rounded-3xl text-center'):
-                ui.icon('verified_user', size='3.5em').classes('text-indigo-600 mx-auto mb-2')
-                ui.label('Active Session Found').classes('text-2xl font-black text-slate-900 mb-1')
-                ui.label(f'You are currently signed in as {user_name}.').classes('text-xs text-slate-500 mb-6')
-                
-                ui.button('Continue to Library', icon='arrow_forward', on_click=lambda: ui.navigate.to('/')) \
-                    .props('unelevated rounded-xl color=indigo size=md font-bold').classes('w-full mb-3')
-                
-                def switch_account():
-                    clear_user_session()
-                    ui.notify('Signed out. Please sign in or create an account.', type='info')
-                    ui.navigate.to('/login')
-                    
-                ui.button('Sign Out / Switch Account', icon='logout', on_click=switch_account) \
-                    .props('flat rounded-xl color=grey-7 size=sm font-bold').classes('w-full')
-        return
-
+async def login_page(next_path: str = '/'):
+    next_path = safe_next_path(next_path)
     # Check for registration success flash data
     prefill_val = app.storage.user.pop('prefill_identifier', '')
     just_registered = app.storage.user.pop('signup_success', False)
@@ -136,13 +116,20 @@ async def login_page():
                     try:
                         matched_user = await mongo_db.authenticate_user(clean_id, clean_pwd)
                         token = create_access_token({"sub": matched_user['id'], "role": matched_user.get('role', 'user')})
-                        set_user_session(matched_user, token)
-                        await mongo_db.update_user_last_login(matched_user['id'])
+                        grant = set_user_session(matched_user, token)
+                        await ui.run_javascript(
+                            f"sessionStorage.setItem('{GRANT_KEY}', {json.dumps(grant)})", timeout=5,
+                        )
+                        try:
+                            await mongo_db.update_user_last_login(matched_user['id'])
+                        except Exception as update_error:
+                            logger.warning('Could not update last login: %s', update_error)
                         ui.notify(f"Welcome back, {matched_user.get('name') or matched_user.get('username', 'User')}!", type='positive')
-                        ui.navigate.to('/')
+                        ui.navigate.to(next_path)
                     except ValueError as val_err:
                         ui.notify(str(val_err), type='negative', duration=4.0)
                     except Exception as err:
+                        clear_user_session()
                         logger.error(f"Sign in error: {err}")
                         ui.notify('Invalid credentials. Please verify your password.', type='negative')
                     finally:
@@ -157,32 +144,11 @@ async def login_page():
 
                 with ui.row().classes('w-full justify-center items-center mt-6 gap-1 text-sm'):
                     ui.label("Don't have an account?").classes('text-slate-500')
-                    ui.link('Create Account', '/signup').classes('text-indigo-600 font-bold hover:underline')
+                    ui.link('Create Account', '/signup?' + urlencode({'next': next_path})).classes('text-indigo-600 font-bold hover:underline')
 
 
-async def signup_page():
-    # If already logged in, show active session with option to continue or switch
-    if is_user_authenticated():
-        user_info = get_current_user_info()
-        user_name = user_info.get('username') or 'User'
-        with ui.row().classes('w-full min-h-[100dvh] h-[100dvh] m-0 p-0 items-center justify-center bg-slate-50'):
-            with ui.card().classes('w-full max-w-md p-6 sm:p-8 bg-white border border-slate-200 shadow-xl rounded-3xl text-center'):
-                ui.icon('verified_user', size='3.5em').classes('text-indigo-600 mx-auto mb-2')
-                ui.label('Already Logged In').classes('text-2xl font-black text-slate-900 mb-1')
-                ui.label(f'You are currently signed in as {user_name}.').classes('text-xs text-slate-500 mb-6')
-                
-                ui.button('Continue to Library', icon='arrow_forward', on_click=lambda: ui.navigate.to('/')) \
-                    .props('unelevated rounded-xl color=indigo size=md font-bold').classes('w-full mb-3')
-                
-                def switch_account_signup():
-                    clear_user_session()
-                    ui.notify('Signed out. You can now register a new account.', type='info')
-                    ui.navigate.to('/signup')
-                    
-                ui.button('Create a Different Account', icon='person_add', on_click=switch_account_signup) \
-                    .props('flat rounded-xl color=grey-7 size=sm font-bold').classes('w-full')
-        return
-
+async def signup_page(next_path: str = '/'):
+    next_path = safe_next_path(next_path)
     with ui.column().classes('w-full min-h-[100dvh] items-center justify-center bg-slate-50 p-4 sm:p-8 py-8 sm:py-12 overflow-y-auto'):
         with ui.card().classes('w-full max-w-[620px] p-6 sm:p-10 shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
             with ui.row().classes('w-full items-center gap-4 sm:gap-6 mb-6 flex-col sm:flex-row text-center sm:text-left'):
@@ -406,7 +372,7 @@ async def signup_page():
                             type='positive',
                             duration=6.0
                         )
-                        ui.navigate.to('/login')
+                        ui.navigate.to('/login?' + urlencode({'next': next_path}))
                     except ValueError as val_err:
                         ui.notify(str(val_err), type='negative')
                     except Exception as exc:
@@ -426,4 +392,4 @@ async def signup_page():
 
                 with ui.row().classes('w-full justify-center items-center mt-6 gap-1 text-sm'):
                     ui.label('Already have an account?').classes('text-slate-500')
-                    ui.link('Sign In', '/login').classes('text-indigo-600 font-bold hover:underline')
+                    ui.link('Sign In', '/login?' + urlencode({'next': next_path})).classes('text-indigo-600 font-bold hover:underline')

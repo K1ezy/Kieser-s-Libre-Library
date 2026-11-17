@@ -27,12 +27,15 @@ class TestAttendanceSystem(unittest.IsolatedAsyncioTestCase):
         self.test_user_ids = []
         self.test_log_ids = []
 
-        await mongo_db.db['users'].delete_many({
+        existing_fixture_identity = await mongo_db.db['users'].find_one({
             "$or": [
                 {"username": {"$in": ["mares_cs", "juan_it"]}},
                 {"institutional_id": {"$in": ["23-00128", "26-00001"]}},
             ]
         })
+        if existing_fixture_identity:
+            await mongo_db.close()
+            self.skipTest("Attendance fixture IDs are already in use")
 
         # Seed test user 1 (Mares Susette - BSCS)
         self.u1_id = f"test_att_user_{uuid.uuid4().hex[:6]}"
@@ -72,17 +75,18 @@ class TestAttendanceSystem(unittest.IsolatedAsyncioTestCase):
         if mongo_db.db is not None:
             if self.test_user_ids:
                 await mongo_db.db['users'].delete_many({"id": {"$in": self.test_user_ids}})
-            # Clean up attendance logs created for test institutional IDs
+            # Clean up only attendance logs created for this test's users.
             await mongo_db.db['attendance_logs'].delete_many({
-                "institutional_id": {"$in": ["23-00128", "26-00001"]}
+                "$or": [
+                    {"user_id": {"$in": self.test_user_ids}},
+                    {"id": {"$in": self.test_log_ids}},
+                ]
             })
             # Clean up any test book loans
             await mongo_db.db['book_loans'].delete_many({
-                "$or": [
-                    {"user_id": {"$in": self.test_user_ids}},
-                    {"borrower_id": {"$in": ["23-00128", "26-00001"]}}
-                ]
+                "user_id": {"$in": self.test_user_ids}
             })
+        await mongo_db.close()
 
     def test_extract_and_validate_id_supports_raw_and_prefixed_qr(self):
         """Verifies parsing of raw '23-00128' and prefixed 'LIBRE-ID:23-00128' QR payloads."""
@@ -374,6 +378,7 @@ class TestAttendanceSystem(unittest.IsolatedAsyncioTestCase):
 
         # 1. Insert unclosed session from yesterday
         yesterday_session_id = f"stale_log_{uuid.uuid4().hex[:6]}"
+        self.test_log_ids.append(yesterday_session_id)
         await mongo_db.db['attendance_logs'].insert_one({
             "id": yesterday_session_id,
             "institutional_id": "23-00128",

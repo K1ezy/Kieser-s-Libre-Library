@@ -68,6 +68,7 @@ def book_card(
     book_id = str(book.get('id') or book.get('book_id') or book.get('_id') or '')
     title = book.get('title', 'Untitled')
     author_display = book.get('display_author') or format_author(book.get('authors', []))
+    source_campus = book.get('source_campus') or 'Campus not specified'
     
     # Fast In-Memory Cover Detection (0 disk I/O per card)
     if has_disk_cover(book_id):
@@ -122,6 +123,7 @@ def book_card(
                 with ui.column().classes('gap-0.5 w-full'):
                     ui.label(title).classes('font-bold text-xs sm:text-sm text-slate-800 leading-snug line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem]')
                     ui.label(author_display).classes('text-[11px] sm:text-xs text-slate-500 font-medium truncate w-full')
+                    ui.label(source_campus).classes('text-[10px] text-indigo-700 font-semibold truncate w-full')
                 
                 # Zeigarnik Effect: Visual Progress Indicator for Active Reading
                 if progress_val is not None and float(progress_val) > 0:

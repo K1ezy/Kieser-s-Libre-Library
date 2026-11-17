@@ -3,7 +3,7 @@
   "short_name": "Libre",
   "description": "NEMSU Libre Library — digital archive, TARS AI librarian, study tools, and campus entrance attendance.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/login",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],

@@ -4,6 +4,7 @@ import time
 import uuid
 
 from core.database.mongo_manager import mongo_db
+from tests.fixture_cleanup import remove_test_book_folders
 
 
 class TestCirculationSystem(unittest.IsolatedAsyncioTestCase):
@@ -65,6 +66,8 @@ class TestCirculationSystem(unittest.IsolatedAsyncioTestCase):
                     {"id": {"$in": self.test_loan_ids}},
                     {"user_id": {"$in": self.test_user_ids}}
                 ]})
+        await mongo_db.close()
+        remove_test_book_folders(self.test_book_ids)
 
     async def test_faculty_borrow_terms_and_quota(self):
         """Verifies faculty get 30-day loans and can borrow up to 10 books."""

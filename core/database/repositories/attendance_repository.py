@@ -685,80 +685,62 @@ class AttendanceRepository(BaseRepository):
         except Exception:
             return 0
 
-    async def get_program_distribution(self, days: int = 30) -> Dict[str, int]:
+    async def get_program_distribution(self, days: Optional[int] = 30) -> Dict[str, int]:
         """Aggregates visitor volume grouped by academic program for analytics."""
         if self.db is None: return {}
         try:
-            cutoff = time.time() - (days * 86400)
-            pipeline = [
-                {"$match": {"timestamp_in": {"$gte": cutoff}}},
+            pipeline = []
+            if days is not None:
+                pipeline.append({"$match": {"timestamp_in": {"$gte": time.time() - days * 86400}}})
+            pipeline.extend([
                 {"$group": {"_id": "$program", "count": {"$sum": 1}}},
-                {"$sort": {"count": -1}}
-            ]
+                {"$sort": {"count": -1}},
+            ])
             results = await self.db['attendance_logs'].aggregate(pipeline).to_list(length=50)
-            distribution = {r["_id"] or "GENERAL": r["count"] for r in results}
-            if not distribution:
-                distribution = {
-                    "BSCS": 48,
-                    "BSIT": 35,
-                    "BSED": 22,
-                    "BEED": 16,
-                    "BSBA": 19,
-                    "BSHM": 12
-                }
-            return distribution
+            return {r["_id"] or "GENERAL": r["count"] for r in results}
         except Exception as e:
             logger.error(f"Program Distribution Error: {e}")
-            return {"BSCS": 25, "BSIT": 20, "BSED": 15, "BSBA": 10}
+            return {}
 
-    async def get_hourly_distribution(self, days: int = 7) -> Dict[int, int]:
+    async def get_hourly_distribution(self, days: Optional[int] = 7) -> Dict[int, int]:
         """Calculates foot traffic distribution by hour of day (8 AM to 6 PM)."""
         if self.db is None: return {}
         try:
-            cutoff = time.time() - (days * 86400)
-            cursor = self.db['attendance_logs'].find(
-                {"timestamp_in": {"$gte": cutoff}},
-                {"timestamp_in": 1}
-            ).limit(1000)
-            logs = await cursor.to_list(length=1000)
-
+            query = {} if days is None else {"timestamp_in": {"$gte": time.time() - days * 86400}}
             hourly: Dict[int, int] = {h: 0 for h in range(8, 18)}
-            for l in logs:
-                ts = l.get("timestamp_in")
-                if ts:
-                    h = datetime.fromtimestamp(ts, PHT_TZ).hour
-                    if h in hourly:
-                        hourly[h] += 1
+            pipeline = [
+                {"$match": query},
+                {"$project": {"hour": {"$hour": {
+                    "date": {"$toDate": {"$multiply": ["$timestamp_in", 1000]}},
+                    "timezone": "+08:00",
+                }}}},
+                {"$group": {"_id": "$hour", "count": {"$sum": 1}}},
+            ]
+            for row in await self.db['attendance_logs'].aggregate(pipeline).to_list(length=24):
+                if row.get("_id") in hourly:
+                    hourly[row["_id"]] = row["count"]
 
-            if sum(hourly.values()) == 0:
-                hourly = {8: 12, 9: 28, 10: 45, 11: 38, 12: 15, 13: 40, 14: 52, 15: 44, 16: 30, 17: 14}
             return hourly
         except Exception as e:
             logger.error(f"Hourly Distribution Error: {e}")
-            return {8: 5, 9: 15, 10: 25, 11: 20, 12: 10, 13: 20, 14: 30, 15: 25, 16: 15, 17: 5}
+            return {h: 0 for h in range(8, 18)}
 
-    async def get_purpose_distribution(self) -> Dict[str, int]:
+    async def get_purpose_distribution(self, days: Optional[int] = None) -> Dict[str, int]:
         """Aggregates visitor purpose breakdown."""
         if self.db is None: return {}
         try:
-            pipeline = [
+            pipeline = []
+            if days is not None:
+                pipeline.append({"$match": {"timestamp_in": {"$gte": time.time() - days * 86400}}})
+            pipeline.extend([
                 {"$group": {"_id": "$purpose", "count": {"$sum": 1}}},
                 {"$sort": {"count": -1}}
-            ]
+            ])
             results = await self.db['attendance_logs'].aggregate(pipeline).to_list(length=20)
-            distribution = {r["_id"] or "Study / Review": r["count"] for r in results}
-            if not distribution:
-                distribution = {
-                    "Study / Review": 55,
-                    "Research / Thesis": 38,
-                    "E-Library / Digital OPAC": 28,
-                    "Book Borrow / Return": 20,
-                    "Group Discussion": 14
-                }
-            return distribution
+            return {r["_id"] or "Unspecified": r["count"] for r in results}
         except Exception as e:
             logger.error(f"Purpose Distribution Error: {e}")
-            return {"Study / Review": 20, "Research / Thesis": 15}
+            return {}
 
     async def get_user_today_attendance(
         self,
@@ -841,4 +823,31 @@ class AttendanceRepository(BaseRepository):
                 "today_visits": [],
                 "total_duration_today_minutes": 0,
             }
+
+    async def get_user_visit_history(
+        self, user_id: str, identifier: Optional[str] = None, limit: int = 30
+    ) -> List[Dict[str, Any]]:
+        """Return recent visits for the signed-in user, including legacy ID-only logs."""
+        if not user_id:
+            return []
+        if self.db is None:
+            raise RuntimeError("Attendance records are temporarily unavailable.")
+        identity_queries: List[Dict[str, Any]] = [{"user_id": str(user_id)}]
+        if identifier:
+            clean_id = str(identifier).strip()
+            if clean_id:
+                identity_queries.append({
+                    "user_id": None,
+                    "$or": [{"institutional_id": clean_id}, {"student_id": clean_id}],
+                })
+        projection = {
+            "_id": 0, "date_str": 1, "purpose": 1, "status": 1,
+            "time_in_str": 1, "time_out_str": 1, "duration_minutes": 1,
+            "timestamp_in": 1,
+        }
+        safe_limit = max(1, min(int(limit), 50))
+        cursor = self.db["attendance_logs"].find(
+            {"$or": identity_queries}, projection
+        ).sort("timestamp_in", -1).limit(safe_limit)
+        return await cursor.to_list(length=safe_limit)
 

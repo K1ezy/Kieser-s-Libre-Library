@@ -62,6 +62,8 @@ class MongoManager:
 
     async def initialize(self):
         """Connects to MongoDB, configures optimized query indexes, and binds repositories."""
+        if self.client is not None:
+            await self.close()
         try:
             self.client = AsyncIOMotorClient(
                 settings.MONGO_URI,
@@ -351,12 +353,14 @@ class MongoManager:
         theme: Optional[str] = None,
         font_size: Optional[int] = None,
         font_family: Optional[str] = None,
-        line_height: Optional[float] = None
+        line_height: Optional[float] = None,
+        viewed_pages: Optional[List[int]] = None,
     ) -> bool:
         return await self.progress.save_reading_progress(
             user_id, book_id, current_page, total_pages, status,
             cfi=cfi, client_timestamp=client_timestamp, progress_percent=progress_percent,
-            theme=theme, font_size=font_size, font_family=font_family, line_height=line_height
+            theme=theme, font_size=font_size, font_family=font_family, line_height=line_height,
+            viewed_pages=viewed_pages,
         )
 
     async def get_reader_preferences(self, user_id: str) -> Dict[str, Any]:
@@ -565,6 +569,13 @@ class MongoManager:
             identifier=identifier, user_id=user_id, date_str=date_str
         )
 
+    async def get_user_visit_history(
+        self, user_id: str, identifier: Optional[str] = None, limit: int = 30
+    ) -> List[Dict[str, Any]]:
+        return await self.attendance.get_user_visit_history(
+            user_id=user_id, identifier=identifier, limit=limit
+        )
+
     def export_fmlibs009_csv(
         self,
         logs: List[Dict[str, Any]],
@@ -590,14 +601,14 @@ class MongoManager:
     async def get_total_visitors_count(self) -> int:
         return await self.attendance.get_total_visitors_count()
 
-    async def get_program_attendance_distribution(self, days: int = 30) -> Dict[str, int]:
+    async def get_program_attendance_distribution(self, days: Optional[int] = 30) -> Dict[str, int]:
         return await self.attendance.get_program_distribution(days=days)
 
-    async def get_hourly_attendance_distribution(self, days: int = 7) -> Dict[int, int]:
+    async def get_hourly_attendance_distribution(self, days: Optional[int] = 7) -> Dict[int, int]:
         return await self.attendance.get_hourly_distribution(days=days)
 
-    async def get_purpose_attendance_distribution(self) -> Dict[str, int]:
-        return await self.attendance.get_purpose_distribution()
+    async def get_purpose_attendance_distribution(self, days: Optional[int] = None) -> Dict[str, int]:
+        return await self.attendance.get_purpose_distribution(days=days)
 
     async def get_attendance_live_metrics(self, date_str: Optional[str] = None) -> Dict[str, Any]:
         return await self.attendance.get_live_metrics(date_str=date_str)

@@ -4,12 +4,18 @@ from core.config import settings
 from core.database.mongo_manager import mongo_db 
 from core.external_api.dbooks_manager import shutdown_client
 from core.auth.jwt_handler import is_user_authenticated, get_current_user_role
+from core.auth.entry_gate import require_page_auth, safe_next_path
+from core.services.user_telemetry import TELEMETRY_CSS
+from core.auth.jwt_handler import clear_user_session
 from components.chat_floating import FloatingChat 
-from core.external_api.opds_router import opds_router
+from core.external_api.opds_router import opds_router, check_opds_auth
+from core.utils.security_utils import is_valid_book_id
 from core.ai_engine.llm_engine import tars_engine
 from core.ai_engine.rag_pipeline import tars_archive
 from pathlib import Path
 from typing import Optional
+from fastapi import Request
+from fastapi.responses import FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 import asyncio
 import logging
@@ -79,7 +85,31 @@ BASE_DIR = Path(__file__).resolve().parent
 ORGANIZED_BOOKS_DIR = BASE_DIR / 'data' / 'books'
 if not ORGANIZED_BOOKS_DIR.exists():
     ORGANIZED_BOOKS_DIR.mkdir(parents=True, exist_ok=True)
-app.add_static_files('/static_books', ORGANIZED_BOOKS_DIR, max_cache_age=2592000)
+@app.get('/static_books/{book_id}/{file_path:path}', include_in_schema=False)
+async def protected_book_file(book_id: str, file_path: str, request: Request):
+    """Serve catalog files only to signed-in users or authenticated OPDS readers."""
+    authorized = False
+    try:
+        authorized = is_user_authenticated()
+    except (RuntimeError, KeyError):
+        pass
+    if not authorized and request.headers.get('authorization'):
+        authorized = await check_opds_auth(request, allow_initial_setup=False)
+    if not authorized:
+        return Response(
+            'Sign in to access library materials.', status_code=401,
+            headers={'WWW-Authenticate': 'Basic realm="Libre-Library Books"',
+                     'Cache-Control': 'no-store'},
+        )
+
+    root = ORGANIZED_BOOKS_DIR.resolve()
+    if not is_valid_book_id(book_id):
+        return Response(status_code=404)
+    folder = (root / book_id).resolve()
+    candidate = (folder / file_path).resolve()
+    if folder.parent != root or not candidate.is_relative_to(folder) or not candidate.is_file():
+        return Response(status_code=404)
+    return FileResponse(candidate, headers={'Cache-Control': 'private, no-store'})
 
 STATIC_DIR = BASE_DIR / 'static'
 if not STATIC_DIR.exists():
@@ -88,8 +118,6 @@ app.add_static_files('/static', STATIC_DIR, max_cache_age=2592000)
 
 # --- PWA: serve manifest and service worker from the root so the worker controls
 # the whole app ('/') scope, and the install prompt becomes available on mobile. ---
-from fastapi.responses import FileResponse
-
 @app.get('/manifest.webmanifest', include_in_schema=False)
 async def pwa_manifest():
     return FileResponse(
@@ -107,28 +135,29 @@ async def pwa_service_worker():
     )
 
 # --- AUTH GUARD HELPER ---
-def check_auth() -> bool:
-    """Verifies that user has a valid, non-expired authentication token."""
-    if not is_user_authenticated():
-        ui.navigate.to('/login')
-        return False
-    return True
+async def check_auth(*, initial_css: str = '') -> bool:
+    """Enforce fresh entry authentication before building a protected page."""
+    return await require_page_auth(initial_css=initial_css)
 
 # --- ROUTES ---
 
 @ui.page('/login')
-async def login_route():
+async def login_route(next: str = '/'):
     apply_theme()
-    await auth.login_page()
+    await ui.context.client.connected(timeout=10)
+    clear_user_session()
+    await auth.login_page(next_path=safe_next_path(next))
 
 @ui.page('/signup')
-async def signup_route():
+async def signup_route(next: str = '/'):
     apply_theme()
-    await auth.signup_page()
+    await ui.context.client.connected(timeout=10)
+    clear_user_session()
+    await auth.signup_page(next_path=safe_next_path(next))
 
 @ui.page('/')
 async def index_page():
-    if not check_auth(): return
+    if not await check_auth(): return
     app.storage.client['page_path'] = '/' 
     apply_theme()
     await home.home_page() 
@@ -136,7 +165,7 @@ async def index_page():
 
 @ui.page('/books')
 async def books_route():
-    if not check_auth(): return
+    if not await check_auth(): return
     app.storage.client['page_path'] = '/books'
     apply_theme()
     await books_collection.books_page() 
@@ -149,14 +178,14 @@ async def reader_route(
     cfi: Optional[str] = None,
     highlight: Optional[str] = None,
 ):
-    if not check_auth(): return
+    if not await check_auth(): return
     app.storage.client['page_path'] = '/read'
     apply_theme()
     await reader.reader_page(book_id, page=page, cfi=cfi, highlight=highlight)
 
 @ui.page('/profile')
 async def profile_route():
-    if not check_auth(): return
+    if not await check_auth(initial_css=TELEMETRY_CSS): return
     app.storage.client['page_path'] = '/profile'
     apply_theme()
     await profile.profile_page()
@@ -164,7 +193,7 @@ async def profile_route():
 
 @ui.page('/book/{book_id}')
 async def book_detail_route(book_id: str):
-    if not check_auth(): return
+    if not await check_auth(): return
     app.storage.client['page_path'] = '/book' 
     apply_theme()
     await book_details.book_page(book_id)
@@ -172,7 +201,7 @@ async def book_detail_route(book_id: str):
 
 @ui.page('/planner')
 async def planner_route():
-    if not check_auth(): return
+    if not await check_auth(): return
     app.storage.client['page_path'] = '/planner'
     apply_theme()
     await planner.planner_page()
@@ -180,7 +209,7 @@ async def planner_route():
 
 @ui.page('/upload')
 async def upload_page():
-    if not check_auth(): return
+    if not await check_auth(): return
     user_role = get_current_user_role()
     if user_role not in ['admin', 'librarian']:
         ui.notify("Document Ingestion is restricted to Librarians and Administrators.", type='warning')
@@ -192,14 +221,14 @@ async def upload_page():
 
 @ui.page('/chat')
 async def chat_route():
-    if not check_auth(): return
+    if not await check_auth(): return
     app.storage.client['page_path'] = '/chat'
     apply_theme()
     await chat.chat_page()
 
 @ui.page('/summarizer')
 async def summarizer_route():
-    if not check_auth(): return
+    if not await check_auth(): return
     app.storage.client['page_path'] = '/summarizer'
     apply_theme()
     await summarizer.summarizer_page()
@@ -207,7 +236,7 @@ async def summarizer_route():
 
 @ui.page('/attendance')
 async def attendance_route():
-    if not check_auth(): return
+    if not await check_auth(): return
     app.storage.client['page_path'] = '/attendance'
     apply_theme()
     await attendance.attendance_page()
@@ -215,27 +244,27 @@ async def attendance_route():
 
 @ui.page('/requisitions')
 async def requisitions_route():
-    if not check_auth(): return
+    if not await check_auth(): return
     app.storage.client['page_path'] = '/requisitions'
     apply_theme()
     await requisitions.requisitions_page()
     FloatingChat()
 
 @ui.page('/analytics')
-async def analytics_route():
-    if not check_auth(): return
+async def analytics_route(period: str = '30'):
+    if not await check_auth(): return
     user_role = get_current_user_role()
     if user_role not in ['admin', 'librarian', 'faculty']:
         ui.notify("Institutional Analytics is restricted to Faculty, Librarians, and Administrators.", type='warning')
         return ui.navigate.to('/')
     app.storage.client['page_path'] = '/analytics'
     apply_theme()
-    await analytics.analytics_page()
+    await analytics.analytics_page(period=period)
     FloatingChat()
 
 @ui.page('/librarian')
 async def librarian_route():
-    if not check_auth(): return
+    if not await check_auth(): return
     user_role = get_current_user_role()
     if user_role not in ['admin', 'librarian']:
         ui.notify("The Librarian Operations Console is restricted to Librarians and Administrators.", type='warning')
@@ -246,7 +275,7 @@ async def librarian_route():
 
 @ui.page('/admin')
 async def admin_route():
-    if not check_auth(): return
+    if not await check_auth(): return
     user_role = get_current_user_role()
     if user_role == 'librarian':
         ui.notify("Access restricted to IT Administrators. Redirecting to your Librarian Operations Console.", type='info')
@@ -272,22 +301,11 @@ async def shutdown():
     await shutdown_app()
 
 def _ensure_port_available(port: int = 8080):
-    """Releases port if occupied by a stale process on Windows to prevent Errno 10048."""
-    import socket, subprocess, os, time
+    """Keep an existing server running if another instance is launched."""
+    import socket
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        if s.connect_ex(('127.0.0.1', port)) != 0:
-            return
-    try:
-        out = subprocess.check_output(f'netstat -ano -p tcp | findstr :{port}', shell=True, text=True)
-        for line in out.strip().splitlines():
-            parts = line.split()
-            if len(parts) >= 5 and parts[3] == 'LISTENING':
-                target_pid = int(parts[4])
-                if target_pid != os.getpid() and target_pid != 0:
-                    subprocess.run(f'taskkill /F /PID {target_pid}', shell=True, capture_output=True)
-                    time.sleep(0.3)
-    except Exception:
-        pass
+        if s.connect_ex(('127.0.0.1', port)) == 0:
+            raise SystemExit(f"Port {port} is already in use. The running Libre-Library server was left untouched.")
 
 if __name__ in {"__main__", "__mp_main__"}:
     _ensure_port_available(8080)
@@ -300,6 +318,7 @@ if __name__ in {"__main__", "__mp_main__"}:
         session_middleware_kwargs={"max_age": None},
         dark=False,
         reload=settings.RELOAD,
-        reconnect_timeout=20.0,
+        binding_refresh_interval=0.5,
+        reconnect_timeout=30.0,
         uvicorn_reload_excludes=["data/*", "data/**", "data\\*", "data\\**", "chroma_db/*", "chroma_db/**", "chroma_db\\*", "chroma_db\\**", "*.log", "*.sqlite3*", "*all-MiniLM-L6-v2*"]
     )

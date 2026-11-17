@@ -176,6 +176,7 @@ class ChatInterface:
     async def load_course_scopes(self):
         try:
             user_prog = app.storage.user.get('program') or app.storage.user.get('department')
+            await mongo_db.syllabus.sync_approved_requisitions_to_books()
             courses = await mongo_db.syllabus.get_available_course_scopes(user_prog)
             opts = {"": "All Library Catalog"}
             for c in courses:
