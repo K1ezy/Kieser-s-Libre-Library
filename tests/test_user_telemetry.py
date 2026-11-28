@@ -53,7 +53,8 @@ class TestVerifiedPageViews(unittest.TestCase):
         self.assertEqual(self.analytics()['total_pages_year'], 0)
 
     def test_reader_confirmed_views_are_counted_without_skipped_pages(self):
-        self.engine.record_reading_activity(
-            'student', 'book-a', current_page=50, total_pages=100, viewed_pages=[1, 50],
-        )
+        with patch.object(UserTelemetryEngine, '_local_today', return_value=datetime.date(2026, 11, 11)):
+            self.engine.record_reading_activity(
+                'student', 'book-a', current_page=50, total_pages=100, viewed_pages=[1, 50],
+            )
         self.assertEqual(self.analytics()['total_pages_year'], 2)

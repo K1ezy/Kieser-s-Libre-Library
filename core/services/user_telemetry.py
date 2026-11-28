@@ -255,7 +255,8 @@ class UserTelemetryEngine:
             return
         tz_ph = datetime.timezone(datetime.timedelta(hours=8))
         now = datetime.datetime.now(tz_ph)
-        today_str = now.date().isoformat()
+        today = self._local_today()  # same clock as record_viewed_pages, so both paths date views alike
+        today_str = today.isoformat()
         total_pages = max(1, int(total_pages))
         current_page = max(0, min(int(current_page), total_pages))
         is_finished = 1 if current_page >= total_pages else 0
@@ -283,7 +284,7 @@ class UserTelemetryEngine:
                 """,
                 (str(user_id), today_str, now.isoformat()),
             )
-            self._insert_viewed_pages(conn, str(user_id), str(book_id), total_pages, viewed_pages, now.date())
+            self._insert_viewed_pages(conn, str(user_id), str(book_id), total_pages, viewed_pages, today)
 
     @staticmethod
     def _insert_viewed_pages(
