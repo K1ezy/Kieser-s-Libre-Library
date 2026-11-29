@@ -183,6 +183,8 @@ class MongoManager:
                 await self.db['book_loans'].create_index([("book_id", 1), ("status", 1)])
                 await self.db['book_loans'].create_index([("due_date", 1)])
                 await self.db['book_loans'].create_index([("borrower_role", 1), ("status", 1)])
+                from core.auth.rate_limit import login_throttle
+                await login_throttle.ensure_indexes(self.db)
                 await self.users.normalize_existing_users()
                 self._covers_task = asyncio.create_task(self._ensure_covers_background())
             except Exception as idx_err:
@@ -486,8 +488,8 @@ class MongoManager:
     async def generate_next_user_id(self, year: Optional[int] = None) -> str:
         return await self.users.generate_next_user_id(year=year)
 
-    async def authenticate_user(self, identifier: str, password: str) -> Dict[str, Any]:
-        return await self.users.authenticate_user(identifier, password)
+    async def authenticate_user(self, identifier: str, password: str, *, client_ip: str = "") -> Dict[str, Any]:
+        return await self.users.authenticate_user(identifier, password, client_ip=client_ip)
 
     async def _seed_user_counters(self) -> None:
         """

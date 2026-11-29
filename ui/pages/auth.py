@@ -17,6 +17,7 @@ from core.auth.jwt_handler import (
 )
 from core.auth.entry_gate import GRANT_KEY, safe_next_path
 from core.auth.passwords import validate_password
+from core.auth.rate_limit import extract_client_ip
 
 logger = logging.getLogger("AUTH_PAGE")
 
@@ -114,7 +115,9 @@ async def login_page(next_path: str = '/'):
                         login_btn.props('loading')
 
                     try:
-                        matched_user = await mongo_db.authenticate_user(clean_id, raw_pwd)
+                        req = getattr(getattr(ui.context, 'client', None), 'request', None)
+                        client_ip = extract_client_ip(req)
+                        matched_user = await mongo_db.authenticate_user(clean_id, raw_pwd, client_ip=client_ip)
                         token = create_access_token({"sub": matched_user['id'], "role": matched_user.get('role', 'user')})
                         grant = set_user_session(matched_user, token)
                         await ui.run_javascript(

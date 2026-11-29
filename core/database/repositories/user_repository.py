@@ -10,6 +10,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from core.auth.passwords import hash_password, validate_password, verify_password
+from core.auth.rate_limit import login_throttle
 from core.database.repositories.base_repository import BaseRepository
 
 logger = logging.getLogger("USER_REPOSITORY")
@@ -695,28 +696,34 @@ class UserRepository(BaseRepository):
             docs = await cursor.to_list(length=10)
         return self.clean_docs(docs)
 
-    async def authenticate_user(self, identifier: str, password: str) -> Dict[str, Any]:
+    async def authenticate_user(self, identifier: str, password: str, *, client_ip: str = "") -> Dict[str, Any]:
         """
-        Validates identifier format, looks up the account, and strictly verifies the bcrypt password.
-        Raises ValueError with user-safe messages on validation or authentication failure.
+        Validates identifier format, enforces brute-force throttling, looks up the account,
+        and strictly verifies the bcrypt password. Raises ValueError with generic user-safe
+        messages on failure so account existence is never disclosed.
         """
         if not identifier or not str(identifier).strip():
             raise ValueError("Please enter your Institutional ID, Username, or Email.")
         if not password:
             raise ValueError("Password is required to sign in.")
 
+        clean_ident = str(identifier).strip()
+        await login_throttle.check_allowed(clean_ident, client_ip, db=self.db)
+
+        generic_error = "Invalid credentials. Please check your identifier and password."
+
         # Will raise ValueError if identifier is a malformed Institutional ID
-        user = await self.get_user_by_identifier(identifier)
-        if not user:
-            raise ValueError("Invalid credentials. Please check your identifier and password.")
+        user = await self.get_user_by_identifier(clean_ident)
+        if not user or user.get("is_active") is False:
+            await login_throttle.record_failure(clean_ident, client_ip, db=self.db)
+            raise ValueError(generic_error)
 
         stored_hash = user.get("hashed_password") or user.get("password_hash") or user.get("password")
-        if not stored_hash:
-            raise ValueError("Account authentication configuration is invalid.")
+        if not stored_hash or not verify_password(password, stored_hash):
+            await login_throttle.record_failure(clean_ident, client_ip, db=self.db)
+            raise ValueError(generic_error)
 
-        if not verify_password(password, stored_hash):
-            raise ValueError("Invalid credentials. Please check your identifier and password.")
-
+        await login_throttle.record_success(clean_ident, client_ip, db=self.db)
         return user
 
     async def update_user_last_login(self, user_id: str):

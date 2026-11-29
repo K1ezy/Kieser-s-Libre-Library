@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any
 import base64
 from core.auth.passwords import verify_password
+from core.auth.rate_limit import RateLimitError, extract_client_ip, login_throttle
 from core.database.mongo_manager import mongo_db
 from core.utils.security_utils import is_valid_book_id
 
@@ -24,16 +25,24 @@ async def check_opds_auth(request: Request, allow_initial_setup: bool = True) ->
         return False
 
     if auth_header.startswith("Basic "):
+        client_ip = extract_client_ip(request)
         try:
             b64_creds = auth_header[6:].strip()
             decoded = base64.b64decode(b64_creds).decode("utf-8")
             if ":" in decoded:
                 username, password = decoded.split(":", 1)
-                matched_user = await mongo_db.get_user_by_identifier(username.strip())
+                clean_user = username.strip()
+                try:
+                    await login_throttle.check_allowed(clean_user, client_ip, db=mongo_db.db)
+                except RateLimitError:
+                    return False
+                matched_user = await mongo_db.get_user_by_identifier(clean_user)
                 if matched_user and matched_user.get("is_active") is not False:
                     hp = matched_user.get("hashed_password") or matched_user.get("password_hash") or ""
                     if verify_password(password, hp):
+                        await login_throttle.record_success(clean_user, client_ip, db=mongo_db.db)
                         return True
+                await login_throttle.record_failure(clean_user, client_ip, db=mongo_db.db)
         except Exception:
             pass
 

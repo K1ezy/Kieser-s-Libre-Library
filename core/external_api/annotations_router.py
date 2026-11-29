@@ -8,6 +8,7 @@ from core.database.mongo_manager import mongo_db
 from core.ai_engine.llm_engine import tars_engine
 from core.utils.security_utils import is_valid_book_id
 from core.auth.jwt_handler import require_api_user_id
+from core.auth.rate_limit import explain_rate_limiter
 
 logger = logging.getLogger("ANNOTATIONS_ROUTER")
 
@@ -154,6 +155,14 @@ async def explain_passage(payload: ExplainPassageRequest, user_id: str = Depends
     passage = payload.passage_text.strip()
     if not passage:
         raise HTTPException(status_code=400, detail="Passage text cannot be empty.")
+
+    retry_after = explain_rate_limiter.check_and_consume(user_id)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded for AI passage explanations. Please try again shortly.",
+            headers={"Retry-After": str(retry_after)},
+        )
 
     title_ref = f" from '{payload.context_title}'" if payload.context_title else ""
     prompt = (
