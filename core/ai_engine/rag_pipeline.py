@@ -301,6 +301,20 @@ class ResilientRAGPipeline:
     def embedder(self):
         if self._embedder is None:
             from sentence_transformers import SentenceTransformer
+
+            onnx_dir = Path("data/cache/onnx/embedder")
+            qint8_file = onnx_dir / "onnx" / "model_quint8_avx2.onnx"
+            if self.embedding_model_name == EMBEDDING_MODEL_PATH and qint8_file.is_file():
+                try:
+                    self._embedder = SentenceTransformer(
+                        str(onnx_dir),
+                        backend="onnx",
+                        model_kwargs={"file_name": "onnx/model_quint8_avx2.onnx"},
+                    )
+                    logger.info("Loaded INT8 ONNX embedder from %s", onnx_dir)
+                    return self._embedder
+                except Exception as exc:
+                    logger.warning("INT8 ONNX embedder load skipped (%s); falling back to PyTorch.", exc)
             self._embedder = SentenceTransformer(self.embedding_model_name)
         return self._embedder
 
@@ -309,6 +323,20 @@ class ResilientRAGPipeline:
         if self._reranker is None and ENABLE_RERANKER:
             try:
                 from sentence_transformers import CrossEncoder
+
+                onnx_dir = Path("data/cache/onnx/reranker")
+                qint8_file = onnx_dir / "onnx" / "model_quint8_avx2.onnx"
+                if qint8_file.is_file():
+                    try:
+                        self._reranker = CrossEncoder(
+                            str(onnx_dir),
+                            backend="onnx",
+                            model_kwargs={"file_name": "onnx/model_quint8_avx2.onnx"},
+                        )
+                        logger.info("Loaded INT8 ONNX CrossEncoder reranker from %s", onnx_dir)
+                        return self._reranker
+                    except Exception as onnx_err:
+                        logger.warning("INT8 ONNX reranker load skipped (%s); falling back to PyTorch.", onnx_err)
                 self._reranker = CrossEncoder(RERANKER_MODEL_NAME)
                 logger.info("Loaded CrossEncoder reranker: %s", RERANKER_MODEL_NAME)
             except Exception as e:
