@@ -88,6 +88,89 @@ class ChatService:
         cleaned = re.sub(r"[^\w\s]", " ", (text or "").lower())
         return re.sub(r"\s+", " ", cleaned).strip()
 
+    async def _match_catalog_book_in_query(
+        self,
+        normalized_query: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Match a specific catalog book whose title is explicitly named in the user's query."""
+        norm_q = self._normalize_text(normalized_query)
+        if not norm_q or len(norm_q) < 3:
+            return None
+        try:
+            from core.database.mongo_manager import mongo_db
+            if mongo_db.db is None:
+                return None
+            proj = {
+                "_id": 1,
+                "id": 1,
+                "title": 1,
+                "display_author": 1,
+                "authors": 1,
+                "file_type": 1,
+                "formats": 1,
+                "local_path": 1,
+                "description": 1,
+                "total_pages": 1,
+                "custom_shelf": 1,
+            }
+            all_books = await mongo_db.db["books"].find({}, proj).to_list(length=500)
+        except Exception as exc:
+            logger.debug("Catalog query title match skipped: %s", exc)
+            return None
+
+        padded_q = f" {norm_q} "
+        best_match: Optional[Dict[str, Any]] = None
+        best_len = 0
+        for b in all_books:
+            raw_title = str(b.get("title") or "").strip()
+            norm_title = self._normalize_text(raw_title)
+            if len(norm_title) < 4:
+                continue
+            if f" {norm_title} " in padded_q and len(norm_title) > best_len:
+                best_match = b
+                best_len = len(norm_title)
+        return best_match
+
+    @staticmethod
+    def _format_catalog_record(book: Dict[str, Any]) -> str:
+        """Build a concise, authoritative catalog metadata block from MongoDB."""
+        title = str(book.get("title") or "Untitled").strip()
+        raw_author = book.get("display_author") or book.get("authors") or "Unknown"
+        if isinstance(raw_author, list):
+            parts = []
+            for a in raw_author:
+                if isinstance(a, dict) and a.get("name"):
+                    parts.append(str(a["name"]))
+                elif isinstance(a, str) and a.strip():
+                    parts.append(a.strip())
+            author = ", ".join(parts) if parts else "Unknown"
+        else:
+            author = str(raw_author).strip().rstrip(";") or "Unknown"
+
+        file_type = str(book.get("file_type") or "").strip().upper()
+        formats = book.get("formats") or {}
+        if not file_type and isinstance(formats, dict) and formats:
+            file_type = ", ".join(str(k).upper() for k in formats.keys())
+        if not file_type and book.get("local_path"):
+            file_type = Path(str(book["local_path"])).suffix.lstrip(".").upper()
+        file_type = file_type or "Unknown"
+
+        lines = [
+            f"[Source: {title}, Verified Catalog Record]",
+            "Exists in Catalog: Yes",
+            f"Title: {title}",
+            f"Author: {author}",
+            f"File Format: {file_type}",
+        ]
+        if book.get("total_pages"):
+            lines.append(f"Total Pages: {book['total_pages']}")
+        if book.get("custom_shelf"):
+            lines.append(f"Shelf: {book['custom_shelf']}")
+        desc = (book.get("description") or "").strip()
+        if desc:
+            lines.append(f"Official Synopsis:\n{desc}")
+        return "\n".join(lines)
+
     def is_greeting_or_identity(self, text: str) -> bool:
         """Returns True if the prompt is purely a greeting or identity inquiry."""
         norm = self._normalize_text(text)
@@ -161,6 +244,13 @@ class ChatService:
             except Exception as e:
                 logger.debug("Mongo book lookup by title notice: %s", e)
 
+        # If no book is manually focused, detect whether the user explicitly named a catalog title in the query
+        matched_from_query = False
+        if not book and not course_code_scope:
+            book = await self._match_catalog_book_in_query(normalized_query)
+            if book is not None:
+                matched_from_query = True
+
         candidate_ids: List[str] = []
         candidate_sources: List[str] = []
         verified_synopsis = ""
@@ -197,12 +287,12 @@ class ChatService:
         if focus_book_id and focus_book_id not in candidate_ids:
             candidate_ids.append(focus_book_id)
 
-        # 2. Check for broad or summary intents
+        # 2. Check for broad, summary, or catalog metadata intents
         norm_q = normalized_query.lower()
         is_broad = any(k in norm_q for k in (
-            "summarize", "summary", "overview", "all topics", "lecture", "study guide",
+            "summarize", "summary", "synopsis", "overview", "all topics", "lecture", "study guide",
             "explain all", "all slides", "continue", "breakdown", "chapter", "starting from",
-            "start from", "1 to", "10"
+            "start from", "1 to", "10", "catalog", "file type", "type of file", "pdf or epub", "format"
         ))
         target_max_chars = 7500 if is_broad else 3500
 
@@ -237,8 +327,19 @@ class ChatService:
         citations: List[Dict[str, Any]] = []
         seen_citations = set()
 
-        # Inject verified catalog synopsis if available for broad/summary questions or when chunks are limited
-        if verified_synopsis and (is_broad or not primary_chunks):
+        # Inject authoritative catalog record (file type, author, official synopsis) whenever a book
+        # is matched from the query, or for broad/summary/metadata questions, or when vector chunks are empty.
+        if book and (matched_from_query or is_broad or not primary_chunks):
+            evidence_blocks.append(self._format_catalog_record(book))
+            citations.append({
+                "source": str(effective_title),
+                "title": str(effective_title),
+                "page": "Catalog Record",
+                "book_id": str(book.get("id") or book.get("_id") or focus_book_id or ""),
+                "format": str(book.get("file_type") or "PDF").upper(),
+                "distance": 0.0,
+            })
+        elif verified_synopsis and (is_broad or not primary_chunks):
             synopsis_header = f"[Source: {effective_title}, Verified Catalog Synopsis]"
             evidence_blocks.append(f"{synopsis_header}\n{verified_synopsis}")
             citations.append({
@@ -391,7 +492,7 @@ class ChatService:
             "1. DIRECT ANSWER FIRST: Begin immediately with the direct, factual answer and key citations in the first 1-2 sentences. Do NOT include filler pleasantries or meta-preambles (such as 'Based on the provided documents...', 'Sure! I can help with that', or 'According to the text...').",
             "2. STRICT CLASSIFICATION FIDELITY: Meticulously follow category hierarchies in [DOCUMENT EVIDENCE]. Do NOT conflate or swap attributes between categories.",
             "3. GROUNDING & VERIFIED CITATIONS: Cite sources using natural bracketed tags like '[Book: <Title> | Page <N>]', '[Title, p. <N>]', or '[Source <Idx>, Page <N>]'. ONLY cite pages explicitly present in brackets (e.g. '[Source: title, Page X]'). NEVER invent or assume page numbers, source titles, or fictional URL links.",
-            "4. HONEST REFUSAL: If the provided documents do not contain the answer, state clearly: 'The library documents do not contain information regarding [topic].' Do not guess or fabricate unstated claims.",
+            "4. HONEST REFUSAL & ZERO OFF-TOPIC DUMPING: If the provided [DOCUMENT EVIDENCE] does not contain the answer or is about a completely different topic/book than the user asked, state concisely in 1-2 sentences that the library documents do not contain that information and STOP immediately. NEVER summarize, quote, or cite unrelated documents from [DOCUMENT EVIDENCE].",
             rule_5,
         ]
 
