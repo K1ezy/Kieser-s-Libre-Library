@@ -108,5 +108,12 @@ class TestSelfRegistrationRole(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("user_count == 0", source)
 
 
+class TestCorsPolicy(unittest.TestCase):
+    def test_cors_has_no_wildcard_origin_regex(self):
+        """Credentialed CORS must list exact origins, never a pattern such as *.ngrok-free.app (S4)."""
+        source = Path("main.py").read_text(encoding="utf-8")
+        self.assertNotIn("allow_origin_regex", source)
+
+
 if __name__ == "__main__":
     unittest.main()

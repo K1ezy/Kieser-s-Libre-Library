@@ -41,11 +41,12 @@ except Exception:
 from starlette.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-# Secure CORS policy: Restrict to configured origins, localhost, LAN, and ngrok tunnels
+# CORS: only origins listed in CORS_ALLOWED_ORIGINS. The app's own pages (including
+# through an ngrok tunnel) are same-origin and need no entry; a wildcard here would let
+# any other tunnel make credentialed requests.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.get_cors_origins(),
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|.*\.ngrok-free\.app|.*\.ngrok-free\.dev|.*\.ngrok\.io|.*\.ngrok\.app)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
