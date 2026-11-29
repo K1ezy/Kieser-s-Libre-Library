@@ -11,6 +11,7 @@ from pymongo.errors import DuplicateKeyError
 
 from core.auth.passwords import hash_password, validate_password, verify_password
 from core.auth.rate_limit import login_throttle
+from core.database.models import UserAccount
 from core.database.repositories.base_repository import BaseRepository
 
 logger = logging.getLogger("USER_REPOSITORY")
@@ -519,18 +520,31 @@ class UserRepository(BaseRepository):
             raise ValueError("This username is already taken. Please choose another.")
 
         user_id = str(uuid.uuid4())
+        # DB3: Validate write document at the repository seam via Pydantic UserAccount
+        validated = UserAccount(
+            id=user_id,
+            username=clean_username,
+            email=clean_email,
+            full_name=display_name,
+            role=role,  # type: ignore[arg-type]
+            institutional_id=assigned_id,
+            department=dept_val,
+            avatar_url=(avatar_url or "").strip(),
+            is_active=True,
+            session_version=0,
+        )
         user = {
-            "id": user_id,
-            "username": clean_username,
-            "email": clean_email,
+            "id": validated.id,
+            "username": validated.username,
+            "email": validated.email,
             "hashed_password": hp_str,
             "password_hash": hp_str,
-            "role": role,
+            "role": validated.role,
             "name": display_name,
             "full_name": display_name,
             "institutional_id": assigned_id,
             "student_id": assigned_id,
-            "employee_id": assigned_id if role in ("faculty", "librarian", "admin") else "",
+            "employee_id": assigned_id if validated.role in ("faculty", "librarian", "admin") else "",
             "program": prog_val,
             "year_level": year_val,
             "department": dept_val,
@@ -538,6 +552,8 @@ class UserRepository(BaseRepository):
             "admin_code": (admin_code or "").strip(),
             "avatar_url": (avatar_url or "").strip(),
             "cover_url": (cover_url or "").strip(),
+            "is_active": True,
+            "session_version": 0,
             "created_at": time.time(),
             "last_login": None,
             "type": "account",

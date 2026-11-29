@@ -1,6 +1,6 @@
 import uuid
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
 
 from core.database.repositories.base_repository import BaseRepository
@@ -37,7 +37,7 @@ class PlannerRepository(BaseRepository):
                 "status": "todo",
                 "linked_book_id": linked_book_id,
                 "linked_book_title": linked_book_title,
-                "created_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc)
             }
             await self.db['tasks'].insert_one(task)
             return task
@@ -105,7 +105,7 @@ class PlannerRepository(BaseRepository):
             deck_document = {
                 'id': str(uuid.uuid4()),
                 'task_id': task_id,
-                'created_at': datetime.utcnow(),
+                'created_at': datetime.now(timezone.utc),
                 'source_file': source_file,
                 'cards': cards
             }

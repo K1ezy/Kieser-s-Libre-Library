@@ -1,3 +1,4 @@
+import asyncio
 import time
 import uuid
 import logging
@@ -30,6 +31,17 @@ class CirculationRepository(BaseRepository):
 
     MAX_RENEWALS = 2
 
+    def __init__(self, db: Any = None):
+        super().__init__(db)
+        self._borrower_locks: Dict[str, asyncio.Lock] = {}
+
+    def _lock_for(self, user_key: str) -> asyncio.Lock:
+        lock = self._borrower_locks.get(user_key)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._borrower_locks[user_key] = lock
+        return lock
+
     async def borrow_book(
         self,
         user_id: str,
@@ -38,13 +50,28 @@ class CirculationRepository(BaseRepository):
         notes: str = ""
     ) -> Dict[str, Any]:
         """
-        Issues a new book loan for a user (faculty or student) enforcing role quotas.
+        Issues a new book loan for a user (faculty or student) enforcing role quotas
+        under a per-borrower concurrency lock so simultaneous checkouts never exceed limits (DB5).
         """
         if self.db is None:
             return {"success": False, "error": "Database connection is not available."}
 
         clean_uid = str(user_id).strip()
         clean_bid = str(book_id).strip()
+
+        async with self._lock_for(clean_uid):
+            return await self._borrow_book_locked(clean_uid, clean_bid, custom_days=custom_days, notes=notes)
+
+    async def _borrow_book_locked(
+        self,
+        clean_uid: str,
+        clean_bid: str,
+        *,
+        custom_days: Optional[int] = None,
+        notes: str = "",
+    ) -> Dict[str, Any]:
+        if self.db is None:
+            return {"success": False, "error": "Database connection is not available."}
 
         # 1. Verify Borrower User Account
         user = await self.db['users'].find_one({"id": clean_uid})

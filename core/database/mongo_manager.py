@@ -94,10 +94,9 @@ class MongoManager:
             await self.client.admin.command('ping')
             logger.info("MongoDB connection established successfully.")
 
-            # Optimized Indexes for high-speed queries
+            # Optimized Indexes for high-speed queries (redundant ascending duplicates removed per DB4)
             try:
                 await self.collection.create_index([("session_id", 1), ("timestamp", -1)])
-                await self.collection.create_index([("session_id", 1), ("timestamp", 1)])
                 await self.db['books'].create_index("id", unique=True)
                 await self.db['books'].create_index([("added_at", -1)])
                 await self.db['books'].create_index("title")
@@ -175,7 +174,6 @@ class MongoManager:
                 await self.db['faculty_requisitions'].create_index([("status", 1), ("created_at", -1)])
                 await self.db['annotations'].create_index("id", unique=True)
                 await self.db['annotations'].create_index([("user_id", 1), ("book_id", 1), ("created_at", -1)])
-                await self.db['annotations'].create_index([("user_id", 1), ("book_id", 1), ("created_at", 1)])
                 await self.db['user_favorites'].create_index([("user_id", 1), ("book_id", 1)], unique=True)
                 await self.db['book_loans'].create_index("id", unique=True, sparse=True)
                 await self.db['book_loans'].create_index("loan_id", unique=True, sparse=True)
@@ -185,6 +183,8 @@ class MongoManager:
                 await self.db['book_loans'].create_index([("borrower_role", 1), ("status", 1)])
                 from core.auth.rate_limit import login_throttle
                 await login_throttle.ensure_indexes(self.db)
+                from core.database.migrations import run_migrations
+                await run_migrations(self.db)
                 await self.users.normalize_existing_users()
                 self._covers_task = asyncio.create_task(self._ensure_covers_background())
             except Exception as idx_err:

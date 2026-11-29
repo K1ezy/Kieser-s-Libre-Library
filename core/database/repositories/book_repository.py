@@ -112,6 +112,73 @@ class BookRepository(BaseRepository):
             logger.error(f"Search Books Error: {e}")
             return []
 
+    async def get_books_page(
+        self,
+        *,
+        page: int = 1,
+        page_size: int = 24,
+        sort_by: str = "newest",
+        format_filter: str = "All",
+        author_filter: str = "All",
+        search_query: str = "",
+        projection: Optional[Dict[str, int]] = None,
+    ) -> Dict[str, Any]:
+        """Server-side paginated catalog query using $text search when available (DB6)."""
+        safe_page = max(1, int(page))
+        safe_size = min(max(1, int(page_size)), 100)
+        skip = (safe_page - 1) * safe_size
+        if self.db is None:
+            return {"items": [], "total": 0, "page": safe_page, "page_size": safe_size}
+
+        filter_doc: Dict[str, Any] = {}
+        clean_q = (search_query or "").strip()
+        if format_filter and format_filter != "All":
+            filter_doc["file_type"] = {"$regex": f"^{re.escape(format_filter)}$", "$options": "i"}
+        if author_filter and author_filter != "All":
+            filter_doc["display_author"] = author_filter
+
+        sort_spec: List[tuple] = [("added_at", -1)]
+        if sort_by == "title_asc":
+            sort_spec = [("title", 1)]
+        elif sort_by == "title_desc":
+            sort_spec = [("title", -1)]
+        elif sort_by == "oldest":
+            sort_spec = [("added_at", 1)]
+
+        try:
+            if clean_q:
+                text_filter = {**filter_doc, "$text": {"$search": clean_q}}
+                total = await self.db["books"].count_documents(text_filter)
+                if total > 0:
+                    cursor = self.db["books"].find(text_filter, projection).sort(sort_spec).skip(skip).limit(safe_size)
+                    items = await cursor.to_list(length=safe_size)
+                    return {"items": items, "total": total, "page": safe_page, "page_size": safe_size}
+                # Fallback for partial/substring or ID queries that $text stemming misses
+                escaped = re.escape(clean_q)
+                regex = {"$regex": escaped, "$options": "i"}
+                filter_doc["$or"] = [
+                    {"title": regex},
+                    {"authors": regex},
+                    {"display_author": regex},
+                    {"subjects": regex},
+                ]
+            total = await self.db["books"].count_documents(filter_doc)
+            cursor = self.db["books"].find(filter_doc, projection).sort(sort_spec).skip(skip).limit(safe_size)
+            items = await cursor.to_list(length=safe_size)
+            return {"items": items, "total": total, "page": safe_page, "page_size": safe_size}
+        except Exception as e:
+            logger.warning("Paginated catalog query fallback (%s)", e)
+            items = await self.get_all_books(
+                skip=skip,
+                limit=safe_size,
+                sort_by=sort_by,
+                format_filter=format_filter,
+                author_filter=author_filter,
+                search_query=clean_q,
+                projection=projection,
+            )
+            return {"items": items, "total": len(items), "page": safe_page, "page_size": safe_size}
+
     async def get_all_books(
         self,
         skip: int = 0,

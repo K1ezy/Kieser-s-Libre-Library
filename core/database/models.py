@@ -71,7 +71,7 @@ class BookMetadata(BaseModel):
 # =====================================================================
 # 3. USER & 4-TIER RBAC MODELS
 # =====================================================================
-RoleType = Literal["Student", "Faculty", "Librarian", "Admin IT"]
+RoleType = Literal["student", "faculty", "librarian", "admin"]
 
 
 class UserAccount(BaseModel):
@@ -80,14 +80,25 @@ class UserAccount(BaseModel):
     username: str
     email: Optional[str] = None
     full_name: str = ""
-    role: RoleType = "Student"
+    role: RoleType = "student"
     institutional_id: Optional[str] = None
     department: Optional[str] = None
     avatar_url: Optional[str] = None
     is_active: bool = True
     token_version: int = 1
+    session_version: int = 0
     created_at: datetime = Field(default_factory=_utc_now)
     last_login: Optional[datetime] = None
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def normalize_role(cls, v: object) -> str:
+        raw = str(v or "student").strip().lower()
+        if raw in ("admin", "admin it", "administrator"):
+            return "admin"
+        if raw in ("student", "faculty", "librarian", "admin"):
+            return raw
+        raise ValueError(f"Unsupported role: {v!r}")
 
 
 # =====================================================================
