@@ -245,9 +245,13 @@ def header(drawer_reference=None):
 
                     # 3. Dropdown Menu
                     with ui.menu().props('anchor="bottom right" self="top right"').classes(
-                        'bg-white shadow-2xl border border-slate-200 rounded-2xl p-2 min-w-[210px]'
+                        'surface-card shadow-2xl border border-slate-200 rounded-2xl p-2 min-w-[220px]'
                     ):
-                        with ui.row().classes('px-3 py-2 border-b border-slate-100 mb-1 items-center gap-2.5'):
+                        # Clickable profile card header -> opens /profile directly
+                        with ui.row().classes(
+                            'px-3 py-2 border-b border-slate-100 mb-1 items-center gap-2.5 '
+                            'cursor-pointer rounded-xl hover:bg-slate-100 transition-colors'
+                        ).on('click', lambda: ui.navigate.to('/profile')):
                             with ui.element('div').classes(
                                 'w-9 h-9 rounded-full overflow-hidden border border-slate-200 shrink-0 flex items-center justify-center bg-slate-100 shadow-xs'
                             ):
@@ -261,14 +265,24 @@ def header(drawer_reference=None):
                                 ui.label(user_name).classes('text-xs font-bold text-slate-900 truncate w-full')
                                 ui.label(user_role.upper()).classes('text-xs font-bold text-indigo-600 uppercase tracking-wider')
 
-                        ui.menu_item('Account Profile', on_click=lambda: ui.navigate.to('/profile')).props('prepend-icon=person').classes('text-xs font-medium')
+                        with ui.menu_item(on_click=lambda: ui.navigate.to('/profile')).classes(
+                            'rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100'
+                        ):
+                            with ui.row().classes('items-center gap-2.5'):
+                                ui.icon('person', size='18px').classes('text-indigo-600')
+                                ui.label('Account Profile').classes('text-xs font-semibold text-slate-800')
 
                         ui.separator().classes('my-1')
                         def sign_out():
                             clear_user_session()
                             ui.notify("Signed out successfully.", type='info')
                             ui.navigate.to('/login')
-                        ui.menu_item('Sign Out', on_click=sign_out).props('prepend-icon=logout').classes('text-xs font-bold text-rose-600')
+                        with ui.menu_item(on_click=sign_out).classes(
+                            'rounded-xl text-rose-600 font-bold text-xs hover:bg-rose-50'
+                        ):
+                            with ui.row().classes('items-center gap-2.5'):
+                                ui.icon('logout', size='18px').classes('text-rose-600')
+                                ui.label('Sign Out').classes('text-xs font-bold text-rose-600')
 
             try:
                 from nicegui import context

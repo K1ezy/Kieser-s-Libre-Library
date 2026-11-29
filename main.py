@@ -377,7 +377,7 @@ if __name__ in {"__main__", "__mp_main__"}:
         port=8080,
         storage_secret=settings.SECRET_KEY,
         session_middleware_kwargs={"max_age": None},
-        dark=None,
+        dark=False,
         reload=settings.RELOAD,
         binding_refresh_interval=0.5,
         reconnect_timeout=30.0,
