@@ -1,5 +1,5 @@
 from nicegui import ui
-from typing import Callable, Any, Optional
+from typing import Callable, Any
 
 
 class ChatInputBar:
@@ -61,10 +61,14 @@ class ChatInputBar:
                         self.continue_btn.disable()
 
                     self.text_input = ui.textarea(
-                        placeholder='Ask TARS anything... (Enter to send)'
+                        placeholder='Ask TARS anything...'
                     ).props('rows=1 autogrow outlined rounded bg-color=slate-50') \
                      .classes('flex-grow text-sm max-h-36') \
-                     .on('keydown.enter.prevent', self.on_send)
+                     .on('keydown.enter', self.on_send, js_handler=(
+                         # Touch keyboards and Shift+Enter insert a newline; IME composition is left alone.
+                         '(e) => { if (e.shiftKey || e.isComposing || matchMedia("(pointer: coarse)").matches) return;'
+                         ' e.preventDefault(); emit(); }'
+                     ))
 
                     with ui.row().classes('shrink-0 items-center'):
                         self.send_btn = ui.button(icon='send', on_click=self.on_send) \
