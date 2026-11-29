@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import chromadb
 from rank_bm25 import BM25Okapi
 
-from core.ai_engine.text_extractor import extract_document_structure, extract_text_from_file
+from core.utils.text_extractor import extract_document_structure, extract_text_from_file
 from core.config import (
     EMBEDDING_MODEL_PATH,
     EMBEDDING_MODEL_NAME,
@@ -477,7 +477,7 @@ class ResilientRAGPipeline:
         pages: List[Dict[str, Any]] = []
         if resolved_path:
             pages = extract_document_structure(
-                file_path=resolved_path,
+                filepath=resolved_path,
                 enable_ocr=enable_ocr,
                 max_ocr_pages=max_ocr_pages,
                 progress_callback=(

@@ -5,11 +5,11 @@ Validates separation of concerns and business logic correctness.
 
 import unittest
 import time
-from ui.pages.chat_service import (
+from core.services.chat_service import (
     chat_service,
     STYLE_PROMPTS
 )
-from ui.pages.summarizer_service import summarizer_service
+from core.services.summarizer_service import summarizer_service
 
 
 class TestChatService(unittest.TestCase):

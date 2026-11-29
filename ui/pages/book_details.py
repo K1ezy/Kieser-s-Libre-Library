@@ -9,7 +9,7 @@ from components.header import header
 from components.book_card import has_disk_cover
 from core.database.mongo_manager import mongo_db
 from core.auth.jwt_handler import get_current_user_role
-from ui.pages.book_details_service import book_details_service
+from core.services.book_details_service import book_details_service
 from components.book_details import (
     open_cover_dialog,
     open_edit_metadata_dialog,

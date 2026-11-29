@@ -23,8 +23,16 @@ from core.auth.jwt_handler import (
     set_user_session,
 )
 from core.auth.passwords import hash_password, validate_password, verify_password
-from core.database.mongo_manager import mongo_db
 from core.security.rbac_policy import Permission, require_permission
+
+mongo_db: Any = None
+
+
+def _get_db() -> Any:
+    if mongo_db is not None:
+        return mongo_db
+    from core.database.mongo_manager import mongo_db as _live_db
+    return _live_db
 
 
 class AuthError(ValueError):
@@ -53,15 +61,16 @@ async def sign_in(
 
     Returns ``(user_doc, tab_grant)``. Raises ``AuthError`` with a user-safe message on failure.
     """
+    db = _get_db()
     try:
-        user = await mongo_db.users.authenticate_user(identifier, password, client_ip=client_ip)
+        user = await db.users.authenticate_user(identifier, password, client_ip=client_ip)
     except ValueError as exc:
         raise AuthError(str(exc)) from exc
 
     token = create_access_token({"sub": user["id"], "role": user.get("role", "student")})
     grant = set_user_session(user, token, shared_device=shared_device)
     try:
-        await mongo_db.users.update_user_last_login(user["id"])
+        await db.users.update_user_last_login(user["id"])
     except Exception:
         pass
     return user, grant
@@ -75,7 +84,7 @@ async def sign_out(*, everywhere: bool = False) -> None:
     except (RuntimeError, KeyError):
         user_id = None
     if everywhere and user_id:
-        await mongo_db.users.revoke_user_sessions(str(user_id))
+        await _get_db().users.revoke_user_sessions(str(user_id))
     clear_user_session()
 
 
@@ -102,7 +111,7 @@ async def register_student(form: SignupForm) -> Dict[str, Any]:
     """Self-register a new student account (role is always 'student')."""
     try:
         validate_password(form.password)
-        created = await mongo_db.users.register_student(
+        created = await _get_db().users.register_student(
             username=form.username,
             email=form.email,
             password=form.password,
@@ -124,7 +133,7 @@ async def change_password(user_id: str, old_password: str, new_password: str) ->
         validate_password(new_password)
     except ValueError as exc:
         raise AuthError(str(exc)) from exc
-    ok, msg = await mongo_db.users.change_user_password(user_id, old_password, new_password)
+    ok, msg = await _get_db().users.change_user_password(user_id, old_password, new_password)
     if not ok:
         raise AuthError(msg)
 
@@ -132,12 +141,13 @@ async def change_password(user_id: str, old_password: str, new_password: str) ->
 async def issue_password_reset_code(staff_user: Dict[str, Any], target_user_id: str) -> str:
     """Issue a one-time password reset code (admin/librarian only) for offline campus LAN recovery."""
     require_permission(staff_user, Permission.MANAGE_RBAC_USERS)
-    if mongo_db.db is None:
+    db = _get_db()
+    if db.db is None:
         raise AuthError("Database unavailable.")
     code = f"RST-{secrets.token_hex(4).upper()}"
     code_hash = hash_password(code, rounds=10)
     expires_at = time.time() + 3600  # valid for 1 hour
-    res = await mongo_db.db["users"].update_one(
+    res = await db.db["users"].update_one(
         {"id": target_user_id},
         {
             "$set": {
@@ -159,9 +169,10 @@ async def reset_password_with_code(identifier: str, reset_code: str, new_passwor
         validate_password(new_password)
     except ValueError as exc:
         raise AuthError(str(exc)) from exc
-    if mongo_db.db is None:
+    db = _get_db()
+    if db.db is None:
         raise AuthError("Database unavailable.")
-    user = await mongo_db.users.get_user_by_identifier(identifier)
+    user = await db.users.get_user_by_identifier(identifier)
     if not user:
         raise AuthError("Invalid identifier or reset code.")
     code_hash = user.get("password_reset_hash") or ""
@@ -169,7 +180,7 @@ async def reset_password_with_code(identifier: str, reset_code: str, new_passwor
     if not code_hash or time.time() > expires_at or not verify_password(reset_code.strip(), code_hash):
         raise AuthError("Invalid or expired reset code.")
     new_hash = hash_password(new_password)
-    await mongo_db.db["users"].update_one(
+    await db.db["users"].update_one(
         {"id": user["id"]},
         {
             "$set": {

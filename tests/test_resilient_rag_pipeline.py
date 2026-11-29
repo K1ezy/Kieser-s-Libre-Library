@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import tempfile
 from pathlib import Path
 
-from core.ai_engine.text_extractor import (
+from core.utils.text_extractor import (
     extract_document_structure,
 )
 from core.ai_engine.rag_pipeline import (
@@ -30,8 +30,9 @@ class TestResilientRAGPipeline(unittest.TestCase):
         mock_doc.__exit__.return_value = False
 
         with patch("fitz.open", return_value=mock_doc), \
-             patch("core.ai_engine.text_extractor._run_page_ocr") as mock_ocr:
+             patch("core.utils.text_extractor._run_page_ocr") as mock_ocr:
             with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
+                f.write(b"%PDF-1.4")
                 temp_pdf = f.name
             try:
                 pages = extract_document_structure(temp_pdf, enable_ocr=True)
@@ -57,8 +58,9 @@ class TestResilientRAGPipeline(unittest.TestCase):
 
         # Mock OCR returning only 5 words per page (under 25 threshold)
         with patch("fitz.open", return_value=mock_doc), \
-             patch("core.ai_engine.text_extractor._run_page_ocr", return_value="five words here on page"):
+             patch("core.utils.text_extractor._run_page_ocr", return_value="five words here on page"):
             with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
+                f.write(b"%PDF-1.4")
                 temp_pdf = f.name
             try:
                 pages = extract_document_structure(temp_pdf, enable_ocr=True, max_ocr_pages=15)
@@ -89,6 +91,7 @@ class TestResilientRAGPipeline(unittest.TestCase):
 
         with patch("fitz.open", return_value=mock_doc):
             with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
+                f.write(b"%PDF-1.4")
                 temp_pdf = f.name
             try:
                 pages = extract_document_structure(temp_pdf, progress_callback=cb)

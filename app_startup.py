@@ -75,8 +75,8 @@ async def shutdown_app() -> None:
         indexer = get_background_indexer()
         if indexer and indexer.is_running:
             indexer.request_stop()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Background indexer stop notice: %s", exc)
 
     # 2. Cancel warmup task if still active
     if _background_warmup_task and not _background_warmup_task.done():
@@ -85,12 +85,12 @@ async def shutdown_app() -> None:
     # 3. Close database connections and LLM handles
     try:
         await mongo_db.close()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("MongoDB shutdown notice: %s", exc)
 
     try:
         await tars_engine.close()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("LLM engine shutdown notice: %s", exc)
 
     logger.info("Libre-Library shutdown complete.")
