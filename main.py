@@ -41,6 +41,56 @@ except Exception:
 from starlette.middleware.gzip import GZipMiddleware
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+_CSP_REPORT_ONLY = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob: https:; "
+    "connect-src 'self' ws: wss:; "
+    "frame-src 'self'; "
+    "frame-ancestors 'self'"
+)
+
+
+class SecurityHeadersMiddleware:
+    """Attach baseline browser security headers to HTTP responses without buffering streams."""
+
+    def __init__(self, asgi_app):
+        self.app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers_dict = {k.lower(): v for k, v in scope.get("headers", [])}
+        forwarded_proto = headers_dict.get(b"x-forwarded-proto", b"").decode("latin1").split(",")[0].strip().lower()
+        is_https = scope.get("scheme") == "https" or forwarded_proto == "https"
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                raw_headers = list(message.get("headers", []))
+                existing = {k.lower() for k, _ in raw_headers}
+                additions = [
+                    (b"x-content-type-options", b"nosniff"),
+                    (b"referrer-policy", b"same-origin"),
+                    (b"x-frame-options", b"SAMEORIGIN"),
+                    (b"content-security-policy-report-only", _CSP_REPORT_ONLY.encode("latin1")),
+                ]
+                if is_https:
+                    additions.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
+                for name, value in additions:
+                    if name not in existing:
+                        raw_headers.append((name, value))
+                message = {**message, "headers": raw_headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+app.add_middleware(SecurityHeadersMiddleware)
+
 # CORS: only origins listed in CORS_ALLOWED_ORIGINS. The app's own pages (including
 # through an ngrok tunnel) are same-origin and need no entry; a wildcard here would let
 # any other tunnel make credentialed requests.
