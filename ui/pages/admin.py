@@ -11,6 +11,7 @@ from core.ai_engine.rag_pipeline import CHROMA_LOCK, ResilientRAGPipeline, tars_
 from core.auth.jwt_handler import get_current_user_role
 from core.database.mongo_manager import mongo_db
 from core.services.ingestion_service import ingestion_service
+from core.services.user_import_service import import_users_from_csv
 from components.attendance.scanner import render_live_doorway_feed
 from core.events import attendance_event_bus
 
@@ -382,11 +383,56 @@ async def admin_dashboard():
 
         # Registered Accounts Management Table (Role-Based Access Control)
         with ui.card().classes('w-full p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm'):
-            with ui.row().classes('w-full items-center justify-between mb-4'):
+            with ui.row().classes('w-full items-center justify-between gap-2 flex-wrap mb-4'):
                 with ui.row().classes('items-center gap-2'):
                     ui.icon('manage_accounts', size='sm').classes('text-indigo-600')
                     ui.label('Registered Accounts & Roles (RBAC)').classes('text-xs sm:text-sm font-black text-slate-900 uppercase tracking-widest')
-                ui.label(f"{len(clean_users)} users").classes('text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full')
+                with ui.row().classes('items-center gap-2'):
+                    ui.label(f"{len(clean_users)} users").classes('text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full')
+
+                    def open_csv_import_dialog():
+                        with ui.dialog() as csv_dlg, ui.card().classes('w-full max-w-lg p-6 rounded-3xl surface-card shadow-2xl'):
+                            with ui.row().classes('w-full items-center justify-between mb-3'):
+                                ui.label('Bulk Import Users (CSV)').classes('text-lg font-black text-primary-ink')
+                                ui.button(icon='close', on_click=csv_dlg.close).props('flat round dense size=sm color=grey aria-label="Close CSV import dialog"')
+                            ui.label('Columns: email,username,name,institutional_id,role,password (password & role optional; default role: student).').classes('text-xs text-muted-ink mb-3')
+                            csv_input = ui.textarea(
+                                label='Paste CSV rows',
+                                placeholder='email,username,name,institutional_id,role\nana@school.edu,ana,Ana Reyes,26-00012,student',
+                            ).props('outlined rows=7').classes('w-full font-mono text-xs')
+                            result_box = ui.column().classes('w-full gap-1 mt-2')
+
+                            async def run_csv_import():
+                                summary = await import_users_from_csv(csv_input.value or '')
+                                result_box.clear()
+                                with result_box:
+                                    ui.label(
+                                        f"Created: {summary['created']} · Skipped: {summary['skipped']}"
+                                    ).classes('text-sm font-bold text-emerald-700')
+                                    for err in summary['errors'][:8]:
+                                        ui.label(err).classes('text-xs text-red-600')
+                                    if summary['temporary_passwords']:
+                                        ui.label(
+                                            f"Generated {len(summary['temporary_passwords'])} temporary password(s) — copy below:"
+                                        ).classes('text-xs font-semibold text-indigo-700 mt-1')
+                                        pw_lines = "\n".join(
+                                            f"{item['email']}: {item['temporary_password']}"
+                                            for item in summary['temporary_passwords']
+                                        )
+                                        ui.textarea(value=pw_lines).props('readonly outlined rows=4').classes('w-full font-mono text-xs')
+                                if summary['created'] > 0:
+                                    updated_users = await mongo_db.get_all_users()
+                                    clean_users.clear()
+                                    clean_users.extend(format_users(updated_users))
+                                    render_user_table()
+
+                            with ui.row().classes('w-full justify-end gap-2 mt-4 libre-dialog-actions'):
+                                ui.button('Close', on_click=csv_dlg.close).props('flat rounded-xl no-caps')
+                                ui.button('Import Users', icon='upload_file', on_click=run_csv_import).props('unelevated rounded-xl color=indigo no-caps')
+                        csv_dlg.open()
+
+                    ui.button('Import CSV', icon='upload_file', on_click=open_csv_import_dialog) \
+                        .props('outline rounded-xl color=indigo size=sm no-caps').classes('min-h-[38px] font-bold')
 
             ROLE_STYLES = {
                 'admin': ('bg-rose-50 text-rose-700 border-rose-200', 'security'),

@@ -486,13 +486,10 @@ Libre-Library/
 │   ├── test_srs_modules.py          # Attendance, requisitions & institutional forms tests
 │   ├── test_text_extractor.py       # Multi-format document extraction tests
 │   └── test_user_id_auth.py         # Institutional ID validation, auth resilience & legacy account compatibility tests
-├── tools/                           # Standalone maintenance & administrative CLI tools
+├── tools/                           # Supported maintenance & administrative CLI tools
+│   ├── audit_storage.py             # Storage & asset integrity audit utility
+│   ├── backup.py                    # Full MongoDB + books + ChromaDB backup & restore CLI
 │   ├── bootstrap_admin.py           # Administrator account bootstrap & restore utility
-│   ├── cleanup_bad_data.py          # Cleans corrupt/placeholder metadata records
-│   ├── filescanner.py               # Codebase aggregation & audit scanner
-│   ├── fix_authors.py               # Normalizes author fields across library records
-│   ├── force_migrate.py             # Force-indexes book files into MongoDB
-│   ├── generate_all_covers.py       # Batch cover generation for catalog
 │   ├── manage_users.py              # User account listing & deletion utility
 │   ├── reindex_catalog.py           # Standalone CLI utility for full-catalog batch re-indexing with BGE embeddings
 │   ├── reset_dev_data.py            # Development data reset & JSON backup utility

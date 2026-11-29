@@ -1,5 +1,7 @@
 from nicegui import ui, app
+import json
 import logging
+import urllib.parse
 from typing import Dict, Any, List
 from datetime import datetime
 from components.sidebar import sidebar
@@ -7,6 +9,7 @@ from components.header import header
 from components.pull_to_refresh import pull_to_refresh
 from components.skeleton import skeleton_book_grid
 from components.book_card import book_card
+from components.ui import EmptyState
 from core.database.mongo_manager import mongo_db
 from core.auth.jwt_handler import get_current_user_role
 
@@ -35,7 +38,15 @@ class BookCollection:
     Optimized Library Collection with server-side queries, reading status tabs,
     custom shelves, resilient datetime sorting, and zero bottom navigation.
     """
-    def __init__(self):
+    def __init__(
+        self,
+        *,
+        initial_q: str = '',
+        initial_fmt: str = 'All',
+        initial_shelf: str = 'All',
+        initial_sort: str = 'Newest',
+        initial_tab: str = 'all',
+    ):
         self.books: List[Dict[str, Any]] = []
         self.filtered_list: List[Dict[str, Any]] = []
         self.user_progress: Dict[str, Dict[str, Any]] = {}
@@ -43,14 +54,16 @@ class BookCollection:
         self.batch_size = 28
         self.current_index = 0
 
+        valid_sorts = {'Newest', 'Oldest', 'A-Z', 'Author'}
+        valid_tabs = {'all', 'favorites', 'reading', 'want_to_read', 'completed'}
         self.state = {
-            'search_term': '',
-            'sort_by': 'Newest',
-            'format_filter': 'All',
-            'shelf_filter': 'All',
+            'search_term': (initial_q or '').strip(),
+            'sort_by': initial_sort if initial_sort in valid_sorts else 'Newest',
+            'format_filter': (initial_fmt or 'All'),
+            'shelf_filter': (initial_shelf or 'All'),
             'author_filter': 'All',
             'campus_filter': 'All',
-            'status_tab': 'all',  # 'all', 'favorites', 'reading', 'want_to_read', 'completed'
+            'status_tab': initial_tab if initial_tab in valid_tabs else 'all',
         }
 
         self.unique_formats = ['All', 'PDF', 'EPUB', 'DOCX', 'PPTX', 'TXT']
@@ -317,10 +330,34 @@ class BookCollection:
                     self.reset_filter_btn.set_visibility(False)
 
         self.current_index = 0
+        self._sync_url_query()
         if self.grid_container:
             self.grid_container.clear()
 
         self.load_more_batch()
+
+    def _sync_url_query(self):
+        """Persist active catalog filters & sort order in the browser URL (Phase 10 QoL)."""
+        params = {}
+        if self.state['search_term'].strip():
+            params['q'] = self.state['search_term'].strip()
+        if self.state['format_filter'] != 'All':
+            params['fmt'] = self.state['format_filter']
+        if self.state['shelf_filter'] != 'All':
+            params['shelf'] = self.state['shelf_filter']
+        if self.state['sort_by'] != 'Newest':
+            params['sort'] = self.state['sort_by']
+        if self.state['status_tab'] != 'all':
+            params['tab'] = self.state['status_tab']
+        qs = urllib.parse.urlencode(params)
+        target = f"/books?{qs}" if qs else "/books"
+        try:
+            ui.run_javascript(
+                f"if (window.history && window.history.replaceState) "
+                f"window.history.replaceState(null, '', {json.dumps(target)});"
+            )
+        except Exception:
+            pass
 
     def load_more_batch(self):
         """Infinite scroll: renders next batch of book cards."""
@@ -330,11 +367,35 @@ class BookCollection:
 
         with self.grid_container:
             if not self.filtered_list:
-                with ui.column().classes('col-span-full items-center justify-center py-16 text-center'):
-                    ui.icon('menu_book', size='3.5em').classes('text-slate-300 mb-2')
-                    ui.label("No books found matching this filter").classes('text-base font-bold text-slate-500')
-                    ui.button('Reset Filters', on_click=self.reset_filters)\
-                        .props('flat color=indigo size=sm').classes('mt-2 font-bold')
+                role = get_current_user_role()
+                if not self.books:
+                    if role in ('admin', 'librarian'):
+                        EmptyState(
+                            "No books in the catalog yet",
+                            "Upload PDFs, EPUBs, or course handouts to build the library collection.",
+                            icon="cloud_upload",
+                            action_label="Add books",
+                            action_href="/upload",
+                            classes="col-span-full my-6",
+                        )
+                    else:
+                        EmptyState(
+                            "No books in the catalog yet",
+                            "Need a textbook or reference? Submit a request to the library team.",
+                            icon="post_add",
+                            action_label="Ask a librarian",
+                            action_href="/requisitions",
+                            classes="col-span-full my-6",
+                        )
+                else:
+                    EmptyState(
+                        "No books match your filters",
+                        "Try clearing your search terms or switching to another shelf or format.",
+                        icon="menu_book",
+                        action_label="Reset Filters",
+                        on_action=self.reset_filters,
+                        classes="col-span-full my-6",
+                    )
                 return
 
             can_delete = get_current_user_role() in ('admin', 'librarian')
@@ -501,8 +562,20 @@ class BookCollection:
                     self.load_more_btn = ui.button('Load More Books', on_click=self.load_more_batch) \
                         .props('outline color=indigo rounded').classes('w-full sm:w-48 font-bold')
 
-async def books_page():
+async def books_page(
+    q: str = '',
+    fmt: str = 'All',
+    shelf: str = 'All',
+    sort: str = 'Newest',
+    tab: str = 'all',
+):
     app.storage.client['page_path'] = '/books'
-    page = BookCollection()
+    page = BookCollection(
+        initial_q=q,
+        initial_fmt=fmt,
+        initial_shelf=shelf,
+        initial_sort=sort,
+        initial_tab=tab,
+    )
     page.build_ui()
     await page.load_books()

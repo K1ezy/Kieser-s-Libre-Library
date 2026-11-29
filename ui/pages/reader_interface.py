@@ -636,6 +636,45 @@ class BookReader:
                                     ui.label(f'{self.line_height:.2f}').props('id=prose-line-height-label').classes('font-bold text-xs text-slate-700 font-mono')
                                     ui.button(icon='density_large', on_click=lambda: self.update_prose_line_height(0.15)).props('dense outline size=xs color=indigo aria-label="Looser"').tooltip('Looser')
 
+                    # Phase 10 QoL: Jump to last highlight & Export annotations
+                    async def jump_to_last_highlight():
+                        uid = app.storage.user.get('user_id')
+                        if not uid:
+                            ui.notify('Sign in to access your highlights.', type='info')
+                            return
+                        anns = await mongo_db.get_book_annotations(uid, self.book_id)
+                        if not anns:
+                            ui.notify('No highlights saved for this book yet.', type='info')
+                            return
+                        latest = anns[0]
+                        target_page = latest.get('page_number')
+                        if target_page:
+                            await self.go_to_page(int(target_page))
+                            ui.notify(f'Jumped to highlight on page {target_page}.', type='positive')
+                        else:
+                            ui.notify('Latest highlight has no page anchor.', type='info')
+
+                    async def export_annotations_md():
+                        uid = app.storage.user.get('user_id')
+                        if not uid:
+                            ui.notify('Sign in to export your annotations.', type='info')
+                            return
+                        anns = await mongo_db.get_book_annotations(uid, self.book_id)
+                        if not anns:
+                            ui.notify('No annotations to export for this book yet.', type='info')
+                            return
+                        md_text = mongo_db.generate_annotations_markdown(anns, book_title=self.title)
+                        safe_slug = "".join(c if c.isalnum() or c in "-_" else "_" for c in (self.title or "book"))[:48]
+                        ui.download(md_text.encode('utf-8'), filename=f"{safe_slug}-annotations.md")
+                        ui.notify(f'Exported {len(anns)} annotation(s) as Markdown.', type='positive')
+
+                    ui.button(icon='bookmark', on_click=jump_to_last_highlight) \
+                        .props('flat round dense color=amber-8 size=sm sm:size=md aria-label="Jump to last highlight"') \
+                        .tooltip('Jump to last highlight')
+                    ui.button(icon='ios_share', on_click=export_annotations_md) \
+                        .props('flat round dense color=indigo size=sm sm:size=md aria-label="Export annotations as Markdown"') \
+                        .tooltip('Export annotations (Markdown)')
+
                     if self.user_role in ('admin', 'librarian') and self.file_url:
                         ui.button(icon='download', on_click=lambda: ui.download(self.file_url)) \
                             .props('flat round dense color=indigo size=sm sm:size=md aria-label="Librarian Export / Download"').tooltip('Librarian Export / Download')

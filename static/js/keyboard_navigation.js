@@ -301,6 +301,13 @@
 
         // 1. ESCAPE: Always handled, regardless of active element
         if (e.key === 'Escape') {
+            // Dismiss Command Palette if open
+            const paletteModal = document.getElementById('libre-palette-modal');
+            if (paletteModal && paletteModal.classList.contains('visible')) {
+                closeCommandPalette();
+                e.preventDefault();
+                return;
+            }
             // Dismiss Shortcuts Modal if open
             const helpModal = document.getElementById('libre-shortcuts-modal');
             if (helpModal && helpModal.classList.contains('visible')) {
@@ -329,8 +336,13 @@
             return;
         }
 
-        // 2. SEARCH SHORTCUT (/ or Ctrl+K / Cmd+K)
-        if ((e.key === '/' && !inInput) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+        // 2. COMMAND PALETTE (Ctrl+K / Cmd+K) & INLINE SEARCH (/)
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            openCommandPalette();
+            return;
+        }
+        if (e.key === '/' && !inInput) {
             e.preventDefault();
             focusSearchInput();
             return;
@@ -496,9 +508,126 @@
         }
     }, { capture: true });
 
+    // Global Ctrl+K Command Palette (Phase 10 QoL)
+    const PALETTE_ITEMS = [
+        { label: 'Home Dashboard', hint: 'g h', url: '/' },
+        { label: 'Catalog (Browse Books)', hint: 'g b', url: '/books' },
+        { label: 'Ask TARS AI Librarian', hint: 'g c', url: '/chat' },
+        { label: 'Study Planner & Flashcards', hint: 'g p', url: '/planner' },
+        { label: 'AI Summarizer', hint: 'g s', url: '/summarizer' },
+        { label: 'Library Pass / Gate Scanner', hint: '/attendance', url: '/attendance' },
+        { label: 'Book Requisitions', hint: '/requisitions', url: '/requisitions' },
+        { label: 'Add Books (Ingestion)', hint: 'g u', url: '/upload' },
+        { label: 'Program Analytics', hint: '/analytics', url: '/analytics' },
+        { label: 'Librarian Desk', hint: '/librarian', url: '/librarian' },
+        { label: 'Admin Console', hint: 'g a', url: '/admin' },
+        { label: 'Account Profile', hint: 'g r', url: '/profile' },
+        { label: 'Keyboard Shortcuts Help', hint: '?', action: function () { toggleHelpModal(); } },
+    ];
+    let paletteActiveIdx = 0;
+
+    function closeCommandPalette() {
+        const modal = document.getElementById('libre-palette-modal');
+        if (modal) modal.classList.remove('visible');
+    }
+
+    function openCommandPalette() {
+        let modal = document.getElementById('libre-palette-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'libre-palette-modal';
+            modal.className = 'libre-palette-modal';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-label', 'Command palette');
+            modal.innerHTML = `
+                <div class="palette-backdrop"></div>
+                <div class="palette-card">
+                    <input id="libre-palette-input" class="palette-input" type="text"
+                           placeholder="Jump to a page or search the catalog..." aria-label="Search commands or books" />
+                    <div id="libre-palette-list" class="palette-list" role="listbox"></div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            modal.querySelector('.palette-backdrop').addEventListener('click', closeCommandPalette);
+
+            const input = modal.querySelector('#libre-palette-input');
+            const list = modal.querySelector('#libre-palette-list');
+
+            function renderList() {
+                const q = (input.value || '').trim().toLowerCase();
+                const matches = PALETTE_ITEMS.filter(function (it) {
+                    return !q || it.label.toLowerCase().includes(q) || it.hint.toLowerCase().includes(q);
+                });
+                if (q) {
+                    matches.push({
+                        label: 'Search catalog for "' + input.value.trim() + '"',
+                        hint: 'Enter',
+                        url: '/books?q=' + encodeURIComponent(input.value.trim()),
+                    });
+                }
+                if (paletteActiveIdx >= matches.length) paletteActiveIdx = 0;
+                list.innerHTML = '';
+                matches.forEach(function (it, idx) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'palette-item' + (idx === paletteActiveIdx ? ' active' : '');
+                    btn.setAttribute('role', 'option');
+                    btn.innerHTML = '<span></span><span class="palette-hint"></span>';
+                    btn.firstChild.textContent = it.label;
+                    btn.lastChild.textContent = it.hint;
+                    btn.addEventListener('click', function () {
+                        closeCommandPalette();
+                        if (it.action) it.action();
+                        else if (it.url) window.open(it.url, '_self');
+                    });
+                    list.appendChild(btn);
+                });
+                list._matches = matches;
+            }
+
+            input.addEventListener('input', function () {
+                paletteActiveIdx = 0;
+                renderList();
+            });
+            input.addEventListener('keydown', function (ev) {
+                const matches = list._matches || [];
+                if (ev.key === 'ArrowDown') {
+                    ev.preventDefault();
+                    if (matches.length) paletteActiveIdx = (paletteActiveIdx + 1) % matches.length;
+                    renderList();
+                } else if (ev.key === 'ArrowUp') {
+                    ev.preventDefault();
+                    if (matches.length) paletteActiveIdx = (paletteActiveIdx - 1 + matches.length) % matches.length;
+                    renderList();
+                } else if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    const picked = matches[paletteActiveIdx];
+                    if (picked) {
+                        closeCommandPalette();
+                        if (picked.action) picked.action();
+                        else if (picked.url) window.open(picked.url, '_self');
+                    }
+                } else if (ev.key === 'Escape') {
+                    ev.preventDefault();
+                    closeCommandPalette();
+                }
+            });
+            modal._renderList = renderList;
+        }
+        paletteActiveIdx = 0;
+        const input = modal.querySelector('#libre-palette-input');
+        input.value = '';
+        modal._renderList();
+        modal.classList.add('visible');
+        setTimeout(function () { input.focus(); }, 20);
+    }
+
     // Expose global API for manual triggers or inspection
     window.LibreAccessibility = {
         showHelp: toggleHelpModal,
+        openPalette: openCommandPalette,
+        closePalette: closeCommandPalette,
         focusSearch: focusSearchInput,
         scrollBy: scrollContainerBy,
         scrollTo: scrollToPosition

@@ -269,8 +269,14 @@ async def index_page():
     await home.home_page()
 
 @protected_page('/books')
-async def books_route():
-    await books_collection.books_page()
+async def books_route(
+    q: str = '',
+    fmt: str = 'All',
+    shelf: str = 'All',
+    sort: str = 'Newest',
+    tab: str = 'all',
+):
+    await books_collection.books_page(q=q, fmt=fmt, shelf=shelf, sort=sort, tab=tab)
 
 @protected_page('/read/{book_id}', page_path='/read', floating_chat=False)
 async def reader_route(
