@@ -1,5 +1,4 @@
 from nicegui import ui, app
-import bcrypt
 import re
 import logging
 import json
@@ -155,7 +154,7 @@ async def signup_page(next_path: str = '/'):
                 ui.image('/static/Libre-Library_logo.svg').classes('w-32 sm:w-44 h-auto object-contain shrink-0').props('no-spinner')
                 with ui.column().classes('gap-0.5 min-w-0 flex-1 justify-center items-center sm:items-start'):
                     ui.label('Create Account').classes('text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight')
-                    ui.label('Institutional registration across academic roles').classes('text-xs sm:text-sm text-slate-500 leading-snug')
+                    ui.label('Student registration. Faculty and library staff accounts are set up by an administrator.').classes('text-xs sm:text-sm text-slate-500 leading-snug')
 
                 # Full Legal Name Field
                 fullname = ui.input(placeholder='Full Legal Name *') \
@@ -207,59 +206,18 @@ async def signup_page(next_path: str = '/'):
                     ui.icon('lock_reset').classes('text-indigo-500 opacity-70')
                 create_password_toggle(confirm_pwd)
 
-                # 4-Tier Institutional Role Selection
-                role_select = ui.select(
-                    {
-                        'student': 'Student (Undergraduate / Graduate)',
-                        'faculty': 'Faculty Member / Professor',
-                        'librarian': 'Librarian / Library Staff',
-                        'admin': 'System Administrator',
-                    },
-                    value='student',
-                    label='Institutional Role *'
-                ).props('rounded outlined dense bg-color=white options-dense').classes(INPUT_CLASSES)
-
-                # Dynamic Role Elements Container
-                dynamic_container = ui.column().classes('w-full gap-0 mb-3')
+                # Self-registration is for students only; staff roles are granted by an administrator.
                 role_inputs = {}
+                with ui.row().classes('w-full gap-2 mb-5'):
+                    role_inputs['program'] = ui.select(
+                        ["BSCS", "BSIT", "BSED", "BEED", "BSBA", "BSHM", "Crim", "Nursing", "GENERAL"],
+                        value='BSCS', label='Program / Course *'
+                    ).props('rounded outlined dense options-dense').classes('flex-1')
 
-                def render_role_fields():
-                    dynamic_container.clear()
-                    role_inputs.clear()
-                    current_role = role_select.value or 'student'
-                    with dynamic_container:
-                        if current_role == 'student':
-                            with ui.row().classes('w-full gap-2 mb-2'):
-                                role_inputs['program'] = ui.select(
-                                    ["BSCS", "BSIT", "BSED", "BEED", "BSBA", "BSHM", "Crim", "Nursing", "GENERAL"],
-                                    value='BSCS', label='Program / Course *'
-                                ).props('rounded outlined dense options-dense').classes('flex-1')
-
-                                role_inputs['year_level'] = ui.select(
-                                    ["1st Year", "2nd Year", "3rd Year", "4th Year", "Graduate"],
-                                    value='1st Year', label='Year Level *'
-                                ).props('rounded outlined dense options-dense').classes('w-32')
-
-                        elif current_role == 'faculty':
-                            role_inputs['department'] = ui.input(placeholder='Department * (e.g., College of Computer Studies)') \
-                                .classes(INPUT_CLASSES).props('rounded outlined dense')
-                            with role_inputs['department'].add_slot('prepend'):
-                                ui.icon('business').classes('text-emerald-500 opacity-70')
-
-                        elif current_role == 'librarian':
-                            role_inputs['branch'] = ui.input(placeholder='Library Branch / Section * (e.g., Main Campus / Circulation)') \
-                                .classes(INPUT_CLASSES).props('rounded outlined dense')
-                            with role_inputs['branch'].add_slot('prepend'):
-                                ui.icon('location_on').classes('text-blue-500 opacity-70')
-
-                        elif current_role == 'admin':
-                            role_inputs['admin_code'] = ui.input(placeholder='Optional Admin Security Code (if provided by IT)') \
-                                .classes(INPUT_CLASSES).props('rounded outlined dense')
-                            with role_inputs['admin_code'].add_slot('prepend'):
-                                ui.icon('security').classes('text-purple-500 opacity-70')
-
-                role_select.on_value_change(render_role_fields)
-                render_role_fields()
+                    role_inputs['year_level'] = ui.select(
+                        ["1st Year", "2nd Year", "3rd Year", "4th Year", "Graduate"],
+                        value='1st Year', label='Year Level *'
+                    ).props('rounded outlined dense options-dense').classes('w-32')
 
                 signup_btn = None
 
@@ -270,7 +228,6 @@ async def signup_page(next_path: str = '/'):
                     clean_email = (email.value or '').strip().lower()
                     clean_pwd = (pwd.value or '').strip()
                     clean_confirm = (confirm_pwd.value or '').strip()
-                    chosen_role = (role_select.value or 'student').strip().lower()
 
                     # Validations
                     if not clean_fullname or not raw_inst_id or not clean_username or not clean_email or not clean_pwd or not clean_confirm:
@@ -307,19 +264,8 @@ async def signup_page(next_path: str = '/'):
                         ui.notify("Passwords do not match.", type='warning')
                         return
 
-                    # Role-specific validations
-                    prog_val = role_inputs.get('program').value if 'program' in role_inputs else None
-                    year_val = role_inputs.get('year_level').value if 'year_level' in role_inputs else None
-                    dept_val = (role_inputs.get('department').value or '').strip() if 'department' in role_inputs else None
-                    branch_val = (role_inputs.get('branch').value or '').strip() if 'branch' in role_inputs else None
-                    admin_val = (role_inputs.get('admin_code').value or '').strip() if 'admin_code' in role_inputs else None
-
-                    if chosen_role == 'faculty' and not dept_val:
-                        ui.notify("Faculty department is required.", type='warning')
-                        return
-                    if chosen_role == 'librarian' and not branch_val:
-                        ui.notify("Library branch / section is required.", type='warning')
-                        return
+                    prog_val = role_inputs['program'].value
+                    year_val = role_inputs['year_level'].value
 
                     if signup_btn:
                         signup_btn.props('loading')
@@ -338,22 +284,14 @@ async def signup_page(next_path: str = '/'):
                             ui.notify("This username is already taken. Please choose another.", type='negative')
                             return
 
-                        hashed = bcrypt.hashpw(clean_pwd.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-                        user_count = await mongo_db.get_total_user_count()
-                        role = "admin" if user_count == 0 else chosen_role
-
-                        created = await mongo_db.create_user(
-                            clean_username,
-                            clean_email,
-                            hashed,
-                            role=role,
+                        created = await mongo_db.users.register_student(
+                            username=clean_username,
+                            email=clean_email,
+                            password=clean_pwd,
                             institutional_id=clean_inst_id,
                             name=clean_fullname,
                             program=prog_val,
                             year_level=year_val,
-                            department=dept_val,
-                            branch=branch_val,
-                            admin_code=admin_val
                         )
                         if not created:
                             ui.notify("Registration failed. Please try again.", type='negative')
@@ -366,7 +304,7 @@ async def signup_page(next_path: str = '/'):
                         app.storage.user['prefill_identifier'] = assigned_id
                         app.storage.user['just_registered_id'] = assigned_id
                         app.storage.user['signup_success'] = True
-                        app.storage.user['signup_role'] = role
+                        app.storage.user['signup_role'] = 'student'
                         ui.notify(
                             f"Account created successfully! Your Institutional ID is {assigned_id}.",
                             type='positive',

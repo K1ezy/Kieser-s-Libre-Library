@@ -84,5 +84,29 @@ class TestSecurity(unittest.TestCase):
             self.assertNotIn("\\", clean, "Sanitized filename must not contain backslash.")
             self.assertNotIn("..", clean, "Sanitized filename must not contain '..'.")
 
+class TestSelfRegistrationRole(unittest.IsolatedAsyncioTestCase):
+    """Public signup must never grant a staff role (S2)."""
+
+    async def test_register_student_ignores_requested_role(self):
+        from unittest.mock import AsyncMock
+        from core.database.repositories.user_repository import UserRepository
+
+        repo = UserRepository()
+        repo.create_user = AsyncMock(return_value={"id": "u1", "role": "student"})
+        await repo.register_student(
+            username="mallory", email="m@x.edu", password="longenough",
+            role="admin", admin_code="letmein", hashed_password="$2b$fake",
+        )
+        kwargs = repo.create_user.call_args.kwargs
+        self.assertEqual(kwargs["role"], "student")
+        for leaked in ("admin_code", "hashed_password"):
+            self.assertNotIn(leaked, kwargs)
+
+    def test_signup_page_has_no_role_picker_or_first_user_admin(self):
+        source = Path("ui/pages/auth.py").read_text(encoding="utf-8")
+        self.assertNotIn("'admin': 'System Administrator'", source)
+        self.assertNotIn("user_count == 0", source)
+
+
 if __name__ == "__main__":
     unittest.main()

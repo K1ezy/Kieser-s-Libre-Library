@@ -227,7 +227,7 @@ graph TD
 * **Role-Based Navigation**: Dynamic UI menus adapting automatically to `Student`, `Faculty`, `Librarian`, and `Admin IT` permissions.
 * **TARS Vector Maintenance & Diagnostics**: Real-time vector store status, chunk counts, unindexed book detection, and 1-click multi-pass re-indexing with animated progress reporting.
 * **Safe Dev Data Reset Utility ([`tools/reset_dev_data.py`](tools/reset_dev_data.py))**: Creates verified timestamped JSON backups and resets user/chat/operational data while strictly preserving books, ChromaDB vectors, and cover artwork.
-* **Administrator Bootstrap Utility ([`tools/bootstrap_admin.py`](tools/bootstrap_admin.py))**: Secure command-line tool to initialize or recover administrator credentials with validation rules.
+* **Administrator Bootstrap Utility ([`tools/bootstrap_admin.py`](tools/bootstrap_admin.py))**: Secure command-line tool to initialize or recover administrator credentials with validation rules. Run it once on a fresh install to create the first administrator; public sign-up only creates student accounts, and staff roles are granted from the Admin console.
 
 ### 12.  Interactive Text Highlighting & Study Notes Engine ([`/api/annotations`](core/external_api/annotations_router.py))
 * **Floating Selection Popover**: Triggered automatically on mouse/touch selection offering 4 curated pastel highlighter colors (Yellow `#fef08a`, Green `#bbf7d0`, Blue `#bfdbfe`, Pink `#fbcfe8`), Sticky Note authoring, and Citation Copying.

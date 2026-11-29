@@ -526,6 +526,13 @@ class UserRepository(BaseRepository):
             logger.error(f"Create User Error: {e}")
             raise
 
+    async def register_student(self, **fields: Any) -> Optional[Dict[str, Any]]:
+        """Public self-registration. Always creates a student: staff roles are only
+        granted by an administrator, so a caller can never choose a role here."""
+        for key in ("role", "admin_code", "hashed_password", "password_hash"):
+            fields.pop(key, None)
+        return await self.create_user(role="student", **fields)
+
     async def get_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
         """Case-insensitive search for a user by email."""
         if self.db is None or not email: return None
