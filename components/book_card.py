@@ -97,10 +97,10 @@ def book_card(
             'rounded-2xl overflow-hidden bg-white cursor-pointer flex flex-col'
         ).on('click', lambda: ui.navigate.to(target_url)):
             
-            # Cover Container (Fluid 2:3 aspect ratio perfectly adapted for any phone width)
+            # Cover Container (Fluid 2:3 aspect ratio + explicit dimensions prevent CLS per PF3)
             with ui.element('div').classes('w-full aspect-[2/3] relative overflow-hidden bg-slate-100 flex items-center justify-center'):
                 ui.image(cover_url).classes('w-full h-full object-cover sm:group-hover:scale-105 sm:transition-transform') \
-                    .props('loading=lazy')
+                    .props(f'loading=lazy decoding=async width=240 height=360 alt="{title}"')
                 
                 # Format Badge overlay (zero backdrop-filter to prevent mobile GPU rasterizer lag)
                 with ui.element('div').classes(f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-black tracking-wider border shadow-xs {txt_col} {bg_col}'):

@@ -469,7 +469,19 @@ class ChatInterface:
         try:
             first_token = True
             last_render_time = time.time()
-            async for token in tars_engine.stream_response(messages_payload, max_tokens=1500):
+
+            def _on_continue_queue(pos: int, est: int) -> None:
+                if status_label:
+                    try:
+                        status_label.set_text(f"Queued (#{pos} · ~{est}s wait)...")
+                    except Exception:
+                        pass
+
+            async for token in tars_engine.stream_response(
+                messages_payload,
+                max_tokens=1500,
+                on_queue_update=_on_continue_queue,
+            ):
                 if self.abort_trigger or not self._is_client_connected():
                     response_buffer += " ... [STOPPED]"
                     try:
@@ -641,10 +653,19 @@ class ChatInterface:
         try:
             first = True
             last_render_time = time.time()
+
+            def _on_chat_queue(pos: int, est: int) -> None:
+                if status:
+                    try:
+                        status.set_text(f"Queued (#{pos} · ~{est}s wait)...")
+                    except Exception:
+                        pass
+
             async for token in tars_engine.stream_response(
                 messages=messages,
                 max_tokens=effective_tokens,
                 cancel_event=self.cancel_event,
+                on_queue_update=_on_chat_queue,
             ):
                 if self.abort_trigger or self.cancel_event.is_set() or not self._is_client_connected():
                     break

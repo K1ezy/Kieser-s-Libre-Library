@@ -52,6 +52,27 @@ class CoverManager:
             return False
 
     @classmethod
+    def generate_webp_thumbnail(
+        cls,
+        source_cover: Path,
+        output_path: Optional[Path] = None,
+        size: tuple[int, int] = (240, 360),
+    ) -> Optional[Path]:
+        """Generate a card-sized WebP thumbnail for fast catalog rendering (PF3)."""
+        if not source_cover.exists():
+            return None
+        target = output_path or source_cover.with_suffix(".thumb.webp")
+        try:
+            with Image.open(source_cover) as img:
+                thumb = img.convert("RGB")
+                thumb.thumbnail(size, Image.Resampling.LANCZOS)
+                thumb.save(target, format="WEBP", quality=80, method=4)
+            return target
+        except Exception as exc:
+            logger.debug("WebP thumbnail generation skipped for %s: %s", source_cover.name, exc)
+            return None
+
+    @classmethod
     def _extract_pdf_cover(cls, pdf_path: Path, output_path: Path) -> bool:
         """Renders page 0 of a PDF document at 150 DPI and saves as optimized JPEG."""
         doc = None

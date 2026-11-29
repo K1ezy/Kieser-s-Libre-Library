@@ -16,6 +16,7 @@ from fastapi import Request
 from fastapi.responses import FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 import logging
+import time
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +42,8 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 _CSP_REPORT_ONLY = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com data:; "
+    "style-src 'self' 'unsafe-inline'; "
+    "font-src 'self' data:; "
     "img-src 'self' data: blob: https:; "
     "connect-src 'self' ws: wss:; "
     "frame-src 'self'; "
@@ -235,7 +236,10 @@ def protected_page(
                     return ui.navigate.to('/')
             app.storage.client['page_path'] = resolved_page_path
             apply_theme()
+            t0 = time.perf_counter()
             await func(*args, **kwargs)
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            logger.debug("Rendered %s in %.1fms", resolved_page_path, elapsed_ms)
             if floating_chat:
                 FloatingChat()
 

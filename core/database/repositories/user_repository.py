@@ -502,14 +502,14 @@ class UserRepository(BaseRepository):
                 "Usernames cannot contain hyphens or consist solely of numbers (reserved for Institutional IDs)."
             )
 
-        # 2. Determine and hash password
+        # 2. Determine and hash password (offloaded off event loop per PF1)
         raw_password = password or kwargs.get("password")
         if raw_password:
-            hp_str = hash_password(raw_password)
+            hp_str = await asyncio.to_thread(hash_password, raw_password)
         elif hashed_password:
             hp_str = hashed_password.decode("utf-8") if isinstance(hashed_password, bytes) else str(hashed_password)
             if not hp_str.startswith("$2"):
-                hp_str = hash_password(hp_str)
+                hp_str = await asyncio.to_thread(hash_password, hp_str)
         else:
             raise ValueError("Password is required.")
 
@@ -735,7 +735,7 @@ class UserRepository(BaseRepository):
             raise ValueError(generic_error)
 
         stored_hash = user.get("hashed_password") or user.get("password_hash") or user.get("password")
-        if not stored_hash or not verify_password(password, stored_hash):
+        if not stored_hash or not await asyncio.to_thread(verify_password, password, stored_hash):
             await login_throttle.record_failure(clean_ident, client_ip, db=self.db)
             raise ValueError(generic_error)
 
@@ -916,10 +916,10 @@ class UserRepository(BaseRepository):
             stored_hash = user.get('hashed_password') or user.get('password_hash') or ''
             if not stored_hash: return False, "Account has no password configured"
 
-            if not verify_password(old_pwd, stored_hash):
+            if not await asyncio.to_thread(verify_password, old_pwd, stored_hash):
                 return False, "Incorrect current password"
 
-            new_hash = hash_password(new_pwd)
+            new_hash = await asyncio.to_thread(hash_password, new_pwd)
             await self.db['users'].update_one(
                 {"id": user_id},
                 {

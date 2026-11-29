@@ -447,40 +447,26 @@ def render_digital_pass_card(
 
                 visit_history_button.on('click', show_visit_history)
 
-    # Gentle background poll for elapsed minute counter & fallback synchronization
-    async def periodic_attendance_sync():
+    # PF6: Live scan updates are pushed immediately via AttendanceEventBus (unsub_id / unsub_uid).
+    # Only a lightweight local minute counter runs every 60s with zero DB polling.
+    def update_elapsed_minute_label():
         try:
-            fresh = await mongo_db.get_user_today_attendance(identifier=student_id, user_id=user_id)
-            prev_status = status_state['data'].get('status')
-            status_state['data'] = fresh
-
-            # Update elapsed label if inside
-            if fresh.get('is_inside') and fresh.get('active_entry') and 'lbl' in duration_label_holder:
-                ts_in = float(fresh['active_entry'].get('timestamp_in') or time.time())
+            data = status_state.get('data') or {}
+            if data.get('is_inside') and data.get('active_entry') and 'lbl' in duration_label_holder:
+                ts_in = float(data['active_entry'].get('timestamp_in') or time.time())
                 elapsed = max(1, round((time.time() - ts_in) / 60))
                 duration_label_holder['lbl'].set_text(f'Inside for {elapsed}m')
-
-            # Re-render if status changed
-            if fresh.get('status') != prev_status:
-                if presence_container:
-                    presence_container.clear()
-                    with presence_container:
-                        render_presence_badge()
-                if history_container:
-                    history_container.clear()
-                    with history_container:
-                        render_history_list()
         except Exception:
             pass
 
-    poll_timer = ui.timer(5.0, periodic_attendance_sync)
+    elapsed_timer = ui.timer(60.0, update_elapsed_minute_label)
 
     # Disconnect cleanup to prevent memory leaks
     def cleanup():
         try:
             unsub_id()
             unsub_uid()
-            poll_timer.cancel()
+            elapsed_timer.cancel()
         except Exception:
             pass
 

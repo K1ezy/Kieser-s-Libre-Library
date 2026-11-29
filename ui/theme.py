@@ -1,5 +1,6 @@
 from nicegui import ui, app
 from core.auth.entry_gate import AUTH_NAVIGATION_SCRIPT
+from core.utils.assets import static_url
 
 # --- MODERN CLEAN LIGHT DESIGN SYSTEM ---
 GLOBAL_THEME_STYLES = r'''
@@ -12,9 +13,6 @@ GLOBAL_THEME_STYLES = r'''
     <link rel="icon" type="image/svg+xml" href="/static/Libre-Library_icon.svg">
     <link rel="apple-touch-icon" href="/static/Libre-Library_icon.svg">
     <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             color-scheme: light !important;
@@ -847,9 +845,19 @@ GLOBAL_THEME_STYLES = r'''
     </script>
 '''
 
+def _render_theme_head_html() -> str:
+    return (
+        GLOBAL_THEME_STYLES
+        .replace('href="/static/Libre-Library_icon.svg"', f'href="{static_url("/static/Libre-Library_icon.svg")}"')
+        .replace('href="/static/js/cropper.min.css"', f'href="{static_url("/static/js/cropper.min.css")}"')
+        .replace('src="/static/js/cropper.min.js"', f'src="{static_url("/static/js/cropper.min.js")}"')
+        .replace('src="/static/js/keyboard_navigation.js"', f'src="{static_url("/static/js/keyboard_navigation.js")}"')
+    )
+
+
 def apply_theme():
     """Applies clean, unified light design tokens, Inter typography, and crisp palette."""
-    ui.add_head_html(GLOBAL_THEME_STYLES)
+    ui.add_head_html(_render_theme_head_html())
     ui.add_head_html(AUTH_NAVIGATION_SCRIPT)
     ui.colors(
         primary="#4f46e5",    # Indigo 600

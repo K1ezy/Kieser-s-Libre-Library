@@ -102,10 +102,20 @@ class FloatingChat:
 
             chunks = []
             last_render_time = time.time()
+            _floating_status = locals().get('_status_label')
+
+            def _on_floating_queue(pos: int, est: int) -> None:
+                if _floating_status is not None:
+                    try:
+                        _floating_status.set_text(f"Queued (#{pos} · ~{est}s wait)...")
+                    except Exception:
+                        pass
+
             async for token in tars_engine.stream_response(
                 messages=messages,
                 max_tokens=400,
                 cancel_event=self.cancel_event,
+                on_queue_update=_on_floating_queue,
             ):
                 if self.cancel_event.is_set():
                     break

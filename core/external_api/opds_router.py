@@ -2,6 +2,7 @@ from fastapi import APIRouter, Response, Request
 from xml.sax.saxutils import escape
 from datetime import datetime, timezone
 from typing import Dict, Any
+import asyncio
 import base64
 from core.auth.passwords import verify_password
 from core.auth.rate_limit import RateLimitError, extract_client_ip, login_throttle
@@ -39,7 +40,7 @@ async def check_opds_auth(request: Request, allow_initial_setup: bool = True) ->
                 matched_user = await mongo_db.get_user_by_identifier(clean_user)
                 if matched_user and matched_user.get("is_active") is not False:
                     hp = matched_user.get("hashed_password") or matched_user.get("password_hash") or ""
-                    if verify_password(password, hp):
+                    if await asyncio.to_thread(verify_password, password, hp):
                         await login_throttle.record_success(clean_user, client_ip, db=mongo_db.db)
                         return True
                 await login_throttle.record_failure(clean_user, client_ip, db=mongo_db.db)

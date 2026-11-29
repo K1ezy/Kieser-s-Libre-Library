@@ -44,7 +44,14 @@ class TarsEngine:
         self.lock = asyncio.Lock()
         self._model_load_lock = threading.Lock()
         self._inference_lock = threading.Lock()
+        self._wait_queue: List[int] = []
+        self._ticket_seq: int = 0
+        self._avg_generation_seconds: float = 15.0
         self._db_loaded = False
+
+    @property
+    def queue_depth(self) -> int:
+        return len(self._wait_queue)
 
     @property
     def model_path(self) -> Path:
@@ -253,8 +260,9 @@ class TarsEngine:
         repeat_penalty: Optional[float] = None,
         max_tokens: int = 1024,
         cancel_event: Optional[asyncio.Event] = None,
+        on_queue_update: Optional[Any] = None,
     ) -> AsyncGenerator[str, None]:
-        """Streams tokens asynchronously with deterministic RAG sampling defaults."""
+        """Streams tokens asynchronously with deterministic RAG sampling and explicit FIFO queue feedback (PF2)."""
         await self.ensure_db_settings_loaded()
         if isinstance(temperature, int) and temperature > 2:
             max_tokens = temperature
@@ -271,57 +279,85 @@ class TarsEngine:
                 yield token
             return
 
-        async with self.lock:
-            await asyncio.to_thread(self.load_model)
-            loop = asyncio.get_running_loop()
-            queue: asyncio.Queue[Optional[str]] = asyncio.Queue()
-            effective_cancel = cancel_event or threading.Event()
-
-            def _queue_token(token: Optional[str]) -> None:
-                try:
-                    loop.call_soon_threadsafe(queue.put_nowait, token)
-                except RuntimeError:
-                    pass  # Client disconnected after the event loop closed.
-
-            def _producer():
-                try:
-                    with self._inference_lock:
-                        if effective_cancel.is_set():
-                            return
-                        stream = self.llm.create_chat_completion(
-                            messages=messages,
-                            temperature=eff_temp,
-                            top_p=eff_top_p,
-                            repeat_penalty=eff_repeat,
-                            max_tokens=max_tokens,
-                            stop=self._stop_tokens,
-                            stream=True,
-                        )
-                        for chunk in stream:
-                            if effective_cancel.is_set():
-                                break
-                            delta = (
-                                chunk.get("choices", [{}])[0]
-                                .get("delta", {})
-                                .get("content")
-                            )
-                            if delta:
-                                _queue_token(delta)
-                except Exception as exc:
-                    logger.error("Local GGUF inference error: %s", exc)
-                    _queue_token("\n\n*[Inference error: unable to complete generation.]*")
-                finally:
-                    _queue_token(None)
-
-            loop.run_in_executor(None, _producer)
+        self._ticket_seq += 1
+        ticket_id = self._ticket_seq
+        self._wait_queue.append(ticket_id)
+        position = self._wait_queue.index(ticket_id)
+        if position > 0 and on_queue_update is not None:
+            est_wait = int(round(position * self._avg_generation_seconds))
             try:
-                while True:
-                    token = await queue.get()
-                    if token is None:
-                        break
-                    yield token
-            finally:
-                effective_cancel.set()
+                cb_res = on_queue_update(position, est_wait)
+                if asyncio.iscoroutine(cb_res):
+                    await cb_res
+            except Exception as exc:
+                logger.debug("Queue update callback notice: %s", exc)
+
+        try:
+            if cancel_event and cancel_event.is_set():
+                return
+            async with self.lock:
+                if cancel_event and cancel_event.is_set():
+                    return
+                if on_queue_update is not None:
+                    try:
+                        cb_res = on_queue_update(0, 0)
+                        if asyncio.iscoroutine(cb_res):
+                            await cb_res
+                    except Exception as exc:
+                        logger.debug("Queue start callback notice: %s", exc)
+                await asyncio.to_thread(self.load_model)
+                loop = asyncio.get_running_loop()
+                queue: asyncio.Queue[Optional[str]] = asyncio.Queue()
+                effective_cancel = cancel_event or threading.Event()
+
+                def _queue_token(token: Optional[str]) -> None:
+                    try:
+                        loop.call_soon_threadsafe(queue.put_nowait, token)
+                    except RuntimeError:
+                        pass  # Client disconnected after the event loop closed.
+
+                def _producer():
+                    try:
+                        with self._inference_lock:
+                            if effective_cancel.is_set():
+                                return
+                            stream = self.llm.create_chat_completion(
+                                messages=messages,
+                                temperature=eff_temp,
+                                top_p=eff_top_p,
+                                repeat_penalty=eff_repeat,
+                                max_tokens=max_tokens,
+                                stop=self._stop_tokens,
+                                stream=True,
+                            )
+                            for chunk in stream:
+                                if effective_cancel.is_set():
+                                    break
+                                delta = (
+                                    chunk.get("choices", [{}])[0]
+                                    .get("delta", {})
+                                    .get("content")
+                                )
+                                if delta:
+                                    _queue_token(delta)
+                    except Exception as exc:
+                        logger.error("Local GGUF inference error: %s", exc)
+                        _queue_token("\n\n*[Inference error: unable to complete generation.]*")
+                    finally:
+                        _queue_token(None)
+
+                loop.run_in_executor(None, _producer)
+                try:
+                    while True:
+                        token = await queue.get()
+                        if token is None:
+                            break
+                        yield token
+                finally:
+                    effective_cancel.set()
+        finally:
+            if ticket_id in self._wait_queue:
+                self._wait_queue.remove(ticket_id)
 
     async def create_completion(
         self,
