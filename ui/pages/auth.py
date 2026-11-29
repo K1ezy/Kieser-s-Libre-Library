@@ -16,6 +16,7 @@ from core.auth.jwt_handler import (
     clear_user_session,
 )
 from core.auth.entry_gate import GRANT_KEY, safe_next_path
+from core.auth.passwords import validate_password
 
 logger = logging.getLogger("AUTH_PAGE")
 
@@ -94,9 +95,9 @@ async def login_page(next_path: str = '/'):
 
                 async def try_login():
                     clean_id = (identifier.value or '').strip()
-                    clean_pwd = (pwd.value or '').strip()
+                    raw_pwd = pwd.value or ''
 
-                    if not clean_id or not clean_pwd:
+                    if not clean_id or not raw_pwd:
                         ui.notify('Please fill in both identifier (ID/username/email) and password.', type='warning')
                         return
 
@@ -113,7 +114,7 @@ async def login_page(next_path: str = '/'):
                         login_btn.props('loading')
 
                     try:
-                        matched_user = await mongo_db.authenticate_user(clean_id, clean_pwd)
+                        matched_user = await mongo_db.authenticate_user(clean_id, raw_pwd)
                         token = create_access_token({"sub": matched_user['id'], "role": matched_user.get('role', 'user')})
                         grant = set_user_session(matched_user, token)
                         await ui.run_javascript(
@@ -191,7 +192,7 @@ async def signup_page(next_path: str = '/'):
                     ui.icon('alternate_email').classes('text-indigo-500 opacity-70')
 
                 # Password Field
-                pwd = ui.input(placeholder='Password (min 6 characters) *', password=True) \
+                pwd = ui.input(placeholder='Password (min 8 characters) *', password=True) \
                     .classes(INPUT_CLASSES) \
                     .props('rounded outlined dense autocomplete="new-password"')
                 with pwd.add_slot('prepend'):
@@ -226,11 +227,11 @@ async def signup_page(next_path: str = '/'):
                     raw_inst_id = (institutional_id_input.value or '').strip()
                     clean_username = (username.value or '').strip()
                     clean_email = (email.value or '').strip().lower()
-                    clean_pwd = (pwd.value or '').strip()
-                    clean_confirm = (confirm_pwd.value or '').strip()
+                    raw_pwd = pwd.value or ''
+                    raw_confirm = confirm_pwd.value or ''
 
                     # Validations
-                    if not clean_fullname or not raw_inst_id or not clean_username or not clean_email or not clean_pwd or not clean_confirm:
+                    if not clean_fullname or not raw_inst_id or not clean_username or not clean_email or not raw_pwd or not raw_confirm:
                         ui.notify("All core account fields are required (*).", type='warning')
                         return
 
@@ -256,11 +257,13 @@ async def signup_page(next_path: str = '/'):
                         ui.notify("Please enter a valid email address.", type='warning')
                         return
 
-                    if len(clean_pwd) < 6:
-                        ui.notify("Password must be at least 6 characters long.", type='warning')
+                    try:
+                        validate_password(raw_pwd)
+                    except ValueError as pwd_err:
+                        ui.notify(str(pwd_err), type='warning')
                         return
 
-                    if clean_pwd != clean_confirm:
+                    if raw_pwd != raw_confirm:
                         ui.notify("Passwords do not match.", type='warning')
                         return
 
@@ -287,7 +290,7 @@ async def signup_page(next_path: str = '/'):
                         created = await mongo_db.users.register_student(
                             username=clean_username,
                             email=clean_email,
-                            password=clean_pwd,
+                            password=raw_pwd,
                             institutional_id=clean_inst_id,
                             name=clean_fullname,
                             program=prog_val,

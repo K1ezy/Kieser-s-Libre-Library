@@ -3,7 +3,7 @@ from xml.sax.saxutils import escape
 from datetime import datetime, timezone
 from typing import Dict, Any
 import base64
-import bcrypt
+from core.auth.passwords import verify_password
 from core.database.mongo_manager import mongo_db
 from core.utils.security_utils import is_valid_book_id
 
@@ -30,10 +30,9 @@ async def check_opds_auth(request: Request, allow_initial_setup: bool = True) ->
             if ":" in decoded:
                 username, password = decoded.split(":", 1)
                 matched_user = await mongo_db.get_user_by_identifier(username.strip())
-                if matched_user and matched_user.get("hashed_password"):
-                    hp = matched_user["hashed_password"]
-                    hp_bytes = hp.encode("utf-8") if isinstance(hp, str) else hp
-                    if bcrypt.checkpw(password.strip().encode("utf-8"), hp_bytes):
+                if matched_user and matched_user.get("is_active") is not False:
+                    hp = matched_user.get("hashed_password") or matched_user.get("password_hash") or ""
+                    if verify_password(password, hp):
                         return True
         except Exception:
             pass

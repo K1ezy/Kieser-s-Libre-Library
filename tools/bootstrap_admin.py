@@ -16,7 +16,6 @@ import re
 import time
 import uuid
 from pathlib import Path
-import bcrypt
 
 # Ensure project root is in sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -26,6 +25,7 @@ if hasattr(sys.stdout, 'reconfigure'):
 if hasattr(sys.stderr, 'reconfigure'):
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
+from core.auth.passwords import hash_password, validate_password
 from core.database.mongo_manager import mongo_db
 from core.config import settings
 
@@ -53,8 +53,10 @@ async def bootstrap_admin(username: str, email: str, password: str, setup_secret
         print("❌ Error: Invalid email format.")
         return False
 
-    if len(password) < 8:
-        print("❌ Error: Password must be at least 8 characters.")
+    try:
+        validate_password(password)
+    except ValueError as exc:
+        print(f"❌ Error: {exc}")
         return False
 
     await mongo_db.initialize()
@@ -70,7 +72,7 @@ async def bootstrap_admin(username: str, email: str, password: str, setup_secret
         ]
     })
 
-    hashed = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(rounds=12)).decode('utf-8')
+    hashed = hash_password(password, rounds=12)
 
     if existing:
         # Update user role and password safely
@@ -123,8 +125,8 @@ def main():
 
     password = args.password
     if not password:
-        password = getpass.getpass("Enter Password (min 8 chars): ").strip()
-        confirm = getpass.getpass("Confirm Password: ").strip()
+        password = getpass.getpass("Enter Password (min 8 chars): ")
+        confirm = getpass.getpass("Confirm Password: ")
         if password != confirm:
             print("❌ Error: Passwords do not match.")
             sys.exit(1)

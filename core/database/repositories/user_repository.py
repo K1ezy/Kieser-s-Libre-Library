@@ -6,10 +6,10 @@ import logging
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 
-import bcrypt
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
+from core.auth.passwords import hash_password, validate_password, verify_password
 from core.database.repositories.base_repository import BaseRepository
 
 logger = logging.getLogger("USER_REPOSITORY")
@@ -503,13 +503,11 @@ class UserRepository(BaseRepository):
         # 2. Determine and hash password
         raw_password = password or kwargs.get("password")
         if raw_password:
-            if len(raw_password) < 6:
-                raise ValueError("Password must be at least 6 characters long.")
-            hp_str = bcrypt.hashpw(raw_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+            hp_str = hash_password(raw_password)
         elif hashed_password:
             hp_str = hashed_password.decode("utf-8") if isinstance(hashed_password, bytes) else str(hashed_password)
             if not hp_str.startswith("$2"):
-                hp_str = bcrypt.hashpw(hp_str.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+                hp_str = hash_password(hp_str)
         else:
             raise ValueError("Password is required.")
 
@@ -716,17 +714,7 @@ class UserRepository(BaseRepository):
         if not stored_hash:
             raise ValueError("Account authentication configuration is invalid.")
 
-        if isinstance(stored_hash, str):
-            stored_hash_bytes = stored_hash.encode("utf-8")
-        else:
-            stored_hash_bytes = stored_hash
-
-        try:
-            is_valid = bcrypt.checkpw(password.encode("utf-8"), stored_hash_bytes)
-        except Exception:
-            is_valid = False
-
-        if not is_valid:
+        if not verify_password(password, stored_hash):
             raise ValueError("Invalid credentials. Please check your identifier and password.")
 
         return user
@@ -892,24 +880,29 @@ class UserRepository(BaseRepository):
             return []
 
     async def change_user_password(self, user_id: str, old_pwd: str, new_pwd: str) -> tuple:
-        """Verifies current password and updates password hash."""
+        """Verifies current password and updates password hash without stripping whitespace."""
         if self.db is None or not user_id: return False, "Database unavailable"
-        if len(new_pwd.strip()) < 6: return False, "New password must be at least 6 characters"
         try:
-            import bcrypt
+            validate_password(new_pwd)
+        except ValueError as exc:
+            return False, str(exc)
+        try:
             user = await self.db['users'].find_one({"id": user_id})
             if not user: return False, "User account not found"
 
-            stored_hash = user.get('hashed_password', '')
+            stored_hash = user.get('hashed_password') or user.get('password_hash') or ''
             if not stored_hash: return False, "Account has no password configured"
 
-            if not bcrypt.checkpw(old_pwd.strip().encode('utf-8'), stored_hash.encode('utf-8')):
+            if not verify_password(old_pwd, stored_hash):
                 return False, "Incorrect current password"
 
-            new_hash = bcrypt.hashpw(new_pwd.strip().encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+            new_hash = hash_password(new_pwd)
             await self.db['users'].update_one(
                 {"id": user_id},
-                {"$set": {"hashed_password": new_hash, "updated_at": time.time()}}
+                {
+                    "$set": {"hashed_password": new_hash, "password_hash": new_hash, "updated_at": time.time()},
+                    "$inc": {"session_version": 1},
+                },
             )
             return True, "Password successfully updated!"
         except Exception as e:
