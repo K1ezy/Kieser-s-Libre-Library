@@ -1,5 +1,5 @@
 from nicegui import ui
-from typing import List, Dict, Any, Callable, Optional
+from typing import List, Dict, Any, Callable
 from datetime import datetime
 from core.services.chat_service import group_sessions_chronologically
 

@@ -5,7 +5,6 @@ import bcrypt
 
 from core.database.mongo_manager import mongo_db
 from core.database.repositories.user_repository import (
-    UserRepository,
     validate_user_id,
     is_attempted_institutional_id,
     format_and_clean_user_id,

@@ -18,7 +18,6 @@ async def map_books():
     unmatched = 0
     for b in books:
         title = b.get('title', '')
-        bid = str(b.get('_id'))
         local_p = b.get('local_path', '')
         filename = Path(local_p).name if local_p else ''
         formats = b.get('formats', {})

@@ -1,7 +1,7 @@
 import unittest
 import time
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from core.database.mongo_manager import mongo_db
 from core.database.repositories.attendance_repository import (
@@ -487,7 +487,7 @@ class TestAttendanceSystem(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(user_doc.get("student_id"))
 
         # Valid institutional ID format: 23-99991
-        res_valid = await self.repo.record_scan(
+        await self.repo.record_scan(
             identifier="23-99991",
             user_id=student_uid,
             cooldown_seconds=0,

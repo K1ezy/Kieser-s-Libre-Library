@@ -1,6 +1,5 @@
 import asyncio
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -23,7 +22,6 @@ async def migrate_library():
     await mongo_db.initialize()
     
     count = 0
-    updated = 0
     
     # 2. Iterate through every book folder
     for book_folder in BOOKS_DIR.iterdir():
@@ -60,7 +58,7 @@ async def migrate_library():
         else:
             print(f"⚠️  No metadata.json found for {book_id}, skipping.")
 
-    print(f"\n🎉 MIGRATION COMPLETE!")
+    print("\n🎉 MIGRATION COMPLETE!")
     print(f"   Processed: {count} books")
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from core.ai_engine.rag_pipeline import RAGPipeline
 
 class TestRAGPipeline(unittest.TestCase):

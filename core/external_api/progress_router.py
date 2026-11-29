@@ -1,8 +1,7 @@
 import time
-import re
 import logging
-from typing import Optional, Dict, Any, List
-from fastapi import APIRouter, Depends, Request, HTTPException
+from typing import Optional, List
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from core.database.mongo_manager import mongo_db

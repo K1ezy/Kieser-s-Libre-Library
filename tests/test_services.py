@@ -7,11 +7,9 @@ import unittest
 import time
 from ui.pages.chat_service import (
     chat_service,
-    STYLE_PROMPTS,
-    STARTER_PROMPTS_BOOK,
-    STARTER_PROMPTS_LIBRARY
+    STYLE_PROMPTS
 )
-from ui.pages.summarizer_service import summarizer_service, SUMMARY_MODES
+from ui.pages.summarizer_service import summarizer_service
 
 
 class TestChatService(unittest.TestCase):

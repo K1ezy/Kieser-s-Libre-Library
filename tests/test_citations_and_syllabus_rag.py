@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import MagicMock, AsyncMock, patch
+from unittest.mock import MagicMock, AsyncMock
 from core.database.repositories.syllabus_repository import SyllabusRepository, get_course_syllabus_map
 from components.chat.message_bubble import (
     linkify_tars_citations,
@@ -137,7 +137,7 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
                 try:
                     return next(self.iter)
                 except StopIteration:
-                    raise StopAsyncIteration
+                    raise StopAsyncIteration from None
 
         mock_reqs.find.return_value = FakeAsyncCursor([
             {
@@ -183,7 +183,7 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
                 try:
                     return next(self.iter)
                 except StopIteration:
-                    raise StopAsyncIteration
+                    raise StopAsyncIteration from None
 
         mock_books.find.return_value = FakeAsyncCursor([
             {
@@ -232,7 +232,7 @@ class TestSyllabusRepository(unittest.IsolatedAsyncioTestCase):
                 try:
                     return next(self.iter)
                 except StopIteration:
-                    raise StopAsyncIteration
+                    raise StopAsyncIteration from None
 
         mock_reqs.find.return_value = FakeAsyncCursor([])
         mock_books.find.return_value = FakeAsyncCursor([

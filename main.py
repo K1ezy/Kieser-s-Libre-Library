@@ -1,7 +1,6 @@
 from nicegui import ui, app
 from ui.theme import apply_theme
 from core.config import settings
-from core.database.mongo_manager import mongo_db 
 from core.external_api.dbooks_manager import shutdown_client
 from core.auth.jwt_handler import session_user_id, get_current_user_role
 from core.auth.entry_gate import require_page_auth, safe_next_path
@@ -10,14 +9,11 @@ from core.auth.jwt_handler import clear_user_session
 from components.chat_floating import FloatingChat 
 from core.external_api.opds_router import opds_router, check_opds_auth
 from core.utils.security_utils import is_valid_book_id
-from core.ai_engine.llm_engine import tars_engine
-from core.ai_engine.rag_pipeline import tars_archive
 from pathlib import Path
 from typing import Optional
 from fastapi import Request
 from fastapi.responses import FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
-import asyncio
 import logging
 
 logger = logging.getLogger(__name__)

@@ -1,8 +1,6 @@
-import time
 import asyncio
 from datetime import datetime
-from typing import Optional, Dict, Any, List
-from nicegui import ui, app, run
+from nicegui import ui, app
 
 from components.sidebar import sidebar
 from components.header import header

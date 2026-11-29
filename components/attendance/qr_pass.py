@@ -74,7 +74,6 @@ def render_digital_pass_card(
     - Device Audio Feedback: Plays pleasant check-in/out chimes directly on the attendee's device.
     - Today's Activity Timeline: Shows scan history for the current day.
     """
-    qr_data_url = generate_qr_base64(student_id)
     norm_role = str(user_role or 'student').upper()
     norm_prog = str(user_program or 'GENERAL').upper()
     display_dept = user_department or user_program or "General Studies"

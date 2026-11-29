@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Optional, Dict, Any, List
 from nicegui import ui, app
 
 from components.sidebar import sidebar
@@ -7,7 +6,6 @@ from components.header import header
 from components.pull_to_refresh import pull_to_refresh
 from core.database.mongo_manager import mongo_db
 from core.auth.jwt_handler import get_current_user_role
-from core.security.rbac_policy import can_operate_attendance_scanner
 from core.events import attendance_event_bus
 from components.attendance import (
     generate_qr_base64,

@@ -13,7 +13,6 @@ def sidebar(chat_interface=None) -> ui.left_drawer:
     user_role = get_current_user_role()
     is_admin = user_role == 'admin'
     is_librarian = user_role in ['admin', 'librarian']
-    is_faculty = user_role in ['admin', 'librarian', 'faculty']
 
     with ui.left_drawer(value=False, fixed=True).props('bordered overlay elevated behavior=mobile').classes(
         'bg-white border-r border-slate-200 flex flex-col w-[285px] max-w-[85vw] shadow-2xl h-full select-none'

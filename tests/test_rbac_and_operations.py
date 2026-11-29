@@ -6,11 +6,9 @@ from core.database.mongo_manager import mongo_db
 from tests.fixture_cleanup import remove_test_book_folders
 from core.database.repositories.operations_repository import (
     PHT_TZ,
-    LibraryOperationsRepository,
 )
 from core.security.rbac_policy import (
     Permission,
-    UserRole,
     get_circulation_policy,
     has_permission,
     can_operate_attendance_scanner,

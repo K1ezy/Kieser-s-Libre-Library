@@ -1,8 +1,6 @@
 import logging
-import asyncio
 from pathlib import Path
-from typing import Optional, Dict, Any, List
-import urllib.parse
+from typing import Optional, Dict, Any
 import httpx
 
 logger = logging.getLogger("METADATA_SCRAPER")
@@ -26,7 +24,6 @@ def extract_local_file_metadata(file_path: Path) -> Dict[str, Any]:
 
     if ext == '.epub':
         try:
-            import ebooklib
             from ebooklib import epub
             from bs4 import BeautifulSoup
 

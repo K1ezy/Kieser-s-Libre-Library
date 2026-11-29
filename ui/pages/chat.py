@@ -1,23 +1,17 @@
-from nicegui import ui, run, app
+from nicegui import ui, app
 from core.database.mongo_manager import mongo_db
 from core.ai_engine.llm_engine import tars_engine
 from core.services.ingestion_service import ingestion_service
-from core.config import settings
-from pathlib import Path
-from datetime import datetime
 import asyncio
 import time
 import uuid
 import logging
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, Any
 
 from components.sidebar import sidebar
 from core.services.chat_service import (
     chat_service,
     STYLE_PROMPTS,
-    STARTER_PROMPTS_BOOK,
-    STARTER_PROMPTS_LIBRARY,
-    group_sessions_chronologically,
 )
 from components.chat import (
     setup_message_actions,

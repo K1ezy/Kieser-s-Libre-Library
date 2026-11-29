@@ -1,11 +1,10 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
-from nicegui import ui, app
+from typing import Any, Dict
+from nicegui import ui
 
 from core.database.mongo_manager import mongo_db
 from core.database.repositories.operations_repository import (
     VALID_PRIORITIES,
-    VALID_REQUISITION_STATUSES,
 )
 from core.security.rbac_policy import (
     Permission,
@@ -300,7 +299,6 @@ async def render_librarian_operations_console(*args, **kwargs) -> None:
                     else:
                         for req in all_queue_reqs:
                             req_id = str(req.get("_id") or req.get("id"))
-                            r_status = req.get("status", "Pending Review")
 
                             with ui.card().classes('w-full p-4 rounded-2xl bg-white border border-slate-200 shadow-xs'):
                                 with ui.row().classes('w-full items-start justify-between gap-3 flex-wrap'):

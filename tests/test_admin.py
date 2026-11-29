@@ -41,7 +41,6 @@ class TestObjectIdSerialization(unittest.TestCase):
     def test_nicegui_json_serializer_handles_objectid(self):
         """NiceGUI orjson dumps serializes dicts with ObjectId without raising TypeError."""
         # Ensure our patched converter handles ObjectId
-        import main  # Trigger serializer registration
         sample = {"_id": ObjectId(), "title": "Libre Library Admin"}
         serialized = nicegui_json.dumps(sample)
         self.assertIn('"_id":', serialized)

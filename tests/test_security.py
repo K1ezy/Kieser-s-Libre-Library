@@ -1,5 +1,4 @@
 import unittest
-import re
 from pathlib import Path
 from core.config import settings
 from core.services.ingestion_service import IngestionService

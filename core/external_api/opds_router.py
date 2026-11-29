@@ -1,12 +1,10 @@
 from fastapi import APIRouter, Response, Request
 from xml.sax.saxutils import escape
 from datetime import datetime, timezone
-from typing import List, Dict, Any
+from typing import Dict, Any
 import base64
 import bcrypt
-import re
 from core.database.mongo_manager import mongo_db
-from core.config import settings
 from core.utils.security_utils import is_valid_book_id
 
 opds_router = APIRouter(prefix="/opds", tags=["OPDS"])

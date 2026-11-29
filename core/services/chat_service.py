@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import re
-import string
 from pathlib import Path
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
@@ -559,7 +558,7 @@ class ChatService:
             "# Conversation with TARS AI",
             f"- **Context / Focus:** {title}",
             f"- **Date:** {date_str}",
-            f"- **Engine:** Local Offline RAG",
+            "- **Engine:** Local Offline RAG",
             f"- **Session ID:** `{session_id}`",
             "\n---\n"
         ]

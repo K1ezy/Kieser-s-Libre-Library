@@ -1,8 +1,5 @@
-import os
 import sys
-import time
 from pathlib import Path
-import requests
 
 # Fix Windows console UTF-8 output
 if hasattr(sys.stdout, "reconfigure"):

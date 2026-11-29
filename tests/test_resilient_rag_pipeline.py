@@ -1,19 +1,15 @@
 import unittest
 from unittest.mock import MagicMock, patch
-import os
 import tempfile
 from pathlib import Path
 
 from core.ai_engine.text_extractor import (
     extract_document_structure,
-    _run_page_ocr,
 )
 from core.ai_engine.rag_pipeline import (
     CHROMA_LOCK,
     ResilientRAGPipeline,
-    resolve_missing_book_path,
     build_catalog_fallback_chunks,
-    chunk_pages_with_headers,
 )
 
 
@@ -47,7 +43,7 @@ class TestResilientRAGPipeline(unittest.TestCase):
     def test_ocr_low_density_circuit_breaker(self):
         """After 5 OCR pages with average yield < 25 words/page, circuit breaker trips."""
         mock_pages = []
-        for i in range(10):
+        for _i in range(10):
             p = MagicMock()
             p.get_text.return_value = ""  # low text
             p.get_images.return_value = ["img_ref"]  # has image

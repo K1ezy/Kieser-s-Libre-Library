@@ -1,4 +1,3 @@
-import os
 import shutil
 import uuid
 import time
@@ -13,7 +12,6 @@ from core.database.mongo_manager import mongo_db
 from core.database.models import BookMetadata
 from core.ai_engine.rag_pipeline import tars_archive
 from core.ai_engine.fast_chunker import compute_fast_file_signature
-from core.utils.text_extractor import extract_text_from_file
 from core.config import settings
 
 # Setup Logger
@@ -301,10 +299,10 @@ class IngestionService:
                         logger.debug("Failed saving auto-healed path for %s: %s", book_id, p_err)
 
                 # 2. Sub-progress reporting callback
-                def sub_progress_reporter(msg: str):
+                def sub_progress_reporter(msg: str, _i: int = i, _title: str = title):
                     if progress_callback:
                         try:
-                            cb_res = progress_callback(i, total, title, msg)
+                            cb_res = progress_callback(_i, total, _title, msg)
                             if asyncio.iscoroutine(cb_res):
                                 loop = asyncio.get_event_loop()
                                 if loop.is_running():

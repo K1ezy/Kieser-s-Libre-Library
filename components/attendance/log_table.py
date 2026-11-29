@@ -1,9 +1,5 @@
-import base64
-from typing import List, Dict, Any, Callable, Optional
-from datetime import datetime
+from typing import List, Dict, Any
 from nicegui import ui
-from core.database.mongo_manager import mongo_db
-from core.auth.jwt_handler import get_current_user_role
 
 PROGRAM_OPTIONS = [
     "All", "BSCS", "BSIT", "BSED", "BEED", "BSBA", "BSHM", "Crim", "Nursing", "GENERAL"

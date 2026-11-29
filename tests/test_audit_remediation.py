@@ -1,12 +1,11 @@
 import unittest
-from unittest.mock import MagicMock, AsyncMock, patch
-import asyncio
+from unittest.mock import MagicMock, AsyncMock
 
 from core.database.repositories.planner_repository import PlannerRepository
 from core.database.repositories.user_repository import UserRepository
 from core.database.repositories.annotation_repository import AnnotationRepository
 from core.database.repositories.requisition_repository import RequisitionRepository
-from core.utils.media_handler import save_user_avatar, save_user_cover
+from core.utils.media_handler import save_user_avatar
 
 
 class AsyncCursorMock:

@@ -1,5 +1,4 @@
 import unittest
-from pathlib import Path
 from core.config import settings
 from ui.theme import GLOBAL_THEME_STYLES
 

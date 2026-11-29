@@ -1,4 +1,3 @@
-import os
 import sys
 from pathlib import Path
 
@@ -12,28 +11,26 @@ pdf_path = "Lec03_RAGFundamentals2.pdf"
 pptx_path = "Information-security-G2.pptx"
 
 def test_imports():
+    from importlib.util import find_spec
     print("--- 1. Testing Core Document Libraries ---")
-    try:
-        import pypdf
+    if find_spec("pypdf"):
         print("[OK] pypdf found.")
-    except ImportError:
+    else:
         print("[ERROR] pypdf missing. Run: pip install pypdf")
         return False
 
-    try:
-        import pptx 
+    if find_spec("pptx"):
         print("[OK] python-pptx found.")
-    except ImportError:
+    else:
         print("[ERROR] python-pptx missing. Run: pip install python-pptx")
         return False
 
-    try:
-        import docx
+    if find_spec("docx"):
         print("[OK] python-docx found.")
-    except ImportError:
+    else:
         print("[ERROR] python-docx missing. Run: pip install python-docx")
         return False
-        
+
     return True
 
 def test_unified_extractor():

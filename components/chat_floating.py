@@ -92,7 +92,7 @@ class FloatingChat:
                     bubble_label, bubble_wrapper = res
                     citations_container = bubble_wrapper
                 elif len(res) >= 3:
-                    card, status_label, bubble_label = res[0], res[1], res[2]
+                    card, _status_label, bubble_label = res[0], res[1], res[2]
                     citations_container = res[5] if len(res) > 5 else card
                     bubble_wrapper = card
             else:

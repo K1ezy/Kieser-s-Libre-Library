@@ -7,9 +7,8 @@ from app_startup import init_app_startup, shutdown_app
 from core.ai_engine.fast_chunker import (
     compute_fast_file_signature,
     fast_chunk_book,
-    fast_extract_document_pages,
 )
-from core.services.background_indexer import BackgroundRAGIndexer, get_background_indexer
+from core.services.background_indexer import BackgroundRAGIndexer
 
 
 class MockRAGPipeline:

@@ -1,5 +1,4 @@
 import unittest
-import asyncio
 import time
 from unittest.mock import AsyncMock, MagicMock
 

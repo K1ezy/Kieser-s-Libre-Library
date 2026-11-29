@@ -2,7 +2,6 @@ import time
 import uuid
 import logging
 from typing import Optional, Dict, Any, List
-from bson import ObjectId
 
 from core.database.repositories.base_repository import BaseRepository
 

@@ -414,7 +414,7 @@ class BookRepository(BaseRepository):
 
             # 2. From formats dict
             formats = book_doc.get('formats') or {}
-            for fmt, url_path in formats.items():
+            for _fmt, url_path in formats.items():
                 if url_path and '/static_books/' in url_path:
                     rel_part = url_path.split('/static_books/', 1)[1]
                     cand = settings.BASE_DIR / 'data' / 'books' / rel_part

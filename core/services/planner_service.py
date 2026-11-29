@@ -1,20 +1,15 @@
 import os
-import uuid
 import tempfile
 import asyncio
 import re
-import gc
 import json
 import traceback
 import time
-from datetime import datetime
 from typing import List, Dict, Optional, Any, Tuple
 from pathlib import Path
 
-from nicegui import run
 from core.database.mongo_manager import mongo_db
 from core.ai_engine.llm_engine import tars_engine
-from core.config import settings
 
 
 class FlashcardService:

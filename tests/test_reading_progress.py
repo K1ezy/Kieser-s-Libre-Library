@@ -1,5 +1,4 @@
 import unittest
-import asyncio
 from types import SimpleNamespace
 from unittest.mock import MagicMock, AsyncMock, patch
 from fastapi import FastAPI

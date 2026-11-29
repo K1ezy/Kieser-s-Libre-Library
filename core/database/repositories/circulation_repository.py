@@ -7,9 +7,6 @@ from typing import Optional, List, Dict, Any
 from core.database.repositories.base_repository import BaseRepository
 from core.security.rbac_policy import (
     CIRCULATION_POLICIES,
-    get_circulation_policy,
-    Permission,
-    require_permission,
 )
 
 logger = logging.getLogger("CIRCULATION_REPOSITORY")

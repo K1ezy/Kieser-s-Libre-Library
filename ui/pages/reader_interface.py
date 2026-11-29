@@ -2,9 +2,8 @@ import asyncio
 from nicegui import ui, app
 from pathlib import Path
 import urllib.parse
-import re
 import logging
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any
 
 from core.config import settings
 from core.utils.security_utils import is_valid_book_id

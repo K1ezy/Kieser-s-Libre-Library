@@ -3,11 +3,17 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 from nicegui import app, storage
+from nicegui.client import Client
 
 import main
 
 
 class TestHTTPHeaders(unittest.TestCase):
+    def setUp(self):
+        Client.instances.clear()
+
+    def tearDown(self):
+        Client.instances.clear()
     def test_login_protects_document_and_only_sets_hsts_over_https(self):
         if app.storage.secret is None:
             storage.set_storage_secret('test-secret')

@@ -9,3 +9,17 @@ from . import summarizer
 from . import profile
 from . import admin
 from . import auth
+
+__all__ = [
+    "home",
+    "upload",
+    "reader",
+    "chat",
+    "book_details",
+    "book_collection",
+    "planner",
+    "summarizer",
+    "profile",
+    "admin",
+    "auth",
+]

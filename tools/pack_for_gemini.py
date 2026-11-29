@@ -48,7 +48,7 @@ def pack_project():
     # 3. WRITE FILES
     out_f = open(project_root / f"{BASE_FILENAME}_{part_num}.txt", 'w', encoding='utf-8')
     out_f.write(f"PROJECT CONTEXT - PART {part_num}\n")
-    out_f.write(f"================================\n\n")
+    out_f.write("================================\n\n")
 
     print(f"Starting Part {part_num}...")
 
@@ -74,7 +74,7 @@ def pack_project():
                 current_size = 0
                 out_f = open(project_root / f"{BASE_FILENAME}_{part_num}.txt", 'w', encoding='utf-8')
                 out_f.write(f"PROJECT CONTEXT - PART {part_num}\n")
-                out_f.write(f"================================\n\n")
+                out_f.write("================================\n\n")
                 print(f"Starting Part {part_num}...")
             
             # Write content

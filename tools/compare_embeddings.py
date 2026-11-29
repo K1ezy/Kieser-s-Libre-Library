@@ -1,5 +1,4 @@
 import time
-import os
 import sys
 from pathlib import Path
 import numpy as np
@@ -29,7 +28,7 @@ minilm_path = MODELS_DIR / "all-MiniLM-L6-v2"
 minilm_target = str(minilm_path) if minilm_path.exists() else "all-MiniLM-L6-v2"
 bge_target = "BAAI/bge-small-en-v1.5"
 
-print(f"\n[1/4] Loading models onto CPU...")
+print("\n[1/4] Loading models onto CPU...")
 t0 = time.time()
 print(f"  • Loading all-MiniLM-L6-v2 from: {minilm_target}")
 model_minilm = SentenceTransformer(minilm_target, device="cpu")
@@ -37,7 +36,7 @@ t_minilm = time.time() - t0
 print(f"    Loaded in {t_minilm:.2f}s | Dim: {model_minilm.get_sentence_embedding_dimension()} | Params: ~{sum(p.numel() for p in model_minilm.parameters()):,}")
 
 t0 = time.time()
-print(f"  • Loading BAAI/bge-small-en-v1.5 (downloading if not cached)...")
+print("  • Loading BAAI/bge-small-en-v1.5 (downloading if not cached)...")
 model_bge = SentenceTransformer(bge_target, device="cpu")
 t_bge = time.time() - t0
 print(f"    Loaded in {t_bge:.2f}s | Dim: {model_bge.get_sentence_embedding_dimension()} | Params: ~{sum(p.numel() for p in model_bge.parameters()):,}")
@@ -286,7 +285,7 @@ for bq in benchmark_queries:
     print(f"{bq['topic']:<30} | doc_{bq['expected_idx']:<4} | {m_status:<22} | {b_status:<22}")
 
 print("\n" + "=" * 75)
-print(f"FINAL SCORE (Top-1 Retrieval Accuracy):")
+print("FINAL SCORE (Top-1 Retrieval Accuracy):")
 print(f"  • all-MiniLM-L6-v2:      {minilm_top1_correct} / {len(benchmark_queries)} ({(minilm_top1_correct/len(benchmark_queries))*100:.1f}%)")
 print(f"  • BAAI/bge-small-en-v1.5: {bge_top1_correct} / {len(benchmark_queries)} ({(bge_top1_correct/len(benchmark_queries))*100:.1f}%)")
 print("=" * 75)

@@ -1,5 +1,4 @@
 import unittest
-from unittest.mock import MagicMock, patch
 from core.services.chat_service import chat_service
 from core.ai_engine.rag_pipeline import TarsArchive
 from core.ai_engine.llm_engine import tars_engine

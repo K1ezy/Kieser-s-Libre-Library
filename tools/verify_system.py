@@ -1,11 +1,9 @@
 import sys
-import os
 import asyncio
 import time
 import httpx
-import re
 from pathlib import Path
-from datetime import datetime, timezone, timedelta
+from datetime import timedelta
 import bcrypt
 
 # Ensure root in sys.path
@@ -112,7 +110,7 @@ async def run_verification():
 
     # Test TTL cache speedup
     t_start = time.perf_counter()
-    format_counts_cached = await mongo_db.get_catalog_format_counts()
+    await mongo_db.get_catalog_format_counts()
     t_formats_cached = (time.perf_counter() - t_start) * 1000
 
     # Test batch book retrieval
@@ -130,7 +128,7 @@ async def run_verification():
     results["performance"].append(("MongoDB Recent Fetch (Limit 20)", f"{t_recent:.2f} ms", f"Retrieved {len(recent_books)} books"))
     results["performance"].append(("MongoDB Regex Search Index", f"{t_search:.2f} ms", f"Retrieved {len(search_res)} hits"))
     results["performance"].append(("Format Breakdown (Parallel DB)", f"{t_formats:.2f} ms", f"Total: {format_counts.get('total')}, EPUB: {format_counts.get('epub')}, PDF: {format_counts.get('pdf')}"))
-    results["performance"].append(("Format Breakdown (TTL Cached)", f"{t_formats_cached:.3f} ms", f"In-memory cached response"))
+    results["performance"].append(("Format Breakdown (TTL Cached)", f"{t_formats_cached:.3f} ms", "In-memory cached response"))
     results["performance"].append(("Batch Book Lookup (5 Books)", f"{t_batch:.2f} ms", f"Retrieved {len(batch_map)} books in 1 query"))
     results["performance"].append(("System Diagnostics (Parallel)", f"{t_diag:.2f} ms", f"Users: {diag_stats.get('users')}, Books: {diag_stats.get('books')}"))
 

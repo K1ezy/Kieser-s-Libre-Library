@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from nicegui import app, ui
 
@@ -9,7 +9,6 @@ from components.header import header
 from components.sidebar import sidebar
 from core.ai_engine.rag_pipeline import CHROMA_LOCK, ResilientRAGPipeline, tars_archive
 from core.auth.jwt_handler import get_current_user_role
-from core.config import settings
 from core.database.mongo_manager import mongo_db
 from core.services.ingestion_service import ingestion_service
 from components.attendance.scanner import render_live_doorway_feed

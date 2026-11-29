@@ -1,5 +1,4 @@
 import gc
-import glob
 import logging
 import os
 import re
@@ -25,7 +24,6 @@ from core.config import (
     ENABLE_HYBRID_BM25,
     BGE_QUERY_PREFIX,
     RAG_MAX_DISTANCE,
-    settings as app_settings,
 )
 
 logger = logging.getLogger("TARS_ARCHIVE")
@@ -263,6 +261,7 @@ class ResilientRAGPipeline:
         self._bm25_lock = threading.Lock()
         self._query_cache: "OrderedDict[tuple, Tuple[float, List[dict]]]" = OrderedDict()
         self._cache_lock = threading.Lock()
+        self._encode_query = lru_cache(maxsize=128)(self._encode_query_uncached)
         self._is_initialized = True
 
     @property
@@ -332,7 +331,7 @@ class ResilientRAGPipeline:
             new_bm25_docs: List[Dict[str, Any]] = []
             tokenized_corpus: List[List[str]] = []
 
-            for cid, doc_text, meta in zip(ids, docs, metas):
+            for cid, doc_text, meta in zip(ids, docs, metas, strict=False):
                 if not doc_text:
                     continue
                 new_bm25_docs.append({
@@ -402,7 +401,9 @@ class ResilientRAGPipeline:
                 )
         if self._bm25_index is None and self.enable_hybrid_bm25:
             self.load_bm25_cache_if_available()
-        return True
+        if self.collection is not None and self.enable_hybrid_bm25 and self._bm25_index is None:
+            self.refresh_bm25_index()
+        return self.collection is not None
 
     def upsert_batch_threadsafe(
         self,
@@ -795,8 +796,7 @@ class ResilientRAGPipeline:
             logger.error("Failed to delete source '%s': %s", source_name, e)
             return False
 
-    @lru_cache(maxsize=128)
-    def _encode_query(self, query_text: str) -> tuple:
+    def _encode_query_uncached(self, query_text: str) -> tuple:
         clean_q = query_text.strip()
         if "bge" in EMBEDDING_MODEL_NAME.lower():
             clean_q = f"{BGE_QUERY_PREFIX}{clean_q}"
@@ -1089,7 +1089,7 @@ class ResilientRAGPipeline:
             try:
                 pairs = [(query, c.get("text", "")) for c in candidates]
                 scores = self.reranker.predict(pairs)
-                for item, s in zip(candidates, scores):
+                for item, s in zip(candidates, scores, strict=False):
                     item["rerank_score"] = float(s)
                 candidates.sort(key=lambda x: x.get("rerank_score", -999.0), reverse=True)
             except Exception as re_err:
@@ -1176,7 +1176,7 @@ class ResilientRAGPipeline:
                     metas = res.get("metadatas", [])
 
             chunks = []
-            for d, m in zip(docs, metas):
+            for d, m in zip(docs, metas, strict=False):
                 text_clean = (d or "").strip()
                 if len(text_clean) < 80:
                     continue
@@ -1224,7 +1224,7 @@ class ResilientRAGPipeline:
         dists = (raw_results.get("distances") or [[]])[0]
 
         verified: List[dict] = []
-        for doc, meta, dist in zip(docs, metas, dists):
+        for doc, meta, dist in zip(docs, metas, dists, strict=False):
             if not doc or not doc.strip():
                 continue
             if dist is not None and float(dist) <= float(max_distance):
@@ -1277,7 +1277,7 @@ class ResilientRAGPipeline:
             metas = res.get("metadatas") or []
             return [
                 {"text": d.strip(), "metadata": m or {}, "distance": 0.0}
-                for d, m in zip(docs, metas)
+                for d, m in zip(docs, metas, strict=False)
                 if d and d.strip()
             ]
         except Exception as exc:
@@ -1312,7 +1312,7 @@ class ResilientRAGPipeline:
             docs = res['documents']
             metas = res.get('metadatas') or [{}] * len(docs)
             combined = []
-            for d, m in zip(docs, metas):
+            for d, m in zip(docs, metas, strict=False):
                 if not d or not d.strip():
                     continue
                 meta_dict = m if isinstance(m, dict) else {}
@@ -1337,7 +1337,7 @@ class ResilientRAGPipeline:
                 selected = [combined[int(round(i * step))] for i in range(max_chunks)]
 
             output = []
-            for p, idx, d, m in selected:
+            for p, _idx, d, m in selected:
                 cleaned = d[:1500].strip() if len(d) > 1500 else d.strip()
                 output.append({
                     "text": cleaned,
@@ -1381,7 +1381,7 @@ class ResilientRAGPipeline:
             docs = res['documents']
             metas = res.get('metadatas') or [{}] * len(docs)
             out = []
-            for d, m in zip(docs, metas):
+            for d, m in zip(docs, metas, strict=False):
                 p = int(m.get('page') or 0)
                 if p in target_pages:
                     cleaned = d[:1500].strip() if len(d) > 1500 else d.strip()
@@ -1438,11 +1438,6 @@ class ResilientRAGPipeline:
             page_info = f" (Page {page_val})" if page_val else ""
             formatted.append(f"[Source: {source}{page_info}]\n{h.get('text', '')}")
         return formatted
-
-    def ensure_initialized(self) -> bool:
-        if self.collection is not None and self.enable_hybrid_bm25 and self._bm25_index is None:
-            self.refresh_bm25_index()
-        return self.collection is not None
 
     def _clean_text(self, text: str) -> str:
         if not text:
@@ -1576,6 +1571,7 @@ class ScopedHybridRAGPipeline:
                 chroma_res["documents"][0],
                 chroma_res["metadatas"][0],
                 chroma_res["distances"][0],
+                strict=False,
             ):
                 d_val = float(dist)
                 if d_val < best_distance:
@@ -1615,7 +1611,7 @@ class ScopedHybridRAGPipeline:
         if self.reranker is not None and fused:
             pairs: List[Tuple[str, str]] = [(clean_query, item["text"]) for item in fused]
             scores = self.reranker.predict(pairs)
-            for item, sc in zip(fused, scores):
+            for item, sc in zip(fused, scores, strict=False):
                 item["rerank_score"] = float(sc)
             fused.sort(key=lambda x: x.get("rerank_score", -999.0), reverse=True)
 

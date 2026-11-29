@@ -1,5 +1,4 @@
 import unittest
-import asyncio
 import time
 import uuid
 

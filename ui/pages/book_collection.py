@@ -1,6 +1,6 @@
 from nicegui import ui, app
 import logging
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List
 from datetime import datetime
 from components.sidebar import sidebar
 from components.header import header
@@ -205,7 +205,7 @@ class BookCollection:
         ]
 
         with self.status_tab_container:
-            for tab_id, label, count, color_hint in tabs:
+            for tab_id, label, count, _color_hint in tabs:
                 is_active = self.state['status_tab'] == tab_id
                 if is_active:
                     pill_classes = 'bg-indigo-600 text-white font-bold shadow-md border border-indigo-500'

@@ -129,7 +129,7 @@ class TestEnhancedRAG(unittest.TestCase):
 
             # Clear cache to force encode
             self.rag._encode_query.cache_clear()
-            res = self.rag._encode_query("What is data encapsulation?")
+            self.rag._encode_query("What is data encapsulation?")
 
             # Verify query was prepended with BGE prefix
             called_query = mock_embedder.encode.call_args[0][0]
@@ -145,7 +145,7 @@ class TestEnhancedRAG(unittest.TestCase):
             self.rag._embedder = mock_embedder
 
             self.rag._encode_query.cache_clear()
-            res = self.rag._encode_query("What is data encapsulation?")
+            self.rag._encode_query("What is data encapsulation?")
 
             called_query = mock_embedder.encode.call_args[0][0]
             self.assertFalse(called_query.startswith(BGE_QUERY_PREFIX))

@@ -2,7 +2,6 @@ import unittest
 from unittest.mock import MagicMock, AsyncMock, patch
 from fastapi import FastAPI
 import httpx
-import time
 
 from core.database.repositories.annotation_repository import AnnotationRepository
 from core.external_api.annotations_router import annotations_router

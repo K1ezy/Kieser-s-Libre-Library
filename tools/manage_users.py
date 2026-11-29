@@ -20,7 +20,6 @@ async def main():
         print(f"Found {len(users)} document(s) in 'users' collection:")
         for idx, u in enumerate(users, 1):
             doc_type = u.get("type", "unknown")
-            user_id = u.get("id") or u.get("_id")
             username = u.get("username", "(no username)")
             email = u.get("email", "(no email)")
             role = u.get("role", "N/A")

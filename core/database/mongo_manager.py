@@ -264,9 +264,6 @@ class MongoManager:
     async def update_book_shelves(self, book_id: str, shelves: List[str]) -> bool:
         return await self.books.update_book_shelves(book_id, shelves)
 
-    async def toggle_book_favorite(self, book_id: str) -> bool:
-        return await self.books.toggle_book_favorite(book_id)
-
     async def update_book_reading_status(self, book_id: str, status: str) -> bool:
         return await self.books.update_book_reading_status(book_id, status)
 
@@ -365,9 +362,6 @@ class MongoManager:
 
     async def get_reader_preferences(self, user_id: str) -> Dict[str, Any]:
         return await self.progress.get_reader_preferences(user_id)
-
-    async def get_reading_history(self, user_id: str, limit: int = 1000) -> List[Dict[str, Any]]:
-        return await self.progress.get_reading_history(user_id, limit=limit)
 
     async def save_reader_preferences(self, user_id: str, updates: Dict[str, Any]) -> bool:
         return await self.progress.save_reader_preferences(user_id, updates)

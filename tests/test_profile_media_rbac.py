@@ -2,12 +2,9 @@ import unittest
 from unittest.mock import MagicMock, AsyncMock
 from core.utils.media_handler import (
     validate_image,
-    save_user_avatar,
-    save_user_cover,
     save_user_media,
     extract_upload_file,
-    MAX_AVATAR_SIZE,
-    MAX_COVER_SIZE
+    MAX_AVATAR_SIZE
 )
 from core.database.repositories.user_repository import UserRepository
 

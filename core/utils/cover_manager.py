@@ -1,4 +1,3 @@
-import os
 import io
 import re
 import json
@@ -6,7 +5,7 @@ import zipfile
 import logging
 import asyncio
 from pathlib import Path
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, Any, List
 from PIL import Image, ImageDraw, ImageFont
 
 logger = logging.getLogger("COVER_MANAGER")
@@ -365,7 +364,6 @@ class CoverManager:
         """
         from core.config import settings
         from core.database.mongo_manager import mongo_db
-        import json
 
         base_dir = books_dir or (settings.BASE_DIR / 'data' / 'books')
         if not base_dir.exists():

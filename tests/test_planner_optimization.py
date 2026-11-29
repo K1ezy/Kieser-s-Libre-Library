@@ -1,7 +1,7 @@
 import unittest
 import asyncio
 from pathlib import Path
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import AsyncMock, patch
 
 from core.services.planner_service import planner_service, FlashcardService
 

@@ -4,7 +4,7 @@ from core.database.mongo_manager import mongo_db
 from components.sidebar import sidebar
 from components.header import header, refresh_header_avatar
 import asyncio
-from typing import Optional, Dict, Any
+from typing import Dict, Any
 
 from components.profile import (
     ROLE_CONFIGS,

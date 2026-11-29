@@ -1,5 +1,4 @@
-from nicegui import ui, app
-from pathlib import Path
+from nicegui import ui
 from typing import Dict, Any, Optional, Callable
 from core.config import settings
 

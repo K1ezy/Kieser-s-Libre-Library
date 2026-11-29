@@ -1,22 +1,15 @@
-import os
 import json
 import shutil
 import re
 import requests
 import hashlib
-import time
 from pathlib import Path
 from urllib.parse import quote
 from difflib import SequenceMatcher
 
 # Try to import local libraries for internal text analysis
-try:
-    from pypdf import PdfReader
-    import ebooklib
-    from ebooklib import epub
-    LOCAL_LIBS_AVAILABLE = True
-except ImportError:
-    LOCAL_LIBS_AVAILABLE = False
+from importlib.util import find_spec
+LOCAL_LIBS_AVAILABLE = bool(find_spec("pypdf") and find_spec("ebooklib"))
 
 # --- CONFIGURATION ---
 SOURCE_DIR = Path("E-Books").resolve()
@@ -287,7 +280,7 @@ class SmartLibrarian:
                     f.write(img_data)
                 print("   🖼️  Cover Downloaded")
             except: pass
-        print(f"   💾 Saved.")
+        print("   💾 Saved.")
         
 if __name__ == "__main__":
     librarian = SmartLibrarian()

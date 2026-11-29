@@ -1,9 +1,8 @@
-from nicegui import ui, app, run
+from nicegui import ui, app
 from pathlib import Path
 import logging
 import math
-from datetime import datetime
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any
 
 from components.sidebar import sidebar
 from components.header import header

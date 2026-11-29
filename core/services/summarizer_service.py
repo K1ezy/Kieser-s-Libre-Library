@@ -6,12 +6,11 @@ Decouples AI domain logic from NiceGUI interface code.
 """
 
 from pathlib import Path
-from typing import Optional, Dict, Any, AsyncGenerator, List
+from typing import Optional, Dict, List
 import logging
 from nicegui import run
 
 from core.database.mongo_manager import mongo_db
-from core.ai_engine.llm_engine import tars_engine
 from core.utils.text_extractor import extract_text_from_file
 
 logger = logging.getLogger("SUMMARIZER_SERVICE")

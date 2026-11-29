@@ -8,7 +8,6 @@ import httpx
 
 from core.config import (
     AI_PROVIDER,
-    BATCH_SIZE,
     CONTEXT_WINDOW,
     GPU_LAYERS,
     LLM_REPEAT_PENALTY,
@@ -314,7 +313,7 @@ class TarsEngine:
                 finally:
                     _queue_token(None)
 
-            producer_future = loop.run_in_executor(None, _producer)
+            loop.run_in_executor(None, _producer)
             try:
                 while True:
                     token = await queue.get()

@@ -1,6 +1,6 @@
 from nicegui import ui, app
 from datetime import datetime
-from typing import Optional, Dict, Any, List
+from typing import Optional
 import logging
 
 from components.sidebar import sidebar
