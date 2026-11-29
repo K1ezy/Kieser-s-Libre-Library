@@ -11,7 +11,7 @@ from urllib.parse import urlencode, unquote, urlsplit, urlunsplit
 
 from nicegui import app, ui
 
-from core.auth.jwt_handler import clear_user_session, is_user_authenticated
+from core.auth.jwt_handler import clear_user_session, is_user_authenticated, refresh_session_account
 
 
 GRANT_KEY = 'libre_auth_grant'
@@ -122,6 +122,7 @@ async def require_page_auth(*, initial_css: str = '') -> bool:
     if not (
         is_user_authenticated()
         and grant_matches(app.storage.user, client.tab_id or '', state.get('grant', ''), state.get('continuing', False))
+        and await refresh_session_account()
     ):
         destination = login_url_for_current_page()
         clear_user_session()

@@ -48,18 +48,49 @@ def is_user_authenticated() -> bool:
         return False
     return True
 
+_SESSION_ACCOUNT_KEYS = ('role', 'username', 'name', 'avatar_url', 'cover_url', 'program', 'department')
+
+async def refresh_session_account() -> bool:
+    """Re-read the signed-in account so role changes, deletion and deactivation
+    take effect on the next request instead of at the next sign-in.
+    Clears the session and returns False when the account no longer qualifies."""
+    user_id = app.storage.user.get('user_id')
+    if not user_id:
+        return False
+    from core.database.mongo_manager import mongo_db  # local import: mongo_manager is heavy
+    account = await mongo_db.users.get_session_account(str(user_id))
+    if not account or account.get('is_active') is False:
+        clear_user_session()
+        return False
+    stored_version = app.storage.user.get('session_version')
+    if stored_version is not None and int(account.get('session_version') or 0) != int(stored_version):
+        clear_user_session()
+        return False
+    fresh = {key: account.get(key) or '' for key in _SESSION_ACCOUNT_KEYS}
+    fresh['role'] = fresh['role'] or 'student'
+    fresh['name'] = fresh['name'] or fresh['username']
+    changed = {key: value for key, value in fresh.items() if app.storage.user.get(key) != value}
+    if changed:  # write only on change: user storage is persisted to disk
+        app.storage.user.update(changed)
+    return True
+
+async def session_user_id() -> Optional[str]:
+    """The signed-in user's id for a plain HTTP request, or None. Never trusts client input."""
+    try:
+        if is_user_authenticated() and await refresh_session_account():
+            return str(app.storage.user['user_id'])
+    except (RuntimeError, KeyError):  # no NiceGUI session on this request
+        pass
+    return None
+
 async def require_api_user_id() -> str:
     """FastAPI dependency: the signed-in user's id, taken from the server-side session.
 
     API routes must use this and never trust a ``user_id`` sent by the client.
     """
-    try:
-        if is_user_authenticated():
-            user_id = app.storage.user.get('user_id')
-            if user_id:
-                return str(user_id)
-    except (RuntimeError, KeyError):  # no NiceGUI session on this request
-        pass
+    user_id = await session_user_id()
+    if user_id:
+        return user_id
     raise HTTPException(status_code=401, detail='Sign in required.', headers={'Cache-Control': 'no-store'})
 
 def set_user_session(user: dict, token: str) -> str:
@@ -78,6 +109,7 @@ def set_user_session(user: dict, token: str) -> str:
         'auth_tab_id': tab_id,
         'auth_grant': grant,
         'user_id': user.get('id'),
+        'session_version': int(user.get('session_version') or 0),
         'role': user.get('role', 'user'),
         'username': user.get('username', ''),
         'avatar_url': user.get('avatar_url') or '',
@@ -101,7 +133,7 @@ def clear_user_session():
     client session state.
     """
     had_credentials = bool(app.storage.user.get('token') or app.storage.user.get('auth_grant'))
-    for key in ['token', 'auth_tab_id', 'auth_grant', 'user_id', 'role', 'username', 'avatar_url', 'cover_url', 'name', 'program', 'department']:
+    for key in ['token', 'auth_tab_id', 'auth_grant', 'user_id', 'session_version', 'role', 'username', 'avatar_url', 'cover_url', 'name', 'program', 'department']:
         app.storage.user.pop(key, None)
     if not had_credentials:
         return
@@ -147,4 +179,4 @@ def has_role(allowed_roles: list) -> bool:
     """Verifies if the current user possesses one of the allowed roles."""
     current = get_current_user_role()
     return current in [str(r).lower().strip() for r in allowed_roles]
-
+

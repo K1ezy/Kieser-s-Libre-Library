@@ -88,7 +88,7 @@ class TestAuthEntryPolicy(unittest.TestCase):
 
 
 class TestRouteGate(unittest.IsolatedAsyncioTestCase):
-    async def _run_gate(self, *, tab_id='tab-one', grant='random-secret', continuing=True, authenticated=True):
+    async def _run_gate(self, *, tab_id='tab-one', grant='random-secret', continuing=True, authenticated=True, account_ok=True):
         client = MagicMock()
         client.tab_id = tab_id
         client.connected = AsyncMock()
@@ -102,6 +102,7 @@ class TestRouteGate(unittest.IsolatedAsyncioTestCase):
         with patch('core.auth.entry_gate.ui', fake_ui), \
              patch('core.auth.entry_gate.app', fake_app), \
              patch('core.auth.entry_gate.is_user_authenticated', return_value=authenticated), \
+             patch('core.auth.entry_gate.refresh_session_account', AsyncMock(return_value=account_ok)), \
              patch('core.auth.entry_gate.clear_user_session') as clear:
             allowed = await require_page_auth()
         return allowed, fake_ui, clear
@@ -112,6 +113,11 @@ class TestRouteGate(unittest.IsolatedAsyncioTestCase):
         clear.assert_not_called()
         ui.navigate.to.assert_not_called()
 
+    async def test_deleted_or_deactivated_account_goes_to_login(self):
+        allowed, ui, clear = await self._run_gate(account_ok=False)
+        self.assertFalse(allowed)
+        ui.navigate.to.assert_called_once()
+
     async def test_new_tab_refresh_and_expired_token_go_to_login(self):
         for case in ({'tab_id': 'tab-two'}, {'continuing': False}, {'authenticated': False}):
             with self.subTest(case=case):
@@ -119,6 +125,70 @@ class TestRouteGate(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(allowed)
                 clear.assert_called_once()
                 ui.navigate.to.assert_called_once_with('/login?next=%2Fbooks%3Fsort%3Dnew')
+
+
+class TestSessionFreshnessS5(unittest.IsolatedAsyncioTestCase):
+    async def test_session_version_mismatch_invalidates_session(self):
+        from core.auth.jwt_handler import refresh_session_account
+
+        fake_app = MagicMock()
+        fake_app.storage.user = {
+            'user_id': 'u-staff',
+            'session_version': 1,
+            'role': 'librarian',
+            'token': 'tok',
+            'auth_grant': 'g',
+        }
+        fake_mongo = MagicMock()
+        fake_mongo.users.get_session_account = AsyncMock(return_value={
+            'role': 'student',
+            'is_active': True,
+            'session_version': 2,
+            'username': 'staffer',
+            'name': 'Staffer',
+        })
+        with patch('core.auth.jwt_handler.app', fake_app), \
+             patch('core.database.mongo_manager.mongo_db', fake_mongo), \
+             patch('core.auth.jwt_handler.clear_user_session') as clear:
+            ok = await refresh_session_account()
+        self.assertFalse(ok)
+        clear.assert_called_once()
+
+    async def test_demoted_user_is_refused_staff_page_on_next_request(self):
+        import main
+        from core.auth.jwt_handler import get_current_user_role, refresh_session_account
+
+        fake_app = MagicMock()
+        fake_app.storage.user = {
+            'user_id': 'u-staff',
+            'session_version': 1,
+            'role': 'librarian',
+        }
+        fake_mongo = MagicMock()
+        # Simulate role changed in DB to student (even before session_version bump)
+        fake_mongo.users.get_session_account = AsyncMock(return_value={
+            'role': 'student',
+            'is_active': True,
+            'session_version': 1,
+            'username': 'staffer',
+            'name': 'Staffer',
+        })
+
+        async def check_auth_with_refresh():
+            with patch('core.auth.jwt_handler.app', fake_app), \
+                 patch('core.database.mongo_manager.mongo_db', fake_mongo):
+                return await refresh_session_account()
+
+        fake_ui = MagicMock()
+        with patch.object(main, 'check_auth', side_effect=check_auth_with_refresh), \
+             patch('core.auth.jwt_handler.app', fake_app), \
+             patch.object(main, 'get_current_user_role', side_effect=lambda: get_current_user_role()), \
+             patch.object(main, 'ui', fake_ui), \
+             patch.object(main.upload, 'upload_page', AsyncMock()) as upload_render:
+            await main.upload_page()
+
+        upload_render.assert_not_awaited()
+        fake_ui.navigate.to.assert_called_once_with('/')
 
 
 if __name__ == '__main__':

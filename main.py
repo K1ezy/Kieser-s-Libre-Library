@@ -3,7 +3,7 @@ from ui.theme import apply_theme
 from core.config import settings
 from core.database.mongo_manager import mongo_db 
 from core.external_api.dbooks_manager import shutdown_client
-from core.auth.jwt_handler import is_user_authenticated, get_current_user_role
+from core.auth.jwt_handler import session_user_id, get_current_user_role
 from core.auth.entry_gate import require_page_auth, safe_next_path
 from core.services.user_telemetry import TELEMETRY_CSS
 from core.auth.jwt_handler import clear_user_session
@@ -89,11 +89,7 @@ if not ORGANIZED_BOOKS_DIR.exists():
 @app.get('/static_books/{book_id}/{file_path:path}', include_in_schema=False)
 async def protected_book_file(book_id: str, file_path: str, request: Request):
     """Serve catalog files only to signed-in users or authenticated OPDS readers."""
-    authorized = False
-    try:
-        authorized = is_user_authenticated()
-    except (RuntimeError, KeyError):
-        pass
+    authorized = await session_user_id() is not None
     if not authorized and request.headers.get('authorization'):
         authorized = await check_opds_auth(request, allow_initial_setup=False)
     if not authorized:

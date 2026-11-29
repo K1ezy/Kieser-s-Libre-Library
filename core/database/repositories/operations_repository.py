@@ -491,7 +491,8 @@ class LibraryOperationsRepository:
                     "role_updated_at": self._now_pht(),
                     "role_updated_by": admin_doc.get("institutional_id")
                     or admin_doc.get("username"),
-                }
+                },
+                "$inc": {"session_version": 1},
             },
             return_document=ReturnDocument.AFTER,
         )

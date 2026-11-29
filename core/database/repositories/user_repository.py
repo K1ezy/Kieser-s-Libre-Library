@@ -329,13 +329,44 @@ class UserRepository(BaseRepository):
             }
 
     async def update_user_role(self, user_id: str, new_role: str) -> bool:
-        """Promotes or demotes user role (admin/user)."""
+        """Promotes or demotes user role and invalidates active sessions."""
         if self.db is None: return False
         try:
-            await self.db['users'].update_one({"id": user_id}, {"$set": {"role": new_role}})
+            await self.db['users'].update_one(
+                {"id": user_id},
+                {"$set": {"role": new_role}, "$inc": {"session_version": 1}},
+            )
             return True
         except Exception as e:
             logger.error(f"Update User Role Error: {e}")
+            return False
+
+    async def revoke_user_sessions(self, user_id: str) -> bool:
+        """Sign out a user everywhere by bumping their session_version."""
+        if self.db is None or not user_id:
+            return False
+        try:
+            result = await self.db['users'].update_one(
+                {"id": user_id},
+                {"$inc": {"session_version": 1}},
+            )
+            return bool(getattr(result, "matched_count", 0))
+        except Exception as e:
+            logger.error(f"Revoke User Sessions Error: {e}")
+            return False
+
+    async def set_user_active(self, user_id: str, is_active: bool) -> bool:
+        """Enable or deactivate an account; deactivation invalidates active sessions."""
+        if self.db is None or not user_id:
+            return False
+        try:
+            update: Dict[str, Any] = {"$set": {"is_active": bool(is_active)}}
+            if not is_active:
+                update["$inc"] = {"session_version": 1}
+            result = await self.db['users'].update_one({"id": user_id}, update)
+            return bool(getattr(result, "matched_count", 0))
+        except Exception as e:
+            logger.error(f"Set User Active Error: {e}")
             return False
 
     async def delete_user_by_id(self, user_id: str) -> bool:
@@ -525,6 +556,16 @@ class UserRepository(BaseRepository):
         except Exception as e:
             logger.error(f"Create User Error: {e}")
             raise
+
+    async def get_session_account(self, user_id: str) -> Optional[Dict[str, Any]]:
+        """The few account fields a signed-in session mirrors, read fresh from the database."""
+        if self.db is None:
+            return None
+        return await self.db['users'].find_one(
+            {"id": user_id},
+            {"_id": 0, "role": 1, "is_active": 1, "session_version": 1, "username": 1, "name": 1,
+             "avatar_url": 1, "cover_url": 1, "program": 1, "department": 1},
+        )
 
     async def register_student(self, **fields: Any) -> Optional[Dict[str, Any]]:
         """Public self-registration. Always creates a student: staff roles are only

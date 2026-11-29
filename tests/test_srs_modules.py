@@ -107,7 +107,10 @@ class TestSRSModules(unittest.IsolatedAsyncioTestCase):
         # Promote to librarian
         promoted = await repo.update_user_role("user-456", "librarian")
         self.assertTrue(promoted)
-        mock_db.update_one.assert_called_with({"id": "user-456"}, {"$set": {"role": "librarian"}})
+        mock_db.update_one.assert_called_with(
+            {"id": "user-456"},
+            {"$set": {"role": "librarian"}, "$inc": {"session_version": 1}},
+        )
 
     async def test_fmlibs009_csv_export(self):
         """Validates institutional FM-LIBS-009 CSV generation."""

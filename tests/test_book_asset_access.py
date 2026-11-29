@@ -19,7 +19,7 @@ def request_with_headers(headers=None):
 
 class TestBookAssetAccess(unittest.IsolatedAsyncioTestCase):
     async def test_anonymous_book_request_is_rejected(self):
-        with patch("main.is_user_authenticated", return_value=False):
+        with patch("main.session_user_id", new_callable=AsyncMock, return_value=None):
             response = await protected_book_file("book-1", "file.pdf", request_with_headers())
         self.assertEqual(response.status_code, 401)
 
@@ -29,7 +29,7 @@ class TestBookAssetAccess(unittest.IsolatedAsyncioTestCase):
             file.parent.mkdir()
             file.write_bytes(b"%PDF-1.4")
             with patch("main.ORGANIZED_BOOKS_DIR", Path(tmp)), \
-                 patch("main.is_user_authenticated", return_value=True):
+                 patch("main.session_user_id", new_callable=AsyncMock, return_value="u1"):
                 response = await protected_book_file("book-1", "file.pdf", request_with_headers())
             self.assertIsInstance(response, FileResponse)
             self.assertEqual(response.status_code, 200)
@@ -42,7 +42,7 @@ class TestBookAssetAccess(unittest.IsolatedAsyncioTestCase):
             file.write_bytes(b"%PDF-1.4")
             request = request_with_headers([(b"authorization", b"Basic credential")])
             with patch("main.ORGANIZED_BOOKS_DIR", Path(tmp)), \
-                 patch("main.is_user_authenticated", return_value=False), \
+                 patch("main.session_user_id", new_callable=AsyncMock, return_value=None), \
                  patch("main.check_opds_auth", new_callable=AsyncMock, return_value=True) as auth:
                 response = await protected_book_file("book-1", "file.pdf", request)
             self.assertEqual(response.status_code, 200)
@@ -51,6 +51,6 @@ class TestBookAssetAccess(unittest.IsolatedAsyncioTestCase):
     async def test_path_escape_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch("main.ORGANIZED_BOOKS_DIR", Path(tmp)), \
-                 patch("main.is_user_authenticated", return_value=True):
+                 patch("main.session_user_id", new_callable=AsyncMock, return_value="u1"):
                 response = await protected_book_file("book-1", "../secret.txt", request_with_headers())
             self.assertEqual(response.status_code, 404)
