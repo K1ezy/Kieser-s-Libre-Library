@@ -36,6 +36,10 @@ jobs:
         run: |
           ruff check . --select=E9,F,B
 
+      - name: Run Pyright Type Check on core/
+        run: |
+          pyright core
+
       - name: Validate Python Bytecode Compilation
         run: |
           python -m compileall -q .

@@ -242,6 +242,8 @@ class ResilientRAGPipeline:
         self.embedding_model_name = embedding_model_name or EMBEDDING_MODEL_PATH
         self.enable_hybrid_bm25 = ENABLE_HYBRID_BM25 if enable_hybrid_bm25 is None else bool(enable_hybrid_bm25)
 
+        self.client: Any = None
+        self.collection: Any = None
         with CHROMA_LOCK:
             try:
                 self.client = chromadb.PersistentClient(path=self.persist_directory)

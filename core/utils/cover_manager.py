@@ -64,7 +64,7 @@ class CoverManager:
             pix = page.get_pixmap(dpi=150)
             
             mode = "RGBA" if pix.alpha else "RGB"
-            img = Image.frombytes(mode, [pix.width, pix.height], pix.samples)
+            img = Image.frombytes(mode, (pix.width, pix.height), pix.samples)
             return cls._optimize_and_save_image(img, output_path)
         except Exception as e:
             logger.warning(f"PDF cover extraction notice for {pdf_path.name}: {e}")
@@ -106,7 +106,7 @@ class CoverManager:
                 page = doc[0]
                 pix = page.get_pixmap(dpi=140)
                 mode = "RGBA" if pix.alpha else "RGB"
-                img = Image.frombytes(mode, [pix.width, pix.height], pix.samples)
+                img = Image.frombytes(mode, (pix.width, pix.height), pix.samples)
                 if cls._optimize_and_save_image(img, output_path):
                     return True
         except Exception as e:
@@ -211,7 +211,7 @@ class CoverManager:
             draw.rectangle([(38, 38), (w - 38, h - 38)], outline=(30, 41, 59), width=1)
 
             # Resolve Windows system fonts with safe fallbacks
-            def _get_font(candidates: List[str], size: int) -> ImageFont.ImageFont:
+            def _get_font(candidates: List[str], size: int) -> Any:
                 for font_name in candidates:
                     cand = Path(f"C:/Windows/Fonts/{font_name}")
                     if cand.exists():

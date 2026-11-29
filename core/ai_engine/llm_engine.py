@@ -29,7 +29,7 @@ class TarsEngine:
     """Singleton LLM engine supporting local GGUF (llama-cpp-python) and OpenAI endpoints."""
 
     def __init__(self):
-        self.llm = None
+        self.llm: Any = None
         self.model_name = MODEL_FILENAME
         self.context_window = int(CONTEXT_WINDOW)
         self.temperature = LLM_TEMPERATURE

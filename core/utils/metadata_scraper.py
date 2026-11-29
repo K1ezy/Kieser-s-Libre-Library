@@ -74,19 +74,19 @@ def extract_local_file_metadata(file_path: Path) -> Dict[str, Any]:
         try:
             from pypdf import PdfReader
             reader = PdfReader(str(file_path))
-            info = reader.metadata or {}
-            
-            if info.title and info.title.strip():
-                meta['title'] = info.title.strip()
-            if info.author and info.author.strip():
-                # Split multiple authors if separated by comma or semicolon
-                author_str = info.author.strip()
-                if ',' in author_str and not author_str.endswith(','):
-                    meta['authors'] = [a.strip() for a in author_str.split(',') if a.strip()]
-                else:
-                    meta['authors'] = [author_str]
-            if info.subject and info.subject.strip():
-                meta['subjects'] = [s.strip() for s in info.subject.split(',') if s.strip()]
+            info = reader.metadata
+            if info is not None:
+                if info.title and info.title.strip():
+                    meta['title'] = info.title.strip()
+                if info.author and info.author.strip():
+                    # Split multiple authors if separated by comma or semicolon
+                    author_str = info.author.strip()
+                    if ',' in author_str and not author_str.endswith(','):
+                        meta['authors'] = [a.strip() for a in author_str.split(',') if a.strip()]
+                    else:
+                        meta['authors'] = [author_str]
+                if info.subject and info.subject.strip():
+                    meta['subjects'] = [s.strip() for s in info.subject.split(',') if s.strip()]
 
         except Exception as e:
             logger.warning(f"Local PDF metadata extraction notice: {e}")

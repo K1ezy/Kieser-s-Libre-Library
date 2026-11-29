@@ -315,7 +315,7 @@ class AttendanceRepository(BaseRepository):
                 if active_entry and cooldown_seconds > 0:
                     elapsed_sec = max(0.0, now_ts - float(active_entry.get("timestamp_in", now_ts)))
                     if elapsed_sec < cooldown_seconds:
-                        entry_dict = self.clean_doc(active_entry)
+                        entry_dict = self.clean_doc(active_entry) or {}
                         entry_dict.setdefault("address", clean_address)
                         entry_dict.setdefault("department", clean_dept)
                         entry_dict.setdefault("avatar_url", avatar_url)
@@ -347,7 +347,7 @@ class AttendanceRepository(BaseRepository):
 
                     if recent_checkout:
                         elapsed_out = max(0.0, now_ts - float(recent_checkout.get("timestamp_out", now_ts)))
-                        entry_dict = self.clean_doc(recent_checkout)
+                        entry_dict = self.clean_doc(recent_checkout) or {}
                         entry_dict.setdefault("address", clean_address)
                         entry_dict.setdefault("department", clean_dept)
                         entry_dict.setdefault("avatar_url", avatar_url)
@@ -635,7 +635,7 @@ class AttendanceRepository(BaseRepository):
                 {"date_str": today_str}
             ).sort("timestamp_in", -1).limit(limit)
             docs = await cursor.to_list(length=limit)
-            return [self.clean_doc(d) for d in docs]
+            return self.clean_docs(docs)
         except Exception as e:
             logger.error(f"Get Today Logs Error: {e}")
             return []
@@ -660,7 +660,7 @@ class AttendanceRepository(BaseRepository):
 
             cursor = self.db['attendance_logs'].find(query).sort("timestamp_in", -1).limit(limit)
             docs = await cursor.to_list(length=limit)
-            return [self.clean_doc(d) for d in docs]
+            return self.clean_docs(docs)
         except Exception as e:
             logger.error(f"Get Filtered Logs Error: {e}")
             return []
@@ -797,7 +797,7 @@ class AttendanceRepository(BaseRepository):
         try:
             cursor = self.db['attendance_logs'].find(query).sort("timestamp_in", -1).limit(20)
             logs = await cursor.to_list(length=20)
-            clean_logs = [self.clean_doc(d) for d in logs]
+            clean_logs = self.clean_docs(logs)
 
             active_entry = next((d for d in clean_logs if d.get("status") == "Checked In"), None)
             latest_entry = clean_logs[0] if clean_logs else None

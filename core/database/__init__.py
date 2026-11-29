@@ -1,3 +1,4 @@
+from typing import Optional
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 
@@ -5,7 +6,7 @@ import os
 # Database Connection Logic
 # -----------------------------------------------------------------------------
 class Database:
-    client: AsyncIOMotorClient = None
+    client: Optional[AsyncIOMotorClient] = None
 
 # Singleton instance
 db_instance = Database()

@@ -13,7 +13,7 @@ ProgressCallback = Optional[Callable[[int, int, str], None]]
 _ocr_engine = None
 
 
-def _get_ocr_engine():
+def _get_ocr_engine() -> Any:
     """Lazy-loads RapidOCR only when needed."""
     global _ocr_engine
     if _ocr_engine is None:
@@ -70,8 +70,9 @@ def extract_text_from_file(filepath: str) -> str:
             extracted_pages = []
             try:
                 with fitz.open(str(path)) as doc:
-                    for i, page in enumerate(doc):
-                        raw = page.get_text() or ""
+                    for i in range(len(doc)):
+                        page = doc[i]
+                        raw = str(page.get_text("text") or "")
                         clean = raw.replace("\x00", "").strip()
                         if len(clean) < 20:
                             # Pre-check: only run OCR if page actually contains embedded images (skips blank pages in 0ms)
@@ -290,7 +291,7 @@ def extract_document_structure(
                         f"Extracting Page {page_num}/{total_pages}...",
                     )
 
-                raw_text = page.get_text("text") or ""
+                raw_text = str(page.get_text("text") or "")
                 clean_text = re.sub(r"\s+", " ", raw_text).replace("\x00", "").strip()
                 source_type = "digital"
 

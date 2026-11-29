@@ -138,7 +138,7 @@ class RequisitionRepository(BaseRepository):
 
             cursor = self.db['faculty_requisitions'].find(query).sort("created_at", -1).limit(limit)
             docs = await cursor.to_list(length=limit)
-            return [self.clean_doc(d) for d in docs]
+            return self.clean_docs(docs)
         except Exception as e:
             logger.error(f"Get Requisitions Error: {e}")
             return []

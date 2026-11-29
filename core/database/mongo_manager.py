@@ -292,7 +292,7 @@ class MongoManager:
     async def add_message_to_session(self, session_id: str, role: str, content: str):
         await self.chats.add_message_to_session(session_id, role, content)
 
-    async def save_chat_metadata(self, session_id: str, title: str, book_id: str = None, book_title: str = None, user_id: Optional[str] = None):
+    async def save_chat_metadata(self, session_id: str, title: str, book_id: Optional[str] = None, book_title: Optional[str] = None, user_id: Optional[str] = None):
         await self.chats.save_chat_metadata(session_id, title, book_id, book_title, user_id)
 
     async def get_chat_sessions(self, limit: int = 50, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -310,7 +310,7 @@ class MongoManager:
     # =========================================================================
     # 📅 PLANNER & FLASHCARD DELEGATE METHODS
     # =========================================================================
-    async def add_task(self, title: str, user_id: Optional[str] = None, due_date: str = "", priority: str = "medium", subject: str = "", linked_book_id: str = None, linked_book_title: str = None) -> Optional[Dict[str, Any]]:
+    async def add_task(self, title: str, user_id: Optional[str] = None, due_date: str = "", priority: str = "medium", subject: str = "", linked_book_id: Optional[str] = None, linked_book_title: Optional[str] = None) -> Optional[Dict[str, Any]]:
         return await self.planner.add_task(title, user_id, due_date, priority, subject, linked_book_id, linked_book_title)
 
     async def get_tasks(self, user_id: Optional[str] = None) -> List[Dict[str, Any]]:

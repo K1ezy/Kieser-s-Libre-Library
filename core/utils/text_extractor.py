@@ -83,8 +83,9 @@ def extract_text_from_file(filepath: str) -> str:
             extracted_pages = []
             try:
                 with fitz.open(str(path)) as doc:
-                    for i, page in enumerate(doc):
-                        t = page.get_text()
+                    for i in range(len(doc)):
+                        page = doc[i]
+                        t = str(page.get_text("text") or "")
                         clean = t.replace('\x00', '').strip() if t else ""
                         if len(clean) < 20:
                             # Pre-check: Only run OCR if page actually contains embedded images (skips blank pages in 0ms)
@@ -221,7 +222,8 @@ def extract_document_structure(
             try:
                 with fitz.open(str(path)) as doc:
                     total_pages = len(doc)
-                    for i, page in enumerate(doc):
+                    for i in range(total_pages):
+                        page = doc[i]
                         page_num = i + 1
 
                         # Periodic telemetry every 10 digital pages so the UI stays alive
@@ -232,7 +234,7 @@ def extract_document_structure(
                                 f"Extracting Page {page_num}/{total_pages}...",
                             )
 
-                        t = page.get_text()
+                        t = str(page.get_text("text") or "")
                         clean = re.sub(r"\s+", " ", t).replace('\x00', '').strip() if t else ""
                         source_type = "digital"
 

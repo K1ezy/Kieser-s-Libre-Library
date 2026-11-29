@@ -98,7 +98,7 @@ class BackgroundRAGIndexer:
             from core.database.mongo_manager import mongo_db
             if hasattr(mongo_db, "db") and mongo_db.db is not None:
                 # Use synchronous pymongo client delegate in worker thread
-                if hasattr(mongo_db.client, "delegate"):
+                if mongo_db.client is not None and hasattr(mongo_db.client, "delegate"):
                     return mongo_db.client.delegate[mongo_db.db.name]["books"]
                 if hasattr(mongo_db.db, "delegate"):
                     return mongo_db.db.delegate["books"]
@@ -149,7 +149,7 @@ class BackgroundRAGIndexer:
                 else:
                     pending_books = []
             else:
-                pending_books = list(find_res)
+                pending_books = list(find_res)  # type: ignore[arg-type]
 
             self.total_books = len(pending_books)
             self.completed_books = 0

@@ -152,7 +152,12 @@ class ChatService:
             try:
                 from core.database.mongo_manager import mongo_db
                 if mongo_db.db is not None:
-                    book = await mongo_db.books.get_book_by_title(focus_book_title)
+                    lookup: Any = getattr(mongo_db.books, "get_book_by_title", None)
+                    if lookup is not None:
+                        book = await lookup(focus_book_title)
+                    else:
+                        matches = await mongo_db.books.search_books(focus_book_title, limit=1)
+                        book = matches[0] if matches else None
             except Exception as e:
                 logger.debug("Mongo book lookup by title notice: %s", e)
 
@@ -400,9 +405,11 @@ class ChatService:
             )
             if isinstance(author, list) and author:
                 author = author[0].get("name", str(author[0])) if isinstance(author[0], dict) else str(author[0])
+            shelves_val = target_book.get("shelves")
+            shelves_list = shelves_val if isinstance(shelves_val, list) else []
             category = (
                 target_book.get("category")
-                or (target_book.get("shelves")[0] if target_book.get("shelves") and isinstance(target_book.get("shelves"), list) else None)
+                or (shelves_list[0] if shelves_list else None)
                 or "General"
             )
             desc = target_book.get("description") or ""
@@ -430,8 +437,8 @@ class ChatService:
                     lines.append(f"Description: {desc[:400]}")
                 if target_book.get("file_type"):
                     lines.append(f"Availability: YES, this document is currently saved and available in the library archive ({target_book.get('file_type')} format).")
-                if target_book.get("shelves") and isinstance(target_book.get("shelves"), list):
-                    lines.append(f"Shelves: {', '.join(target_book.get('shelves'))}")
+                if shelves_list:
+                    lines.append(f"Shelves: {', '.join(str(s) for s in shelves_list)}")
                 lines.append("Prioritize [DOCUMENT EVIDENCE] from this focused document when answering the user's inquiry.")
         elif focus_book_title:
             if is_greeting:

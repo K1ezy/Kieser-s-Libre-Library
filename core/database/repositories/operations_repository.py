@@ -28,20 +28,13 @@ class LibraryOperationsRepository:
     and Admin RBAC governance.
     """
 
-    def __init__(self, db) -> None:
-        self.db = db
-        if db is not None:
-            self.users = db["users"]
-            self.books = db["books"]
-            self.loans = db["loans"]
-            self.requisitions = db["requisitions"]
-            self.counters = db["counters"]
-        else:
-            self.users = None
-            self.books = None
-            self.loans = None
-            self.requisitions = None
-            self.counters = None
+    def __init__(self, db: Any) -> None:
+        self.db: Any = db
+        self.users: Any = db["users"] if db is not None else None
+        self.books: Any = db["books"] if db is not None else None
+        self.loans: Any = db["loans"] if db is not None else None
+        self.requisitions: Any = db["requisitions"] if db is not None else None
+        self.counters: Any = db["counters"] if db is not None else None
 
     async def ensure_indexes(self) -> None:
         if self.loans is not None:

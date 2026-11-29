@@ -792,7 +792,7 @@ def render_readership_and_activity_section(
                             )
                             ui.button(
                                 str(yr),
-                                on_click=lambda y=yr: select_year(y),
+                                on_click=lambda _e, y=yr: select_year(y),
                             ).props('unelevated dense no-caps').classes(
                                 f'px-3 py-1 rounded-lg text-xs font-bold transition-all {cls}'
                             )
@@ -877,7 +877,7 @@ def render_readership_and_activity_section(
                             swatch._props['data-active'] = 'true'
                         ui.label('More').classes('text-[11px] text-slate-400 ml-0.5')
 
-                        ui.element('span').classes('mx-1 text-slate-300').text = '|'
+                        ui.label('|').classes('mx-1 text-slate-300')
                         with ui.row().classes('items-center gap-1'):
                             ui.element('div').classes(
                                 'w-2.5 h-2.5 rounded-[2px] hm-lvl-2 hm-today'

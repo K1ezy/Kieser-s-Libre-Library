@@ -62,7 +62,7 @@ class FlashcardService:
                     max_scan = min(num_pages, 100)
                     for i in range(max_scan):
                         page = doc[i]
-                        page_txt = page.get_text()
+                        page_txt = str(page.get_text("text") or "")
                         if page_txt:
                             clean_p = page_txt.replace('\x00', '').strip()
                             # Skip only if purely empty or standalone page number digits (e.g. '1', '24')
@@ -196,18 +196,19 @@ class FlashcardService:
                 content_bytes = None
 
                 # NiceGUI UploadEventArguments (e.file is FileUpload)
-                upload_file = getattr(file_obj, 'file', file_obj)
+                upload_file: Any = getattr(file_obj, 'file', file_obj)
                 if hasattr(upload_file, 'name'):
                     filename = upload_file.name
 
                 # If FileUpload has save method, use it directly
-                if hasattr(upload_file, 'save') and callable(upload_file.save):
+                save_fn: Any = getattr(upload_file, 'save', None)
+                if save_fn is not None:
                     _, ext = os.path.splitext(filename)
                     ext = ext.lower() or '.pdf'
                     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
                     tmp.close()
                     temp_path = tmp.name
-                    await upload_file.save(temp_path)
+                    await save_fn(temp_path)
                     direct_path = Path(temp_path)
                 else:
                     # Read bytes
