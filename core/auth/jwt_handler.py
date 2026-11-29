@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import time
 from typing import Optional, Dict, Any
 from fastapi import HTTPException
 from nicegui import app
@@ -14,6 +15,20 @@ def _get_secret() -> str:
 
 ALGORITHM = getattr(settings, "JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = getattr(settings, "ACCESS_TOKEN_EXPIRE_MINUTES", 60 * 24)
+IDLE_TIMEOUT_SECONDS = 30 * 60       # 30 minutes of inactivity
+ABSOLUTE_TIMEOUT_SECONDS = 12 * 3600  # 12 hours maximum session lifetime
+
+
+def is_session_within_timeouts(stored: Dict[str, Any], *, now: Optional[float] = None) -> bool:
+    """Pure check that a session has not exceeded its idle or absolute timeout."""
+    ts = time.time() if now is None else float(now)
+    issued_at = stored.get('issued_at')
+    if issued_at is not None and (ts - float(issued_at)) > ABSOLUTE_TIMEOUT_SECONDS:
+        return False
+    last_active_at = stored.get('last_active_at')
+    if last_active_at is not None and (ts - float(last_active_at)) > IDLE_TIMEOUT_SECONDS:
+        return False
+    return True
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -87,6 +102,9 @@ async def refresh_session_account() -> bool:
     """Re-read the signed-in account so role changes, deletion and deactivation
     take effect on the next request instead of at the next sign-in.
     Clears the session and returns False when the account no longer qualifies."""
+    if not is_session_within_timeouts(app.storage.user):
+        clear_user_session()
+        return False
     user_id = app.storage.user.get('user_id')
     if not user_id:
         return False
@@ -103,6 +121,10 @@ async def refresh_session_account() -> bool:
     fresh['role'] = fresh['role'] or 'student'
     fresh['name'] = fresh['name'] or fresh['username']
     changed = {key: value for key, value in fresh.items() if app.storage.user.get(key) != value}
+    now_ts = time.time()
+    last_active = float(app.storage.user.get('last_active_at') or 0.0)
+    if (now_ts - last_active) >= 60.0:  # avoid disk churn on rapid clicks
+        changed['last_active_at'] = now_ts
     if changed:  # write only on change: user storage is persisted to disk
         app.storage.user.update(changed)
     return True
@@ -126,10 +148,11 @@ async def require_api_user_id() -> str:
         return user_id
     raise HTTPException(status_code=401, detail='Sign in required.', headers={'Cache-Control': 'no-store'})
 
-def set_user_session(user: dict, token: str) -> str:
+def set_user_session(user: dict, token: str, *, shared_device: bool = False) -> str:
     """
     Sets user authentication details in app.storage.user.
     Preserves theme and client preferences.
+    When ``shared_device`` is True, sessions stay bound to a single tab and sign out on reload.
     """
     from nicegui import context
 
@@ -137,10 +160,14 @@ def set_user_session(user: dict, token: str) -> str:
     if not tab_id:
         raise RuntimeError('A connected browser tab is required to sign in')
     grant = secrets.token_urlsafe(32)
+    now_ts = time.time()
     app.storage.user.update({
         'token': token,
         'auth_tab_id': tab_id,
         'auth_grant': grant,
+        'shared_device': bool(shared_device),
+        'issued_at': now_ts,
+        'last_active_at': now_ts,
         'user_id': user.get('id'),
         'session_version': int(user.get('session_version') or 0),
         'role': user.get('role', 'user'),
@@ -166,7 +193,11 @@ def clear_user_session():
     client session state.
     """
     had_credentials = bool(app.storage.user.get('token') or app.storage.user.get('auth_grant'))
-    for key in ['token', 'auth_tab_id', 'auth_grant', 'user_id', 'session_version', 'role', 'username', 'avatar_url', 'cover_url', 'name', 'program', 'department']:
+    for key in [
+        'token', 'auth_tab_id', 'auth_grant', 'shared_device', 'issued_at', 'last_active_at',
+        'user_id', 'session_version', 'role', 'username', 'avatar_url', 'cover_url', 'name',
+        'program', 'department',
+    ]:
         app.storage.user.pop(key, None)
     if not had_credentials:
         return

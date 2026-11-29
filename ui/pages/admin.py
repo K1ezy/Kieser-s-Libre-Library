@@ -417,23 +417,42 @@ async def admin_dashboard():
                         label='Assign New Role'
                     ).props('rounded outlined dense options-dense').classes('w-full mb-4')
 
-                    with ui.row().classes('w-full justify-end gap-2'):
-                        ui.button('Cancel', on_click=role_dialog.close).props('flat rounded-xl color=grey size=sm font-bold')
-
-                        async def save_role_change():
+                    with ui.row().classes('w-full justify-between items-center gap-2 flex-wrap'):
+                        async def issue_reset_code():
+                            from core.auth import AuthError, issue_password_reset_code
                             uid = target_user.get('id')
-                            nrole = role_sel.value
-                            if uid and nrole:
-                                await mongo_db.users.update_user_role(uid, nrole)
-                                ui.notify(f"Role updated to '{nrole.upper()}' for {target_user.get('username')}", type='positive')
-                                role_dialog.close()
-                                updated_users = await mongo_db.get_all_users()
-                                clean_users.clear()
-                                clean_users.extend(format_users(updated_users))
-                                render_user_table()
+                            if not uid:
+                                return
+                            try:
+                                code = await issue_password_reset_code({'role': 'admin'}, uid)
+                                ui.notify(
+                                    f"One-time reset code for {target_user.get('username')}: {code} (valid 1 hour)",
+                                    type='info',
+                                    duration=0,
+                                    close_button='Dismiss',
+                                )
+                            except (AuthError, PermissionError) as exc:
+                                ui.notify(str(exc), type='negative')
 
-                        ui.button('Save Role', icon='check', on_click=save_role_change) \
-                            .props('unelevated rounded-xl color=indigo size=sm font-bold shadow-md')
+                        ui.button('Reset Code', icon='key', on_click=issue_reset_code).props('outline rounded-xl color=amber-9 size=sm no-caps').classes('min-h-[40px] font-bold')
+
+                        with ui.row().classes('gap-2'):
+                            ui.button('Cancel', on_click=role_dialog.close).props('flat rounded-xl color=grey size=sm font-bold')
+
+                            async def save_role_change():
+                                uid = target_user.get('id')
+                                nrole = role_sel.value
+                                if uid and nrole:
+                                    await mongo_db.users.update_user_role(uid, nrole)
+                                    ui.notify(f"Role updated to '{nrole.upper()}' for {target_user.get('username')}", type='positive')
+                                    role_dialog.close()
+                                    updated_users = await mongo_db.get_all_users()
+                                    clean_users.clear()
+                                    clean_users.extend(format_users(updated_users))
+                                    render_user_table()
+
+                            ui.button('Save Role', icon='check', on_click=save_role_change) \
+                                .props('unelevated rounded-xl color=indigo size=sm font-bold shadow-md')
 
                 role_dialog.open()
 

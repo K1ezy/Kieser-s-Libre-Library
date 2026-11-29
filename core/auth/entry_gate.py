@@ -7,11 +7,17 @@ also binds that grant to NiceGUI's tab ID. Reloads and new visits sign out.
 """
 
 import hmac
+from typing import Optional
 from urllib.parse import urlencode, unquote, urlsplit, urlunsplit
 
 from nicegui import app, ui
 
-from core.auth.jwt_handler import clear_user_session, is_user_authenticated, refresh_session_account
+from core.auth.jwt_handler import (
+    clear_user_session,
+    is_session_within_timeouts,
+    is_user_authenticated,
+    refresh_session_account,
+)
 
 
 GRANT_KEY = 'libre_auth_grant'
@@ -84,8 +90,24 @@ def login_url_for_current_page() -> str:
     return '/login?' + urlencode({'next': destination})
 
 
-def grant_matches(stored: dict, tab_id: str, browser_grant: str, continuing: bool) -> bool:
-    """Pure comparison used by the route guard and regression tests."""
+def grant_matches(
+    stored: dict,
+    tab_id: str,
+    browser_grant: str,
+    continuing: bool,
+    *,
+    now: Optional[float] = None,
+) -> bool:
+    """Pure comparison used by the route guard and regression tests.
+
+    Personal devices (``shared_device is False``) stay signed in across reloads within
+    the idle (30 min) and absolute (12 h) timeouts. Shared computers (``shared_device``
+    True or unspecified legacy state) require the same connected tab and internal navigation.
+    """
+    if not is_session_within_timeouts(stored, now=now):
+        return False
+    if stored.get('shared_device') is False:
+        return bool(stored.get('auth_grant') or stored.get('user_id'))
     server_grant = stored.get('auth_grant')
     return bool(
         continuing and tab_id and browser_grant and server_grant

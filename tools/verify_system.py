@@ -4,7 +4,6 @@ import time
 import httpx
 from pathlib import Path
 from datetime import timedelta
-import bcrypt
 
 # Ensure root in sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -12,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from core.config import settings
 from core.database.mongo_manager import mongo_db
 from core.auth.jwt_handler import create_access_token, verify_token
+from core.auth.passwords import hash_password, verify_password
 from core.services.ingestion_service import IngestionService
 from core.utils.security_utils import is_valid_book_id
 
@@ -52,9 +52,9 @@ async def run_verification():
     # C. Bcrypt Password Hashing & Resistance
     pwd = "SampleSecurePassword123!"
     t_start = time.perf_counter()
-    hashed = bcrypt.hashpw(pwd.encode('utf-8'), bcrypt.gensalt(rounds=12))
-    matched = bcrypt.checkpw(pwd.encode('utf-8'), hashed)
-    wrong_matched = bcrypt.checkpw("WrongPassword!".encode('utf-8'), hashed)
+    hashed = hash_password(pwd, rounds=12)
+    matched = verify_password(pwd, hashed)
+    wrong_matched = verify_password("WrongPassword!", hashed)
     t_bcrypt = (time.perf_counter() - t_start) * 1000
 
     if matched and not wrong_matched:
