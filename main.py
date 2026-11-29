@@ -161,6 +161,23 @@ app.add_static_files('/static', STATIC_DIR, max_cache_age=2592000)
 
 # --- PWA: serve manifest and service worker from the root so the worker controls
 # the whole app ('/') scope, and the install prompt becomes available on mobile. ---
+@app.get('/healthz', include_in_schema=False)
+async def healthz():
+    """Liveness and database connectivity check for container health probes."""
+    from core.database.mongo_manager import mongo_db
+    if mongo_db.client is not None:
+        try:
+            await mongo_db.client.admin.command('ping')
+        except Exception as exc:
+            logger.warning("Health check DB ping failed: %s", exc)
+            return Response(
+                content='{"status":"degraded","db":"unreachable"}',
+                status_code=503,
+                media_type='application/json',
+            )
+    return {"status": "ok"}
+
+
 @app.get('/manifest.webmanifest', include_in_schema=False)
 async def pwa_manifest():
     return FileResponse(
