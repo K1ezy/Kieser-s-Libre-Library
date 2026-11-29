@@ -14,7 +14,6 @@
     const urlParams = new URLSearchParams(window.location.search);
     const fileUrl = urlParams.get('file');
     const bookId = urlParams.get('book_id') || '';
-    const userId = urlParams.get('user_id') || 'guest';
     const initialPage = Math.max(1, parseInt(urlParams.get('page') || '1', 10));
     const paramTotal = parseInt(urlParams.get('total') || '0', 10);
     const highlightQuery = (urlParams.get('highlight') || '').trim();
@@ -184,7 +183,6 @@
             lastNotifiedPage = pageNum;
             ProgressSync.scheduleSave({
                 book_id: bookId,
-                user_id: userId,
                 current_page: pageNum,
                 total_pages: totalPages,
                 progress_percent: ProgressSync.calculatePercentage(pageNum, totalPages),
@@ -583,7 +581,6 @@
 
     window.AnnotationManager.init({
         bookId,
-        userId,
         showToast,
         dismissAllPopovers,
         scrollToPage

@@ -7,6 +7,9 @@ import httpx
 
 from core.database.repositories.progress_repository import ProgressRepository
 from core.external_api.progress_router import progress_router
+from core.auth.jwt_handler import require_api_user_id
+
+SESSION_USER = "session_user"
 from ui.pages.reader_interface import BookReader
 
 
@@ -123,6 +126,7 @@ class TestReadingProgressAPI(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.app = FastAPI()
         self.app.include_router(progress_router)
+        self.app.dependency_overrides[require_api_user_id] = lambda: SESSION_USER
         self.client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=self.app),
             base_url="http://testserver"
@@ -252,7 +256,7 @@ class TestReadingProgressAPI(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["font_family"], "serif")
         self.assertEqual(data["line_height"], 1.65)
         mock_mongo.save_reader_preferences.assert_called_once_with(
-            "student_reader",
+            SESSION_USER,
             {"theme": "sepia", "font_size": 18, "font_family": "serif", "line_height": 1.65}
         )
 
@@ -264,14 +268,14 @@ class TestReadingProgressAPI(unittest.IsolatedAsyncioTestCase):
         mock_mongo.save_reader_preferences = AsyncMock(return_value=True)
 
         # GET preferences
-        res_get = await self.client.get("/api/progress/preferences/user_test")
+        res_get = await self.client.get("/api/progress/preferences")
         self.assertEqual(res_get.status_code, 200)
         data_get = res_get.json()
         self.assertEqual(data_get["preferences"]["theme"], "dark")
         self.assertEqual(data_get["preferences"]["font_size"], 20)
 
         # POST preferences
-        res_post = await self.client.post("/api/progress/preferences/user_test", json={
+        res_post = await self.client.post("/api/progress/preferences", json={
             "theme": "black",
             "font_size": 22,
             "font_family": "sans",
@@ -282,6 +286,29 @@ class TestReadingProgressAPI(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data_post["status"], "ok")
         self.assertEqual(data_post["preferences"]["theme"], "black")
         mock_mongo.save_reader_preferences.assert_called_once()
+
+    @patch('core.external_api.progress_router.mongo_db')
+    async def test_sync_uses_session_user_not_client_user_id(self, mock_mongo):
+        mock_mongo.save_reading_progress = AsyncMock(return_value=True)
+        res = await self.client.post("/api/progress/sync", json={
+            "book_id": "book_108", "user_id": "victim", "current_page": 2, "total_pages": 10,
+        })
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(mock_mongo.save_reading_progress.call_args.kwargs["user_id"], SESSION_USER)
+
+    @patch('core.external_api.progress_router.mongo_db')
+    async def test_anonymous_requests_are_rejected(self, mock_mongo):
+        self.app.dependency_overrides.clear()
+        for method, url, body in [
+            ("post", "/api/progress/sync", {"book_id": "book_108", "current_page": 1, "total_pages": 1}),
+            ("get", "/api/progress/book_108", None),
+            ("get", "/api/progress/preferences", None),
+            ("post", "/api/progress/preferences", {"theme": "dark"}),
+        ]:
+            res = await getattr(self.client, method)(url, **({"json": body} if body else {}))
+            self.assertEqual(res.status_code, 401, url)
+        mock_mongo.save_reading_progress.assert_not_called()
+        mock_mongo.save_reader_preferences.assert_not_called()
 
 
 class TestBookReaderComponent(unittest.TestCase):

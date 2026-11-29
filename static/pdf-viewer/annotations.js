@@ -18,7 +18,7 @@
         activeHighlight: null,
         currentFilter: 'all',
         currentSearch: '',
-        context: null, // { bookId, userId, showToast, dismissAllPopovers, scrollToPage }
+        context: null, // { bookId, showToast, dismissAllPopovers, scrollToPage }
 
         getColorHex(color) {
             const map = { green: '#bbf7d0', blue: '#bfdbfe', pink: '#fbcfe8' };
@@ -26,10 +26,10 @@
         },
 
         async fetchAnnotations() {
-            const { bookId, userId } = this.context;
+            const { bookId } = this.context;
             if (!bookId) return;
             try {
-                const res = await fetch(`/api/annotations/${encodeURIComponent(bookId)}?user_id=${encodeURIComponent(userId)}`);
+                const res = await fetch(`/api/annotations/${encodeURIComponent(bookId)}`);
                 const data = await res.json();
                 if (res.ok && data.annotations) {
                     this.annotations = data.annotations;
@@ -74,12 +74,11 @@
         },
 
         async createAnnotation(color, note = "") {
-            const { bookId, userId, showToast, dismissAllPopovers } = this.context;
+            const { bookId, showToast, dismissAllPopovers } = this.context;
             if (!this.activeSelectionData || !this.activeSelectionData.text) return;
 
             const payload = {
                 book_id: bookId,
-                user_id: userId,
                 selected_text: this.activeSelectionData.text,
                 color: color || "yellow",
                 page_number: this.activeSelectionData.pageNumber || 1,
@@ -129,13 +128,13 @@
         },
 
         async updateAnnotation(annId, updates) {
-            const { userId, showToast, dismissAllPopovers } = this.context;
+            const { showToast, dismissAllPopovers } = this.context;
             if (!annId) return;
             try {
                 const res = await fetch(`/api/annotations/${encodeURIComponent(annId)}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ...updates, user_id: userId })
+                    body: JSON.stringify(updates)
                 });
                 const data = await res.json();
                 if (res.ok && data.annotation) {
@@ -152,10 +151,10 @@
         },
 
         async deleteAnnotation(annId) {
-            const { userId, showToast, dismissAllPopovers } = this.context;
+            const { showToast, dismissAllPopovers } = this.context;
             if (!annId) return;
             try {
-                const res = await fetch(`/api/annotations/${encodeURIComponent(annId)}?user_id=${encodeURIComponent(userId)}`, {
+                const res = await fetch(`/api/annotations/${encodeURIComponent(annId)}`, {
                     method: 'DELETE'
                 });
                 if (res.ok) {
@@ -362,7 +361,7 @@
             const exportBtn = document.getElementById('drawer-export-btn');
             if (exportBtn) {
                 exportBtn.addEventListener('click', () => {
-                    window.location.href = `/api/annotations/${encodeURIComponent(ctx.bookId)}/export?user_id=${encodeURIComponent(ctx.userId)}`;
+                    window.location.href = `/api/annotations/${encodeURIComponent(ctx.bookId)}/export`;
                     ctx.showToast("Study guide download initiated!");
                 });
             }

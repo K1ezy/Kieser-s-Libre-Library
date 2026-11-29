@@ -2,11 +2,12 @@ import time
 import re
 import logging
 from typing import Optional, Dict, Any, List
-from fastapi import APIRouter, Request, HTTPException
+from fastapi import APIRouter, Depends, Request, HTTPException
 from pydantic import BaseModel, Field
 
 from core.database.mongo_manager import mongo_db
 from core.utils.security_utils import is_valid_book_id
+from core.auth.jwt_handler import require_api_user_id
 
 logger = logging.getLogger("PROGRESS_ROUTER")
 
@@ -14,7 +15,6 @@ progress_router = APIRouter(prefix="/api/progress", tags=["Progress"])
 
 class ProgressSyncRequest(BaseModel):
     book_id: str = Field(..., description="Unique alphanumeric identifier of the book")
-    user_id: Optional[str] = Field("guest", description="User ID or session identifier")
     current_page: int = Field(1, ge=1, description="Active page or virtual location index")
     total_pages: int = Field(1, ge=1, description="Total book pages or virtual locations")
     progress_percent: Optional[float] = Field(None, ge=0.0, le=100.0, description="Reading percentage")
@@ -34,7 +34,7 @@ class ReaderPreferencesPayload(BaseModel):
     line_height: Optional[float] = Field(1.65, ge=1.0, le=3.0, description="Line height multiplier")
 
 @progress_router.post("/sync")
-async def sync_reading_progress(payload: ProgressSyncRequest):
+async def sync_reading_progress(payload: ProgressSyncRequest, user_id: str = Depends(require_api_user_id)):
     """
     Authoritative, high-throughput endpoint for asynchronous reading progress persistence.
     Called automatically by reader engines (EPUB.js, PDF, DOCX/PPTX scroll trackers).
@@ -43,7 +43,6 @@ async def sync_reading_progress(payload: ProgressSyncRequest):
     if not is_valid_book_id(book_id):
         raise HTTPException(status_code=400, detail="Invalid book identifier format.")
 
-    user_id = (payload.user_id or "guest").strip()
     tot_pages = max(1, payload.total_pages)
     cur_page = max(1, min(tot_pages, payload.current_page))
     
@@ -108,29 +107,28 @@ async def sync_reading_progress(payload: ProgressSyncRequest):
         "synced_at": time.time()
     }
 
-@progress_router.get("/preferences/{user_id}")
-async def get_user_reader_preferences(user_id: str):
+@progress_router.get("/preferences")
+async def get_user_reader_preferences(user_id: str = Depends(require_api_user_id)):
     """Fetches user global reader appearance preferences."""
-    clean_user = user_id.strip() if user_id else "guest"
+    clean_user = user_id
     prefs = await mongo_db.get_reader_preferences(clean_user)
     return {"user_id": clean_user, "preferences": prefs}
 
-@progress_router.post("/preferences/{user_id}")
-async def save_user_reader_preferences(user_id: str, payload: ReaderPreferencesPayload):
+@progress_router.post("/preferences")
+async def save_user_reader_preferences(payload: ReaderPreferencesPayload, user_id: str = Depends(require_api_user_id)):
     """Saves user global reader appearance preferences across sessions."""
-    clean_user = user_id.strip() if user_id else "guest"
+    clean_user = user_id
     updates = payload.model_dump(exclude_none=True) if hasattr(payload, 'model_dump') else payload.dict(exclude_none=True)
     success = await mongo_db.save_reader_preferences(clean_user, updates)
     return {"status": "ok" if success else "error", "user_id": clean_user, "preferences": updates}
 
 @progress_router.get("/{book_id}")
-async def get_book_progress(book_id: str, user_id: Optional[str] = "guest"):
+async def get_book_progress(book_id: str, user_id: str = Depends(require_api_user_id)):
     """Fetches saved persistent reading progress for a given book and user."""
     book_id = book_id.strip()
     if not is_valid_book_id(book_id):
         raise HTTPException(status_code=400, detail="Invalid book identifier format.")
 
-    user_id = (user_id or "guest").strip()
     prog = await mongo_db.get_reading_progress(user_id, book_id)
     if not prog:
         global_prefs = await mongo_db.get_reader_preferences(user_id)

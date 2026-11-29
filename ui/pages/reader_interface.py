@@ -670,8 +670,8 @@ class BookReader:
             elif self.file_type == 'pdf':
                 encoded_highlight = f"&highlight={urllib.parse.quote(self.highlight)}" if self.highlight else ""
                 viewer_path = (
-                    f"/static/pdf-viewer/index.html?v=2.0.4&file={self.file_url}"
-                    f"&book_id={self.book_id}&user_id={self.user_id}"
+                    f"/static/pdf-viewer/index.html?v=2.0.5&file={self.file_url}"
+                    f"&book_id={self.book_id}"
                     f"&page={self.current_page}&total={self.total_pages}{encoded_highlight}"
                 )
                 self.pdf_iframe = ui.element('iframe').props(
@@ -681,8 +681,8 @@ class BookReader:
             elif self.file_type == 'epub':
                 quoted_cfi = urllib.parse.quote(self.saved_cfi) if self.saved_cfi else ""
                 viewer_path = (
-                    f"/static/epub-viewer/index.html?v=2.0.4&file={self.file_url}"
-                    f"&book_id={self.book_id}&user_id={self.user_id}"
+                    f"/static/epub-viewer/index.html?v=2.0.5&file={self.file_url}"
+                    f"&book_id={self.book_id}"
                     f"&cfi={quoted_cfi}&page={self.current_page}&total={self.total_pages}"
                 )
                 ui.element('iframe').props(

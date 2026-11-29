@@ -2,12 +2,13 @@ import time
 import re
 import logging
 from typing import Optional, Dict, Any, List
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from core.database.mongo_manager import mongo_db
 from core.ai_engine.llm_engine import tars_engine
 from core.utils.security_utils import is_valid_book_id
+from core.auth.jwt_handler import require_api_user_id
 
 logger = logging.getLogger("ANNOTATIONS_ROUTER")
 
@@ -16,7 +17,6 @@ annotations_router = APIRouter(prefix="/api/annotations", tags=["Annotations"])
 
 class CreateAnnotationRequest(BaseModel):
     book_id: str = Field(..., description="Unique alphanumeric identifier of the book")
-    user_id: Optional[str] = Field("guest", description="User identifier")
     selected_text: str = Field(..., description="The highlighted text excerpt")
     color: Optional[str] = Field("yellow", description="Highlight color: yellow, green, blue, pink, purple")
     cfi_range: Optional[str] = Field(None, description="EPUB Canonical Fragment Identifier range")
@@ -26,7 +26,6 @@ class CreateAnnotationRequest(BaseModel):
 
 
 class UpdateAnnotationRequest(BaseModel):
-    user_id: Optional[str] = Field(None, description="User identifier of the owner")
     color: Optional[str] = Field(None, description="Updated highlight color")
     note: Optional[str] = Field(None, description="Updated student note text")
 
@@ -38,13 +37,13 @@ class ExplainPassageRequest(BaseModel):
 
 
 @annotations_router.get("/{book_id}")
-async def get_annotations_for_book(book_id: str, user_id: Optional[str] = "guest"):
+async def get_annotations_for_book(book_id: str, user_id: str = Depends(require_api_user_id)):
     """Fetches all highlights and notes created by the user for this book."""
     clean_book = book_id.strip()
     if not is_valid_book_id(clean_book):
         raise HTTPException(status_code=400, detail="Invalid book identifier format.")
 
-    clean_user = (user_id or "guest").strip()
+    clean_user = user_id
     annotations = await mongo_db.get_book_annotations(clean_user, clean_book)
     return {
         "status": "ok",
@@ -56,13 +55,13 @@ async def get_annotations_for_book(book_id: str, user_id: Optional[str] = "guest
 
 
 @annotations_router.post("/")
-async def create_annotation(payload: CreateAnnotationRequest):
+async def create_annotation(payload: CreateAnnotationRequest, user_id: str = Depends(require_api_user_id)):
     """Creates and persists a new text highlight or note."""
     clean_book = payload.book_id.strip()
     if not is_valid_book_id(clean_book):
         raise HTTPException(status_code=400, detail="Invalid book identifier format.")
 
-    clean_user = (payload.user_id or "guest").strip()
+    clean_user = user_id
     res = await mongo_db.create_annotation(
         user_id=clean_user,
         book_id=clean_book,
@@ -84,10 +83,10 @@ async def create_annotation(payload: CreateAnnotationRequest):
 
 
 @annotations_router.put("/{annotation_id}")
-async def update_annotation(annotation_id: str, payload: UpdateAnnotationRequest):
+async def update_annotation(annotation_id: str, payload: UpdateAnnotationRequest, user_id: str = Depends(require_api_user_id)):
     """Modifies the color or note of an existing highlight with user ownership validation."""
     clean_id = annotation_id.strip()
-    clean_user = payload.user_id.strip() if payload.user_id else None
+    clean_user = user_id
     updates = {}
     if payload.color is not None:
         updates["color"] = payload.color
@@ -106,12 +105,10 @@ async def update_annotation(annotation_id: str, payload: UpdateAnnotationRequest
 
 
 @annotations_router.delete("/{annotation_id}")
-async def delete_annotation(annotation_id: str, user_id: Optional[str] = None):
+async def delete_annotation(annotation_id: str, user_id: str = Depends(require_api_user_id)):
     """Deletes an annotation by ID with owner validation."""
     clean_id = annotation_id.strip()
-    clean_user = user_id.strip() if user_id else None
-    if not clean_user:
-        raise HTTPException(status_code=400, detail="User ID is required for delete authorization.")
+    clean_user = user_id
 
     success = await mongo_db.delete_annotation(clean_id, user_id=clean_user)
     if not success:
@@ -121,13 +118,13 @@ async def delete_annotation(annotation_id: str, user_id: Optional[str] = None):
 
 
 @annotations_router.get("/{book_id}/export")
-async def export_annotations_markdown(book_id: str, user_id: Optional[str] = "guest"):
+async def export_annotations_markdown(book_id: str, user_id: str = Depends(require_api_user_id)):
     """Generates and downloads a clean Markdown study guide of all student notes."""
     clean_book = book_id.strip()
     if not is_valid_book_id(clean_book):
         raise HTTPException(status_code=400, detail="Invalid book identifier format.")
 
-    clean_user = (user_id or "guest").strip()
+    clean_user = user_id
     annotations = await mongo_db.get_book_annotations(clean_user, clean_book)
     
     # Try resolving title
@@ -150,7 +147,7 @@ async def export_annotations_markdown(book_id: str, user_id: Optional[str] = "gu
 
 
 @annotations_router.post("/explain")
-async def explain_passage(payload: ExplainPassageRequest):
+async def explain_passage(payload: ExplainPassageRequest, user_id: str = Depends(require_api_user_id)):
     """
     Rapid, in-reader Socratic explanation of a selected passage (2-3 sentences).
     Provides instant academic clarity without requiring full page navigation.

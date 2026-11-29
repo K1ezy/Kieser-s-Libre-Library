@@ -6,6 +6,9 @@ import time
 
 from core.database.repositories.annotation_repository import AnnotationRepository
 from core.external_api.annotations_router import annotations_router
+from core.auth.jwt_handler import require_api_user_id
+
+SESSION_USER = "session_user"
 
 
 class AsyncCursorMock:
@@ -157,6 +160,7 @@ class TestAnnotationsRouter(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.app = FastAPI()
         self.app.include_router(annotations_router)
+        self.app.dependency_overrides[require_api_user_id] = lambda: SESSION_USER
         self.client = httpx.AsyncClient(
             transport=httpx.ASGITransport(app=self.app),
             base_url="http://testserver"
@@ -267,6 +271,35 @@ class TestAnnotationsRouter(unittest.IsolatedAsyncioTestCase):
         data = res.json()
         self.assertEqual(data["status"], "ok")
         self.assertIn("causality in physics", data["explanation"])
+
+    @patch('core.external_api.annotations_router.mongo_db')
+    async def test_client_user_id_cannot_target_another_user(self, mock_mongo):
+        mock_mongo.get_book_annotations = AsyncMock(return_value=[])
+        mock_mongo.delete_annotation = AsyncMock(return_value=False)
+        mock_mongo.create_annotation = AsyncMock(return_value={"success": True, "annotation": {}})
+        await self.client.get("/api/annotations/book_108?user_id=victim")
+        self.assertEqual(mock_mongo.get_book_annotations.call_args.args[0], SESSION_USER)
+        res = await self.client.delete("/api/annotations/ann_1?user_id=victim")
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(mock_mongo.delete_annotation.call_args.kwargs["user_id"], SESSION_USER)
+        await self.client.post("/api/annotations/", json={"book_id": "b1", "user_id": "victim", "selected_text": "x"})
+        self.assertEqual(mock_mongo.create_annotation.call_args.kwargs["user_id"], SESSION_USER)
+
+    @patch('core.external_api.annotations_router.tars_engine')
+    @patch('core.external_api.annotations_router.mongo_db')
+    async def test_anonymous_requests_are_rejected(self, mock_mongo, mock_tars):
+        self.app.dependency_overrides.clear()
+        for method, url, body in [
+            ("get", "/api/annotations/book_108", None),
+            ("get", "/api/annotations/book_108/export", None),
+            ("post", "/api/annotations/", {"book_id": "b1", "selected_text": "x"}),
+            ("put", "/api/annotations/ann_1", {"note": "x"}),
+            ("delete", "/api/annotations/ann_1", None),
+            ("post", "/api/annotations/explain", {"passage_text": "x"}),
+        ]:
+            res = await getattr(self.client, method)(url, **({"json": body} if body else {}))
+            self.assertEqual(res.status_code, 401, url)
+        mock_tars.stream_response.assert_not_called()
 
 
 if __name__ == "__main__":

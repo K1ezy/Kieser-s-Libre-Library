@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 import secrets
+from fastapi import HTTPException
 from jose import JWTError, jwt
 from nicegui import app
 from core.config import settings
@@ -46,6 +47,20 @@ def is_user_authenticated() -> bool:
         clear_user_session()
         return False
     return True
+
+async def require_api_user_id() -> str:
+    """FastAPI dependency: the signed-in user's id, taken from the server-side session.
+
+    API routes must use this and never trust a ``user_id`` sent by the client.
+    """
+    try:
+        if is_user_authenticated():
+            user_id = app.storage.user.get('user_id')
+            if user_id:
+                return str(user_id)
+    except (RuntimeError, KeyError):  # no NiceGUI session on this request
+        pass
+    raise HTTPException(status_code=401, detail='Sign in required.', headers={'Cache-Control': 'no-store'})
 
 def set_user_session(user: dict, token: str) -> str:
     """
