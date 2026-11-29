@@ -700,7 +700,7 @@ class ChatInterface:
                 return
 
             try:
-                full_response = response_buffer.strip()
+                full_response = chat_service.verify_citations_in_response(response_buffer.strip(), citations)
                 linkified = linkify_tars_citations(full_response, citations) if citations else full_response
                 message_content.content = linkified
                 setup_message_actions(full_response, copy_btn, tts_btn)

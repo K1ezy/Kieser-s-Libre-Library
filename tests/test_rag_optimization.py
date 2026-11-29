@@ -116,6 +116,24 @@ class TestRAGOptimizations(unittest.TestCase):
         standalone = svc._contextualize_query("What is the difference between DES and AES cryptography?", history)
         self.assertEqual(standalone, "What is the difference between DES and AES cryptography?")
 
+    def test_extract_requested_pages_and_catalog_discovery_routing(self):
+        svc = ChatService()
+        self.assertEqual(svc.extract_requested_pages("What is explained on page 42?"), [42])
+        self.assertEqual(svc.extract_requested_pages("Summarize pages 10-12 please"), [10, 11, 12])
+        self.assertEqual(svc.extract_requested_pages("Tell me about cryptography"), [])
+
+        self.assertTrue(svc._is_catalog_discovery_query("What sci-fi novels do we have about space?"))
+        self.assertTrue(svc._is_catalog_discovery_query("Recommend a book about Python programming"))
+        self.assertFalse(svc._is_catalog_discovery_query("What is AES encryption?"))
+
+    def test_verify_citations_strips_hallucinated_pages_and_keeps_verified_ones(self):
+        svc = ChatService()
+        citations = [{"source": "G6 Cryptography", "page": 3}, {"source": "G6 Cryptography", "page": 7}]
+        raw = "DES was developed by IBM [G6 Cryptography, Page 3] and uses 56-bit keys [G6 Cryptography, Page 99]."
+        verified = svc.verify_citations_in_response(raw, citations)
+        self.assertIn("[G6 Cryptography, Page 3]", verified)
+        self.assertNotIn("Page 99", verified)
+
 
 if __name__ == "__main__":
     unittest.main()

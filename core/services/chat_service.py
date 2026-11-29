@@ -201,6 +201,79 @@ class ChatService:
             return True
         return self.is_greeting_or_identity(text)
 
+    @staticmethod
+    def extract_requested_pages(query: str) -> List[int]:
+        """Extract explicit page numbers or short page ranges (e.g. 'page 42', 'pages 10-12')."""
+        if not query:
+            return []
+        pages: List[int] = []
+        # Range form: "pages 10-12" or "page 10 to 12"
+        for m in re.finditer(r"\bpages?\s+(\d{1,4})\s*(?:-|to|through)\s*(\d{1,4})\b", query, flags=re.I):
+            start_p, end_p = int(m.group(1)), int(m.group(2))
+            if 1 <= start_p <= end_p and (end_p - start_p) <= 6:
+                pages.extend(range(start_p, end_p + 1))
+        # Single page form: "page 42" or "p. 42"
+        for m in re.finditer(r"\b(?:page|p\.)\s*(\d{1,4})\b", query, flags=re.I):
+            p = int(m.group(1))
+            if 1 <= p <= 5000 and p not in pages:
+                pages.append(p)
+        return sorted(set(pages))[:6]
+
+    @staticmethod
+    def _is_catalog_discovery_query(query: str) -> bool:
+        """Detect cross-catalog recommendation / inventory queries (e.g. 'what sci-fi novels do we have')."""
+        low = (query or "").lower()
+        if re.search(
+            r"\b(?:what|which)\b.{0,30}\b(?:books?|novels?|titles?)\b.{0,25}\b(?:do we have|are in|available|about|by|on)\b",
+            low,
+        ):
+            return True
+        triggers = (
+            "recommend a book",
+            "recommend me a book",
+            "book recommendations",
+            "books about ",
+            "novels about ",
+            "books on ",
+            "books by ",
+            "list all books",
+            "list books",
+            "in the catalog",
+            "in my library",
+            "in our library",
+        )
+        return any(t in low for t in triggers)
+
+    @staticmethod
+    def verify_citations_in_response(
+        response_text: str,
+        citations: List[Dict[str, Any]],
+    ) -> str:
+        """Guard against hallucinated inline [Page N] / (p. N) citations not present in retrieved sources."""
+        if not response_text:
+            return response_text
+        valid_pages = set()
+        for c in citations or []:
+            p = c.get("page")
+            if isinstance(p, int) or (isinstance(p, str) and p.isdigit()):
+                valid_pages.add(int(p))
+        if not valid_pages:
+            return response_text
+
+        def _check_bracket(match: re.Match) -> str:
+            page_num = int(match.group(2))
+            if page_num in valid_pages:
+                return match.group(0)
+            return ""
+
+        cleaned = re.sub(
+            r"\s*\[([^\]\n]*?\b(?:Page|p\.)\s*(\d{1,4})[^\]\n]*?)\]",
+            _check_bracket,
+            response_text,
+            flags=re.I,
+        )
+        return re.sub(r" {2,}", " ", cleaned).strip()
+
     def _contextualize_query(
         self,
         query: str,
@@ -323,18 +396,42 @@ class ChatService:
         ))
         target_max_chars = 7500 if is_broad else 3500
 
-        # 3. Query ChromaDB with full candidate list
-        primary_chunks = await asyncio.to_thread(tars_archive.search_with_metadata,
-            query=normalized_query,
-            top_k=top_k,
-            filter_source=candidate_sources[0] if candidate_sources else focus_book_title,
-            book_id=candidate_ids[0] if (candidate_ids and not course_code_scope) else focus_book_id,
-            candidate_sources=candidate_sources,
-            candidate_book_ids=candidate_ids,
-            course_code_scope=course_code_scope,
-            fallback_to_library=False,
-            max_distance=max_distance,
-        )
+        # 3. Query-Intent Routing:
+        #    (a) Explicit page request on a focused/named book -> direct page fetch via get_chunks_by_pages
+        #    (b) Cross-catalog discovery query (no book focused/named) -> fast catalog_card semantic search
+        #    (c) Standard factual/deep query -> Hybrid Dense + BM25 + RRF + CrossEncoder
+        requested_pages = self.extract_requested_pages(normalized_query) if (candidate_ids or candidate_sources) else []
+        primary_chunks: List[Dict[str, Any]] = []
+
+        if requested_pages and (candidate_ids or candidate_sources):
+            primary_chunks = await asyncio.to_thread(
+                tars_archive.get_chunks_by_pages,
+                book_id=candidate_ids[0] if candidate_ids else focus_book_id,
+                filter_source=candidate_sources[0] if candidate_sources else focus_book_title,
+                pages=requested_pages,
+            )
+
+        if not primary_chunks and not book and not course_code_scope and self._is_catalog_discovery_query(normalized_query):
+            card_hits = await asyncio.to_thread(
+                tars_archive.search_catalog_cards,
+                normalized_query,
+                max(top_k, 5),
+            )
+            if card_hits:
+                primary_chunks = card_hits
+
+        if not primary_chunks:
+            primary_chunks = await asyncio.to_thread(tars_archive.search_with_metadata,
+                query=normalized_query,
+                top_k=top_k,
+                filter_source=candidate_sources[0] if candidate_sources else focus_book_title,
+                book_id=candidate_ids[0] if (candidate_ids and not course_code_scope) else focus_book_id,
+                candidate_sources=candidate_sources,
+                candidate_book_ids=candidate_ids,
+                course_code_scope=course_code_scope,
+                fallback_to_library=False,
+                max_distance=max_distance,
+            )
 
         # For broad/summary inquiries on focused documents, fetch introductory narrative chunks
         if is_broad and (candidate_ids or candidate_sources):

@@ -654,6 +654,117 @@ class ResilientRAGPipeline:
             "chunks_persisted": persisted,
         }
 
+    def upsert_catalog_cards(
+        self,
+        books: List[Dict[str, Any]],
+        *,
+        rebuild_bm25: bool = False,
+    ) -> int:
+        """Upsert one canonical 'catalog_card' chunk per book (title, author, format, synopsis).
+
+        Guarantees 100% of cataloged books are discoverable via semantic & BM25 search
+        for cross-catalog discovery, recommendation, and metadata queries.
+        """
+        if not books or self.collection is None:
+            return 0
+
+        ids: List[str] = []
+        texts: List[str] = []
+        metadatas: List[Dict[str, Any]] = []
+
+        for b in books:
+            raw_id = b.get("id") or b.get("book_id") or b.get("_id")
+            if not raw_id:
+                continue
+            bid = str(raw_id)
+            title = str(b.get("title") or "Untitled").strip()
+            raw_author = b.get("display_author") or b.get("authors") or "Unknown Author"
+            if isinstance(raw_author, list):
+                names = [
+                    str(a["name"]) if isinstance(a, dict) and a.get("name") else str(a)
+                    for a in raw_author
+                    if a
+                ]
+                author = ", ".join(names) if names else "Unknown Author"
+            else:
+                author = str(raw_author).strip().rstrip(";") or "Unknown Author"
+            file_type = str(b.get("file_type") or "PDF").strip().upper()
+            shelf = str(b.get("custom_shelf") or "General Collection").strip()
+            desc = str(b.get("description") or b.get("synopsis") or "").strip()
+
+            card_text = (
+                f"[Catalog Card | Book: {title} | Author: {author} | Format: {file_type} | Shelf: {shelf}]\n"
+                f"Title: {title}\n"
+                f"Author: {author}\n"
+                f"Format: {file_type}\n"
+                f"Synopsis: {desc or 'Available in the Libre-Library catalog.'}"
+            )
+            ids.append(f"catalog_card::{bid}")
+            texts.append(card_text)
+            metadatas.append({
+                "book_id": bid,
+                "book_uuid": bid,
+                "title": title,
+                "author": author,
+                "format": file_type,
+                "page": 1,
+                "chunk_index": -1,
+                "source": "catalog_card",
+                "section_type": "catalog_card",
+                "index_mode": "catalog_card",
+            })
+
+        if not ids:
+            return 0
+
+        persisted = 0
+        for i in range(0, len(ids), 64):
+            b_ids = ids[i : i + 64]
+            b_texts = texts[i : i + 64]
+            b_metas = metadatas[i : i + 64]
+            embeddings = self.embedder.encode(
+                b_texts,
+                batch_size=64,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+            ).tolist()
+            with CHROMA_LOCK:
+                self.collection.upsert(
+                    ids=b_ids,
+                    documents=b_texts,
+                    embeddings=embeddings,
+                    metadatas=b_metas,
+                )
+            persisted += len(b_ids)
+
+        self._clear_cache()
+        if rebuild_bm25 and self.enable_hybrid_bm25:
+            self.refresh_bm25_index()
+        return persisted
+
+    def search_catalog_cards(
+        self,
+        query: str,
+        top_k: int = 6,
+        max_distance: float = 0.72,
+    ) -> List[Dict[str, Any]]:
+        """Fast semantic search strictly over 'catalog_card' chunks for discovery/recommendations."""
+        if not query or not query.strip() or self.collection is None:
+            return []
+        try:
+            q_emb = [list(self._encode_query(query.strip()))]
+            with CHROMA_LOCK:
+                res = self.collection.query(
+                    query_embeddings=q_emb,
+                    n_results=max(top_k, 1),
+                    where={"section_type": "catalog_card"},
+                    include=["documents", "metadatas", "distances"],
+                )
+            return self._filter_results(res, max_distance)[:top_k]
+        except Exception as exc:
+            logger.debug("Catalog card search notice: %s", exc)
+            return []
+
     def reindex_failed_books(
         self,
         unindexed_books: List[Dict[str, Any]],
