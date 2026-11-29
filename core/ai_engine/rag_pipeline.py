@@ -142,7 +142,6 @@ def chunk_pages_with_headers(
     [Book: ... | Author: ... | Page: ...] contextual headers.
     """
     chunks: List[Dict[str, Any]] = []
-    step = max(100, chunk_size - chunk_overlap)
 
     for page in pages:
         page_num = page.get("page_number") or page.get("page") or 1
@@ -166,7 +165,17 @@ def chunk_pages_with_headers(
         start = 0
         text_len = len(text)
         while start < text_len:
-            segment = text[start : start + chunk_size].strip()
+            raw_end = min(start + chunk_size, text_len)
+            end = raw_end
+            if raw_end < text_len:
+                # Snap cleanly to paragraph, sentence, or word boundary within the trailing 25% window
+                window_start = start + int(chunk_size * 0.72)
+                for sep in ("\n\n", ". ", "? ", "! ", "\n", " "):
+                    pos = text.rfind(sep, window_start, raw_end)
+                    if pos != -1:
+                        end = pos + (len(sep) if sep in (". ", "? ", "! ") else 0)
+                        break
+            segment = text[start:end].strip()
             if len(segment) >= 25:
                 header = f"[Book: {book_title} | Author: {author} | Page: {page_num}]"
                 chunks.append(
@@ -177,16 +186,38 @@ def chunk_pages_with_headers(
                         "source": source_type,
                     }
                 )
-            start += step
+            if end >= text_len:
+                break
+            next_start = max(end - chunk_overlap, start + 100)
+            # Snap overlap start forward to a clean word boundary
+            if next_start < text_len and text[next_start - 1].isalnum() and text[next_start].isalnum():
+                ws = text.find(" ", next_start, min(next_start + 40, text_len))
+                if ws != -1:
+                    next_start = ws + 1
+            start = next_start
 
     return chunks
 
 
+_BM25_STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "been", "being", "by", "can", "could",
+    "did", "do", "does", "for", "from", "had", "has", "have", "he", "her", "him", "his",
+    "how", "i", "if", "in", "into", "is", "it", "its", "me", "my", "no", "not", "of",
+    "on", "or", "our", "she", "should", "so", "some", "such", "tell", "than", "that",
+    "the", "their", "them", "then", "there", "these", "they", "this", "those", "to",
+    "us", "was", "we", "were", "what", "when", "where", "which", "who", "whom", "why",
+    "will", "with", "would", "you", "your", "about", "please", "give", "show", "book",
+    "novel", "document", "library", "catalog",
+})
+
+
 def tokenize_for_bm25(text: str) -> List[str]:
-    """Lightweight alphanumeric tokenizer for BM25 keyword indexing."""
+    """Stopword-filtered alphanumeric tokenizer for high-precision BM25 keyword indexing."""
     if not text:
         return []
-    return re.findall(r"\w+", text.lower())
+    raw_tokens = re.findall(r"\w+", text.lower())
+    filtered = [t for t in raw_tokens if len(t) > 1 and t not in _BM25_STOPWORDS]
+    return filtered if filtered else raw_tokens
 
 
 def build_contextual_chunk(
@@ -260,7 +291,7 @@ class ResilientRAGPipeline:
         self._reranker = None
         self._bm25_index: Optional[BM25Okapi] = None
         self._bm25_docs: List[Dict[str, Any]] = []
-        self._bm25_lock = threading.Lock()
+        self._bm25_lock = threading.RLock()
         self._query_cache: "OrderedDict[tuple, Tuple[float, List[dict]]]" = OrderedDict()
         self._cache_lock = threading.Lock()
         self._encode_query = lru_cache(maxsize=128)(self._encode_query_uncached)
@@ -556,10 +587,11 @@ class ResilientRAGPipeline:
                     "title": str(title),
                     "author": str(author),
                     "page": int(c.get("page_number") or c.get("page") or 1),
+                    "chunk_index": start_idx + idx_in_batch,
                     "source": str(c.get("source", "digital")),
                     "index_mode": "catalog_metadata_fallback" if used_fallback else "full_text",
                 }
-                for c in batch
+                for idx_in_batch, c in enumerate(batch)
             ]
 
             if sub_progress_cb:
@@ -867,11 +899,13 @@ class ResilientRAGPipeline:
             return []
 
         effective_threshold = RAG_MAX_DISTANCE if max_distance is None else max_distance
+        t_start = time.perf_counter()
         try:
             query_embedding = [list(self._encode_query(query.strip()))]
         except Exception as emb_err:
             logger.error("Failed to generate query embedding: %s", emb_err)
             return []
+        t_embed = (time.perf_counter() - t_start) * 1000.0
 
         matched_chunks: List[dict] = []
 
@@ -965,26 +999,41 @@ class ResilientRAGPipeline:
                 except Exception as exc:
                     logger.error("Fallback ChromaDB query failed: %s", exc)
 
-        # Stage 2: Sparse BM25 Keyword Search & Reciprocal Rank Fusion
-        if self.enable_hybrid_bm25 and self._bm25_docs:
-            bm25_hits = self._search_bm25(
-                query=query.strip(),
-                top_k=candidate_pool_size,
-                candidate_book_ids=all_book_ids if is_scoped else None,
-                candidate_sources=all_sources if is_scoped else None,
-            )
-            if bm25_hits:
-                matched_chunks = self._reciprocal_rank_fusion(matched_chunks, bm25_hits)
+        t_vec = (time.perf_counter() - t_start) * 1000.0 - t_embed
 
-        # Stage 3: Cross-Encoder Neural Reranking
+        # Stage 2: Sparse BM25 Keyword Search & Reciprocal Rank Fusion
+        t_bm25_start = time.perf_counter()
+        if self.enable_hybrid_bm25:
+            if not self._bm25_docs:
+                self.load_bm25_cache_if_available()
+            if self._bm25_docs:
+                bm25_hits = self._search_bm25(
+                    query=query.strip(),
+                    top_k=candidate_pool_size,
+                    candidate_book_ids=all_book_ids if is_scoped else None,
+                    candidate_sources=all_sources if is_scoped else None,
+                )
+                if bm25_hits:
+                    matched_chunks = self._reciprocal_rank_fusion(matched_chunks, bm25_hits)
+        t_bm25 = (time.perf_counter() - t_bm25_start) * 1000.0
+
+        # Stage 3: Cross-Encoder Neural Reranking (bounded pool + irrelevance cutoff)
+        t_rerank_start = time.perf_counter()
         if ENABLE_RERANKER and self.reranker is not None and matched_chunks:
+            rerank_pool = matched_chunks[: max(top_k * 3, 12)]
             matched_chunks = self._rerank_candidates(
                 query=query.strip(),
-                candidates=matched_chunks,
+                candidates=rerank_pool,
                 top_k=top_k,
             )
         else:
             matched_chunks = matched_chunks[:top_k]
+        t_rerank = (time.perf_counter() - t_rerank_start) * 1000.0
+        t_total = (time.perf_counter() - t_start) * 1000.0
+        logger.debug(
+            "RAG search hits=%d scoped=%s embed=%.1fms vec=%.1fms bm25=%.1fms rerank=%.1fms total=%.1fms",
+            len(matched_chunks), is_scoped, t_embed, t_vec, t_bm25, t_rerank, t_total,
+        )
 
         self._set_cached(cache_key, now, matched_chunks)
         return matched_chunks
@@ -1009,31 +1058,72 @@ class ResilientRAGPipeline:
             return []
 
         try:
-            scores = index.get_scores(tokens)
-            ranked_indices = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)
+            import numpy as np
 
-            target_bids = set(str(b) for b in candidate_book_ids) if candidate_book_ids else None
-            target_srcs = set(str(s).lower() for s in candidate_sources) if candidate_sources else None
+            scores = np.asarray(index.get_scores(tokens), dtype=np.float32)
+            n_docs = len(scores)
+            if n_docs == 0:
+                return []
+
+            target_bids = {str(b) for b in candidate_book_ids if b} if candidate_book_ids else None
+            target_srcs = {str(s).lower() for s in candidate_sources if s} if candidate_sources else None
+            is_scoped = bool(target_bids or target_srcs)
+
+            # Fast O(N) top-K candidate selection via np.argpartition
+            if not is_scoped:
+                pool_k = min(max(top_k * 3, 48), n_docs)
+                if pool_k < n_docs:
+                    part_idx = np.argpartition(scores, -pool_k)[-pool_k:]
+                    ranked_indices = part_idx[np.argsort(scores[part_idx])[::-1]].tolist()
+                else:
+                    ranked_indices = np.argsort(scores)[::-1].tolist()
+            else:
+                nonzero = np.flatnonzero(scores > 0)
+                if len(nonzero) == 0:
+                    return []
+                ranked_indices = nonzero[np.argsort(scores[nonzero])[::-1]].tolist()
 
             hits: List[Dict[str, Any]] = []
+            top_score: Optional[float] = None
             for idx in ranked_indices:
-                score = scores[idx]
-                if score <= 0:
+                score = float(scores[idx])
+                if score <= 0.0:
                     break
                 candidate = docs[idx]
                 meta = candidate.get("metadata") or {}
 
-                if target_bids and str(meta.get("book_id")) not in target_bids:
-                    continue
-                if target_srcs and str(meta.get("source", "")).lower() not in target_srcs:
-                    continue
+                if is_scoped:
+                    bid_match = bool(
+                        target_bids
+                        and (
+                            str(meta.get("book_id") or "") in target_bids
+                            or str(meta.get("book_uuid") or "") in target_bids
+                        )
+                    )
+                    src_match = bool(
+                        target_srcs
+                        and (
+                            str(meta.get("source") or "").lower() in target_srcs
+                            or str(meta.get("title") or "").lower() in target_srcs
+                        )
+                    )
+                    if not (bid_match or src_match):
+                        continue
+
+                if top_score is None:
+                    top_score = score
+                    # Require meaningful lexical signal on unscoped global queries
+                    if not is_scoped and top_score < 1.5 and len(tokens) >= 2:
+                        break
+                elif score < top_score * 0.35:
+                    break
 
                 hits.append({
                     "id": candidate.get("id"),
                     "text": candidate.get("text"),
                     "metadata": meta,
-                    "bm25_score": float(score),
-                    "distance": 0.0,
+                    "bm25_score": score,
+                    "distance": 0.45,
                     "source": meta.get("source", "Library Document"),
                     "book_id": meta.get("book_id", ""),
                     "title": meta.get("title", meta.get("source", "Document")),
@@ -1094,6 +1184,13 @@ class ResilientRAGPipeline:
                 for item, s in zip(candidates, scores, strict=False):
                     item["rerank_score"] = float(s)
                 candidates.sort(key=lambda x: x.get("rerank_score", -999.0), reverse=True)
+                # Drop clearly irrelevant negative-logit chunks when stronger evidence exists
+                best_score = candidates[0].get("rerank_score", 0.0)
+                if best_score < -5.5:
+                    return []
+                filtered = [c for c in candidates if c.get("rerank_score", -999.0) >= max(-4.5, best_score - 6.0)]
+                if filtered:
+                    candidates = filtered
             except Exception as re_err:
                 logger.debug("CrossEncoder rerank note: %s", re_err)
 
@@ -1221,18 +1318,22 @@ class ResilientRAGPipeline:
 
     @staticmethod
     def _filter_results(raw_results: dict, max_distance: float) -> List[dict]:
+        ids = (raw_results.get("ids") or [[]])[0]
         docs = (raw_results.get("documents") or [[]])[0]
         metas = (raw_results.get("metadatas") or [[]])[0]
         dists = (raw_results.get("distances") or [[]])[0]
+        if not ids:
+            ids = [None] * len(docs)
 
         verified: List[dict] = []
-        for doc, meta, dist in zip(docs, metas, dists, strict=False):
+        for cid, doc, meta, dist in zip(ids, docs, metas, dists, strict=False):
             if not doc or not doc.strip():
                 continue
             if dist is not None and float(dist) <= float(max_distance):
                 meta_dict = meta or {}
                 verified.append(
                     {
+                        "id": cid,
                         "text": doc.strip(),
                         "metadata": meta_dict,
                         "distance": float(dist),

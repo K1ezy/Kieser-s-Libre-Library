@@ -201,6 +201,32 @@ class ChatService:
             return True
         return self.is_greeting_or_identity(text)
 
+    def _contextualize_query(
+        self,
+        query: str,
+        history: Optional[List[Dict[str, Any]]] = None,
+    ) -> str:
+        """Expand short pronoun-heavy follow-up questions with the prior user turn's topic."""
+        clean_q = (query or "").strip()
+        if not clean_q or not history:
+            return clean_q
+        words = self._normalize_text(clean_q).split()
+        pronoun_markers = {
+            "it", "its", "they", "them", "their", "he", "him", "his", "she", "her",
+            "this", "that", "these", "those", "more", "elaborate", "continue", "again",
+        }
+        is_short_followup = len(words) <= 9 and bool(set(words) & pronoun_markers)
+        if not is_short_followup:
+            return clean_q
+
+        # Find the most recent substantive user message prior to this query
+        for msg in reversed(history):
+            if msg.get("role") == "user":
+                prev = (msg.get("content") or "").strip()
+                if prev and prev.lower() != clean_q.lower() and len(prev) >= 8:
+                    return f"{prev[:160]} — {clean_q}"
+        return clean_q
+
     async def perform_rag_search(
         self,
         query: str,
@@ -220,6 +246,7 @@ class ChatService:
             return "", []
 
         normalized_query = decompress_query_if_needed(query)
+        normalized_query = self._contextualize_query(normalized_query, history)
 
         # 1. Dynamically resolve book aliases and verified synopsis from MongoDB
         book = None
