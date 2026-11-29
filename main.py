@@ -4,6 +4,7 @@ from core.config import settings
 from core.external_api.dbooks_manager import shutdown_client
 from core.auth.jwt_handler import session_user_id, get_current_user_role
 from core.auth.entry_gate import require_page_auth, safe_next_path
+from core.security.rbac_policy import Permission, has_permission
 from core.services.user_telemetry import TELEMETRY_CSS
 from core.auth.jwt_handler import clear_user_session
 from components.chat_floating import FloatingChat 
@@ -194,10 +195,54 @@ async def pwa_service_worker():
         headers={'Service-Worker-Allowed': '/', 'Cache-Control': 'no-cache'},
     )
 
-# --- AUTH GUARD HELPER ---
+# --- AUTH GUARD HELPER & ROUTE DECORATOR (AR3) ---
 async def check_auth(*, initial_css: str = '') -> bool:
     """Enforce fresh entry authentication before building a protected page."""
     return await require_page_auth(initial_css=initial_css)
+
+
+def protected_page(
+    path: str,
+    *,
+    permission: Optional[Permission] = None,
+    floating_chat: bool = True,
+    page_path: Optional[str] = None,
+    initial_css: str = '',
+    deny_message: str = 'Access restricted for your account role.',
+    librarian_redirect: Optional[str] = None,
+):
+    """Central route decorator: enforces session auth, RBAC permission, theme, and floating chat."""
+    from functools import wraps
+
+    resolved_page_path = page_path or path
+
+    def decorator(func):
+        @ui.page(path)
+        @wraps(func)
+        async def wrapper(*args, **kwargs):
+            if not await check_auth(initial_css=initial_css):
+                return
+            if permission is not None:
+                user_role = get_current_user_role()
+                if not has_permission(user_role, permission):
+                    if librarian_redirect and user_role == 'librarian':
+                        ui.notify(
+                            'Access restricted to IT Administrators. Redirecting to your Librarian Operations Console.',
+                            type='info',
+                        )
+                        return ui.navigate.to(librarian_redirect)
+                    ui.notify(deny_message, type='warning')
+                    return ui.navigate.to('/')
+            app.storage.client['page_path'] = resolved_page_path
+            apply_theme()
+            await func(*args, **kwargs)
+            if floating_chat:
+                FloatingChat()
+
+        return wrapper
+
+    return decorator
+
 
 # --- ROUTES ---
 
@@ -215,138 +260,84 @@ async def signup_route(next: str = '/'):
     clear_user_session()
     await auth.signup_page(next_path=safe_next_path(next))
 
-@ui.page('/')
+@protected_page('/')
 async def index_page():
-    if not await check_auth(): return
-    app.storage.client['page_path'] = '/' 
-    apply_theme()
-    await home.home_page() 
-    FloatingChat()
+    await home.home_page()
 
-@ui.page('/books')
+@protected_page('/books')
 async def books_route():
-    if not await check_auth(): return
-    app.storage.client['page_path'] = '/books'
-    apply_theme()
-    await books_collection.books_page() 
-    FloatingChat()
+    await books_collection.books_page()
 
-@ui.page('/read/{book_id}')
+@protected_page('/read/{book_id}', page_path='/read', floating_chat=False)
 async def reader_route(
     book_id: str,
     page: Optional[int] = None,
     cfi: Optional[str] = None,
     highlight: Optional[str] = None,
 ):
-    if not await check_auth(): return
-    app.storage.client['page_path'] = '/read'
-    apply_theme()
     await reader.reader_page(book_id, page=page, cfi=cfi, highlight=highlight)
 
-@ui.page('/profile')
+@protected_page('/profile', initial_css=TELEMETRY_CSS)
 async def profile_route():
-    if not await check_auth(initial_css=TELEMETRY_CSS): return
-    app.storage.client['page_path'] = '/profile'
-    apply_theme()
     await profile.profile_page()
-    FloatingChat()
 
-@ui.page('/book/{book_id}')
+@protected_page('/book/{book_id}', page_path='/book')
 async def book_detail_route(book_id: str):
-    if not await check_auth(): return
-    app.storage.client['page_path'] = '/book' 
-    apply_theme()
     await book_details.book_page(book_id)
-    FloatingChat()
 
-@ui.page('/planner')
+@protected_page('/planner')
 async def planner_route():
-    if not await check_auth(): return
-    app.storage.client['page_path'] = '/planner'
-    apply_theme()
     await planner.planner_page()
-    FloatingChat()
 
-@ui.page('/upload')
+@protected_page(
+    '/upload',
+    permission=Permission.INGEST_AND_EDIT_CATALOG,
+    deny_message='Document Ingestion is restricted to Librarians and Administrators.',
+)
 async def upload_page():
-    if not await check_auth(): return
-    user_role = get_current_user_role()
-    if user_role not in ['admin', 'librarian']:
-        ui.notify("Document Ingestion is restricted to Librarians and Administrators.", type='warning')
-        return ui.navigate.to('/')
-    app.storage.client['page_path'] = '/upload'
-    apply_theme()
-    await upload.upload_page() 
-    FloatingChat()
+    await upload.upload_page()
 
-@ui.page('/chat')
+@protected_page('/chat', floating_chat=False)
 async def chat_route():
-    if not await check_auth(): return
-    app.storage.client['page_path'] = '/chat'
-    apply_theme()
     await chat.chat_page()
 
-@ui.page('/summarizer')
+@protected_page('/summarizer')
 async def summarizer_route():
-    if not await check_auth(): return
-    app.storage.client['page_path'] = '/summarizer'
-    apply_theme()
     await summarizer.summarizer_page()
-    FloatingChat()
 
-@ui.page('/attendance')
+@protected_page('/attendance')
 async def attendance_route():
-    if not await check_auth(): return
-    app.storage.client['page_path'] = '/attendance'
-    apply_theme()
     await attendance.attendance_page()
-    FloatingChat()
 
-@ui.page('/requisitions')
+@protected_page('/requisitions')
 async def requisitions_route():
-    if not await check_auth(): return
-    app.storage.client['page_path'] = '/requisitions'
-    apply_theme()
     await requisitions.requisitions_page()
-    FloatingChat()
 
-@ui.page('/analytics')
+@protected_page(
+    '/analytics',
+    permission=Permission.VIEW_CURRICULAR_ANALYTICS,
+    deny_message='Institutional Analytics is restricted to Faculty, Librarians, and Administrators.',
+)
 async def analytics_route(period: str = '30'):
-    if not await check_auth(): return
-    user_role = get_current_user_role()
-    if user_role not in ['admin', 'librarian', 'faculty']:
-        ui.notify("Institutional Analytics is restricted to Faculty, Librarians, and Administrators.", type='warning')
-        return ui.navigate.to('/')
-    app.storage.client['page_path'] = '/analytics'
-    apply_theme()
     await analytics.analytics_page(period=period)
-    FloatingChat()
 
-@ui.page('/librarian')
+@protected_page(
+    '/librarian',
+    permission=Permission.OPERATE_CIRCULATION_DESK,
+    floating_chat=False,
+    deny_message='The Librarian Operations Console is restricted to Librarians and Administrators.',
+)
 async def librarian_route():
-    if not await check_auth(): return
-    user_role = get_current_user_role()
-    if user_role not in ['admin', 'librarian']:
-        ui.notify("The Librarian Operations Console is restricted to Librarians and Administrators.", type='warning')
-        return ui.navigate.to('/')
-    app.storage.client['page_path'] = '/librarian'
-    apply_theme()
     await librarian.librarian_dashboard()
 
-@ui.page('/admin')
+@protected_page(
+    '/admin',
+    permission=Permission.MANAGE_RBAC_USERS,
+    deny_message='Access restricted. The Admin Console is reserved for System Administrators.',
+    librarian_redirect='/librarian',
+)
 async def admin_route():
-    if not await check_auth(): return
-    user_role = get_current_user_role()
-    if user_role == 'librarian':
-        ui.notify("Access restricted to IT Administrators. Redirecting to your Librarian Operations Console.", type='info')
-        return ui.navigate.to('/librarian')
-    if user_role != 'admin':
-        ui.notify("Access restricted. The Admin Console is reserved for System Administrators.", type='warning')
-        return ui.navigate.to('/')
-    app.storage.client['page_path'] = '/admin'
-    apply_theme()
     await admin.admin_dashboard()
-    FloatingChat()
 
 # --- STARTUP & SHUTDOWN LIFECYCLE ---
 from app_startup import init_app_startup, shutdown_app

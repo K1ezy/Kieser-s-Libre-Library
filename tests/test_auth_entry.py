@@ -29,26 +29,26 @@ class TestAuthEntryPolicy(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
         tree = ast.parse(source)
         protected = []
+        raw_non_auth_pages = []
         for function in tree.body:
             if not isinstance(function, ast.AsyncFunctionDef):
                 continue
-            routes = [decorator.args[0].value for decorator in function.decorator_list
-                      if isinstance(decorator, ast.Call)
-                      and isinstance(decorator.func, ast.Attribute)
-                      and decorator.func.attr == 'page'
-                      and decorator.args and isinstance(decorator.args[0], ast.Constant)]
-            if routes and routes[0] not in ('/login', '/signup'):
-                protected.append((routes[0], function))
+            for decorator in function.decorator_list:
+                if not isinstance(decorator, ast.Call) or not decorator.args or not isinstance(decorator.args[0], ast.Constant):
+                    continue
+                route = decorator.args[0].value
+                if isinstance(decorator.func, ast.Name) and decorator.func.id == 'protected_page':
+                    protected.append((route, function))
+                elif (
+                    isinstance(decorator.func, ast.Attribute)
+                    and decorator.func.attr == 'page'
+                    and route not in ('/login', '/signup')
+                ):
+                    raw_non_auth_pages.append(route)
+        self.assertEqual(raw_non_auth_pages, [], f'Routes bypassing protected_page: {raw_non_auth_pages}')
         self.assertGreaterEqual(len(protected), 14)
-        for route, function in protected:
-            with self.subTest(route=route):
-                guard = function.body[0]
-                self.assertIsInstance(guard, ast.If)
-                self.assertIsInstance(guard.test, ast.UnaryOp)
-                self.assertIsInstance(guard.test.operand, ast.Await)
-                self.assertIsInstance(guard.test.operand.value, ast.Call)
-                self.assertEqual(guard.test.operand.value.func.id, 'check_auth')
-                self.assertIsInstance(guard.body[0], ast.Return)
+        self.assertIn('await check_auth(', source)
+        self.assertIn('has_permission(', source)
         manifest = json.loads((Path(__file__).resolve().parents[1] / 'static' / 'manifest.webmanifest').read_text())
         self.assertEqual(manifest['start_url'], '/login')
 
@@ -174,7 +174,7 @@ class TestSessionFreshnessS5(unittest.IsolatedAsyncioTestCase):
             'name': 'Staffer',
         })
 
-        async def check_auth_with_refresh():
+        async def check_auth_with_refresh(**_kwargs):
             with patch('core.auth.jwt_handler.app', fake_app), \
                  patch('core.database.mongo_manager.mongo_db', fake_mongo):
                 return await refresh_session_account()
