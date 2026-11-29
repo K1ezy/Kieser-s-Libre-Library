@@ -402,13 +402,26 @@ class BookReader:
         ui.add_head_html('''
         <script>
         (function() {
+            window.__libreReaderStep = function(delta) {
+                const action = delta > 0 ? 'next' : 'prev';
+                const frame = document.getElementById('reader-epub-frame') || document.getElementById('reader-pdf-frame');
+                if (frame && frame.contentWindow) {
+                    frame.contentWindow.postMessage({ type: 'READER_NAVIGATE', action: action }, '*');
+                    return true;
+                }
+                return false;
+            };
+
+            if (window.__libreReaderBridgeInstalled) return;
+            window.__libreReaderBridgeInstalled = true;
+
             // Listen for authoritative reader progress & theme events from iframe (EPUB or PDF)
             window.addEventListener('message', function(event) {
                 if (!event.data) return;
                 if (event.data.type === 'LIBRE_READER_PROGRESS' || event.data.type === 'READER_PROGRESS_UPDATE') {
                     const page = event.data.current_page;
                     const total = event.data.total_pages;
-                    const pct = event.data.percentage;
+                    const pct = Math.round(Number(event.data.percentage) || 0);
                     const hud = document.getElementById('reader-hud-text');
                     if (hud && page && total) {
                         hud.innerText = `Page ${page} of ${total} (${pct}%)`;
@@ -434,17 +447,10 @@ class BookReader:
             // Keyboard navigation forwarder on parent window (routes to active EPUB or PDF reader)
             document.addEventListener('keydown', function(event) {
                 if (['INPUT', 'TEXTAREA'].includes(event.target.tagName)) return;
-                const epubFrame = document.getElementById('reader-epub-frame');
-                const pdfFrame = document.getElementById('reader-pdf-frame');
-                const frame = epubFrame || pdfFrame;
                 if (event.key === 'ArrowRight' || event.key === 'PageDown') {
-                    if (frame && frame.contentWindow) {
-                        frame.contentWindow.postMessage({ type: 'READER_NAVIGATE', action: 'next' }, '*');
-                    }
+                    if (window.__libreReaderStep(1)) event.preventDefault();
                 } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
-                    if (frame && frame.contentWindow) {
-                        frame.contentWindow.postMessage({ type: 'READER_NAVIGATE', action: 'prev' }, '*');
-                    }
+                    if (window.__libreReaderStep(-1)) event.preventDefault();
                 }
             });
             // Mobile Tap-to-toggle HUD on parent window
@@ -589,19 +595,27 @@ class BookReader:
                     ui.label(self.file_name or 'Reading Mode').classes('font-bold text-xs sm:text-sm text-slate-900 truncate max-w-[120px] xs:max-w-[200px] sm:max-w-xs md:max-w-md min-w-0')
 
                 # Center: Live Reading Position HUD & Stepper Controls
-                pct_val = round((self.current_page / max(self.total_pages, 1)) * 100.0, 1)
+                pct_val = round(((self.current_page - 1) / max(self.total_pages - 1, 1)) * 100.0) if self.total_pages > 1 else 100
                 with ui.row().classes('items-center gap-0.5 sm:gap-1.5 bg-slate-50 border border-slate-200 px-1.5 sm:px-3 py-1 rounded-xl shadow-2xs shrink-0'):
-                    ui.button(icon='chevron_left', on_click=lambda: self.step_page(-1))\
-                        .props('flat round dense size=xs color=indigo aria-label="Previous Page"').tooltip('Previous Page')
-                    
+                    prev_btn = ui.button(
+                        icon='chevron_left',
+                        on_click=(None if self.file_type in ('pdf', 'epub') else (lambda: self.step_page(-1))),
+                    ).props('flat round dense size=xs color=indigo aria-label="Previous Page"').tooltip('Previous Page')
+                    if self.file_type in ('pdf', 'epub'):
+                        prev_btn.on('click', js_handler='() => window.__libreReaderStep && window.__libreReaderStep(-1)')
+
                     self.hud_label = ui.label(
-                        f"Page {self.current_page} of {self.total_pages} ({pct_val:.0f}%)"
+                        f"Page {self.current_page} of {self.total_pages} ({pct_val}%)"
                     ).props('id=reader-hud-text').classes(
                         'text-xs font-bold text-slate-700 min-w-0 sm:min-w-[130px] text-center font-mono inline-block px-1'
                     )
 
-                    ui.button(icon='chevron_right', on_click=lambda: self.step_page(1))\
-                        .props('flat round dense size=xs color=indigo aria-label="Next Page"').tooltip('Next Page')
+                    next_btn = ui.button(
+                        icon='chevron_right',
+                        on_click=(None if self.file_type in ('pdf', 'epub') else (lambda: self.step_page(1))),
+                    ).props('flat round dense size=xs color=indigo aria-label="Next Page"').tooltip('Next Page')
+                    if self.file_type in ('pdf', 'epub'):
+                        next_btn.on('click', js_handler='() => window.__libreReaderStep && window.__libreReaderStep(1)')
 
                 # Right: Actions grouped and fixed (Enforces SRS NFR 18 Copyright Read-Only Protection)
                 with ui.row().classes('items-center gap-1 sm:gap-1.5 shrink-0'):
@@ -717,7 +731,7 @@ class BookReader:
             elif self.file_type == 'pdf':
                 encoded_highlight = f"&highlight={urllib.parse.quote(self.highlight)}" if self.highlight else ""
                 viewer_path = (
-                    f"/static/pdf-viewer/index.html?v=2.0.5&file={self.file_url}"
+                    f"/static/pdf-viewer/index.html?v=2.0.6&file={self.file_url}"
                     f"&book_id={self.book_id}"
                     f"&page={self.current_page}&total={self.total_pages}{encoded_highlight}"
                 )
@@ -728,7 +742,7 @@ class BookReader:
             elif self.file_type == 'epub':
                 quoted_cfi = urllib.parse.quote(self.saved_cfi) if self.saved_cfi else ""
                 viewer_path = (
-                    f"/static/epub-viewer/index.html?v=2.0.5&file={self.file_url}"
+                    f"/static/epub-viewer/index.html?v=2.0.6&file={self.file_url}"
                     f"&book_id={self.book_id}"
                     f"&cfi={quoted_cfi}&page={self.current_page}&total={self.total_pages}"
                 )

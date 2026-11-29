@@ -105,7 +105,8 @@
 
         updateHud(page, total) {
             const pct = this.calculatePercentage(page, total);
-            if (pageInfo) pageInfo.innerText = `Page ${page} of ${total} (${pct}%)`;
+            const pctInt = Math.round(pct);
+            if (pageInfo) pageInfo.innerText = `Page ${page} of ${total} (${pctInt}%)`;
             if (pageNumInput) pageNumInput.value = page;
             if (pageCountDisplay) pageCountDisplay.innerText = `of ${total}`;
 
@@ -115,7 +116,7 @@
                     book_id: bookId,
                     current_page: page,
                     total_pages: total,
-                    percentage: pct,
+                    percentage: pctInt,
                     theme: window.ThemeManager.currentTheme
                 }, '*');
             } catch(e) {}
@@ -236,14 +237,31 @@
         setScale(Math.max(0.6, Math.min(3.0, targetScale)));
     }
 
-    // 5. Page Navigation
+    // 5. Page Navigation (with programmatic scroll lock so IntersectionObserver never reverts HUD)
+    let programmaticTargetPage = null;
+    let programmaticScrollUntil = 0;
+
     function scrollToPage(pageNum) {
         pageNum = Math.max(1, Math.min(totalPages, pageNum));
         const target = pageContainers[pageNum - 1];
         if (target) {
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            programmaticTargetPage = pageNum;
+            programmaticScrollUntil = Date.now() + 750;
             currentPage = pageNum;
+            if (!renderedPages.has(pageNum)) {
+                renderPage(pageNum, target);
+            }
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
             ProgressSync.updateHud(pageNum, totalPages);
+            lastNotifiedPage = pageNum;
+            ProgressSync.scheduleSave({
+                book_id: bookId,
+                current_page: pageNum,
+                total_pages: totalPages,
+                progress_percent: ProgressSync.calculatePercentage(pageNum, totalPages),
+                status: (pageNum >= totalPages && totalPages > 1) ? 'completed' : 'reading',
+                client_timestamp: Date.now() / 1000
+            }, pageNum);
         }
     }
 
@@ -426,7 +444,18 @@
                 if (!renderedPages.has(pageNum)) {
                     renderPage(pageNum, entry.target);
                 }
-                if (entry.intersectionRatio > 0.45 && renderedPages.has(pageNum)) recordVisiblePage(pageNum);
+                if (entry.intersectionRatio > 0.45 && renderedPages.has(pageNum)) {
+                    if (programmaticTargetPage !== null && Date.now() < programmaticScrollUntil) {
+                        if (pageNum === programmaticTargetPage) {
+                            programmaticTargetPage = null;
+                            programmaticScrollUntil = 0;
+                            recordVisiblePage(pageNum);
+                        }
+                    } else {
+                        programmaticTargetPage = null;
+                        recordVisiblePage(pageNum);
+                    }
+                }
             }
         });
     }, { root: viewerContainer, threshold: [0.1, 0.5] });
