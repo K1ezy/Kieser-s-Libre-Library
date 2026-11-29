@@ -182,7 +182,7 @@ class BookCollection:
                     with ui.column().classes('col-span-full items-center justify-center py-16 text-center'):
                         ui.icon('cloud_off', size='3em').classes('text-slate-300 mb-2')
                         ui.label("Couldn't load the library").classes('text-base font-bold text-slate-500')
-                        ui.label("Pull down to refresh or try again shortly.").classes('text-xs text-slate-400 mt-1')
+                        ui.label("Pull down to refresh or try again shortly.").classes('text-xs text-slate-600 mt-1')
 
     def render_status_tabs(self):
         """Renders 1-click status pill filters."""
@@ -417,7 +417,7 @@ class BookCollection:
                        .tooltip('Copy OPDS Feed URL for KOReader / Moon+ Reader')
 
                     ui.button(icon='refresh', on_click=self.load_books)\
-                        .props('flat dense round text-color=slate-700 size=sm')\
+                        .props('flat dense round text-color=slate-700 size=sm aria-label="Reload Library Catalog"')\
                         .classes('bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs')\
                         .tooltip('Reload Library Catalog')
 
@@ -449,7 +449,7 @@ class BookCollection:
                     with ui.column().classes('gap-1 w-full'):
                         with ui.row().classes('items-center gap-1.5 px-0.5'):
                             ui.icon('picture_as_pdf', size='14px').classes('text-indigo-600')
-                            ui.label('Format').classes('text-[11px] font-bold text-slate-500 uppercase tracking-wider')
+                            ui.label('Format').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
                         self.format_select = ui.select(self.unique_formats, value='All',
                                   on_change=lambda e: (self.state.update({'format_filter': e.value}), self.apply_filters_and_sort())) \
                             .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
@@ -458,7 +458,7 @@ class BookCollection:
                     with ui.column().classes('gap-1 w-full'):
                         with ui.row().classes('items-center gap-1.5 px-0.5'):
                             ui.icon('collections_bookmark', size='14px').classes('text-indigo-600')
-                            ui.label('Custom Shelf').classes('text-[11px] font-bold text-slate-500 uppercase tracking-wider')
+                            ui.label('Custom Shelf').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
                         self.shelf_select = ui.select(self.unique_shelves, value='All',
                                   on_change=lambda e: (self.state.update({'shelf_filter': e.value}), self.apply_filters_and_sort())) \
                             .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
@@ -467,7 +467,7 @@ class BookCollection:
                     with ui.column().classes('gap-1 w-full'):
                         with ui.row().classes('items-center gap-1.5 px-0.5'):
                             ui.icon('person', size='14px').classes('text-indigo-600')
-                            ui.label('Author').classes('text-[11px] font-bold text-slate-500 uppercase tracking-wider')
+                            ui.label('Author').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
                         self.author_select = ui.select(self.unique_authors, value='All',
                                   on_change=lambda e: (self.state.update({'author_filter': e.value}), self.apply_filters_and_sort())) \
                             .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
@@ -476,7 +476,7 @@ class BookCollection:
                     with ui.column().classes('gap-1 w-full'):
                         with ui.row().classes('items-center gap-1.5 px-0.5'):
                             ui.icon('location_on', size='14px').classes('text-indigo-600')
-                            ui.label('Source Campus').classes('text-[11px] font-bold text-slate-500 uppercase tracking-wider')
+                            ui.label('Source Campus').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
                         self.campus_select = ui.select(
                             self.unique_campuses, value='All',
                             on_change=lambda e: (self.state.update({'campus_filter': e.value}), self.apply_filters_and_sort()),
@@ -486,7 +486,7 @@ class BookCollection:
                     with ui.column().classes('gap-1 w-full'):
                         with ui.row().classes('items-center gap-1.5 px-0.5'):
                             ui.icon('swap_vert', size='14px').classes('text-indigo-600')
-                            ui.label('Sort By').classes('text-[11px] font-bold text-slate-500 uppercase tracking-wider')
+                            ui.label('Sort By').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
                         self.sort_select = ui.select(['Newest', 'Oldest', 'A-Z', 'Author'], value='Newest',
                                   on_change=lambda e: (self.state.update({'sort_by': e.value}), self.apply_filters_and_sort())) \
                             .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')

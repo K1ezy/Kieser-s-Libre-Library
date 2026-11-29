@@ -164,7 +164,7 @@ def render_digital_pass_card(
                 with ui.row().classes('items-center justify-center gap-2'):
                     ui.element('div').classes('w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping')
                     ui.label('CURRENTLY INSIDE LIBRE-LIBRARY').classes(
-                        'text-[11px] font-black tracking-wider text-emerald-800 uppercase'
+                        'text-xs font-black tracking-wider text-emerald-800 uppercase'
                     )
                 with ui.row().classes('items-center justify-center gap-2 text-xs flex-wrap'):
                     with ui.row().classes('items-center gap-1 text-emerald-700 font-bold'):
@@ -174,7 +174,7 @@ def render_digital_pass_card(
                         ui.icon('timer', size='15px')
                         duration_label_holder['lbl'] = ui.label(f'Inside for {elapsed}m')
                 ui.label(f'Purpose: {purpose} • Verified by Library Terminal').classes(
-                    'text-[10px] text-emerald-600 font-medium'
+                    'text-xs text-emerald-600 font-medium'
                 )
 
         elif latest_entry and latest_entry.get('status') == 'Checked Out':
@@ -188,10 +188,10 @@ def render_digital_pass_card(
                 with ui.row().classes('items-center justify-center gap-1.5'):
                     ui.icon('check_circle', size='16px').classes('text-slate-600')
                     ui.label('CHECKED OUT • COMPLETED VISIT').classes(
-                        'text-[10px] font-black tracking-wider text-slate-700 uppercase'
+                        'text-xs font-black tracking-wider text-slate-700 uppercase'
                     )
                 ui.label(f'Departed at {t_out} • Duration: {dur}m ({t_in} - {t_out})').classes(
-                    'text-[11px] text-slate-600 font-medium'
+                    'text-xs text-slate-600 font-medium'
                 )
         else:
             with ui.row().classes(
@@ -200,13 +200,13 @@ def render_digital_pass_card(
             ):
                 ui.icon('qr_code_scanner', size='15px').classes('text-indigo-600')
                 ui.label('READY TO SCAN • Present this QR pass to Library Staff').classes(
-                    'text-[10px] font-bold text-indigo-700'
+                    'text-xs font-bold text-indigo-700'
                 )
 
     def render_history_list():
         visits = status_state['data'].get('today_visits', [])
         if not visits:
-            with ui.row().classes('w-full items-center justify-center py-3 text-slate-400 gap-1.5 text-xs'):
+            with ui.row().classes('w-full items-center justify-center py-3 text-slate-600 gap-1.5 text-xs'):
                 ui.icon('info', size='16px')
                 ui.label('No visits logged yet today. Present your QR code upon entry.')
             return
@@ -224,9 +224,9 @@ def render_digital_pass_card(
                         ui.element('div').classes(f'w-2 h-2 rounded-full {dot_col} shrink-0')
                         with ui.column().classes('gap-0 min-w-0'):
                             ui.label(f"{v.get('purpose', 'Study / Review')}").classes('font-bold text-slate-800 truncate')
-                            ui.label(f"In: {v.get('time_in_str', '-')} • Out: {v.get('time_out_str', '-')}").classes('text-[10px] text-slate-500')
+                            ui.label(f"In: {v.get('time_in_str', '-')} • Out: {v.get('time_out_str', '-')}").classes('text-xs text-slate-500')
                     ui.label(status_text).classes(
-                        f"text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 "
+                        f"text-xs font-black px-2 py-0.5 rounded-full shrink-0 "
                         f"{'bg-emerald-100 text-emerald-800' if is_active else 'bg-slate-200 text-slate-700'}"
                     )
 
@@ -286,8 +286,8 @@ def render_digital_pass_card(
 
             # University Header Typography
             with ui.column().classes('w-full items-center gap-0.5 mb-3 mt-2'):
-                ui.label('NORTH EASTERN MINDANAO STATE UNIVERSITY').classes('text-[10px] sm:text-xs font-black text-slate-800 tracking-wider')
-                ui.label('Tandag Campus • Libre-Library Digital Pass • FM-LIBS-009').classes('text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase tracking-widest')
+                ui.label('NORTH EASTERN MINDANAO STATE UNIVERSITY').classes('text-xs font-black text-slate-800 tracking-wider')
+                ui.label('Tandag Campus • Libre-Library Digital Pass • FM-LIBS-009').classes('text-xs sm:text-xs text-slate-600 font-bold uppercase tracking-widest')
 
             # Real-Time Presence Status Badge (Reflects Scan Events Live)
             presence_container = ui.column().classes('w-full gap-0')
@@ -305,7 +305,7 @@ def render_digital_pass_card(
             ]
 
             ui.label('VISIT PURPOSE (AUTO-EMBEDDED IN QR):').classes(
-                'text-[9px] font-black text-slate-400 tracking-wider uppercase mb-1'
+                'text-xs font-black text-slate-600 tracking-wider uppercase mb-1'
             )
             chips_box = ui.element('div').classes('w-full flex flex-wrap items-center justify-center gap-1 mb-2.5')
             qr_img_holder = {}
@@ -332,7 +332,7 @@ def render_digital_pass_card(
                             icon=icon_name,
                             on_click=lambda l=label: update_selected_purpose(l)
                         ).props('unelevated no-caps size=xs').classes(
-                            f'px-2 py-0.5 rounded-lg text-[10px] border transition-all {cls}'
+                            f'px-2 py-0.5 rounded-lg text-xs border transition-all {cls}'
                         )
 
             render_pass_purpose_chips()
@@ -349,30 +349,30 @@ def render_digital_pass_card(
             ui.label(user_name).classes('text-lg sm:text-2xl font-black text-slate-900 leading-tight mb-2 break-words')
 
             with ui.row().classes('items-center justify-center gap-1.5 mb-3 flex-wrap'):
-                ui.label(norm_role).classes('text-[10px] font-black text-purple-700 bg-purple-50 border border-purple-200 px-2.5 py-0.5 rounded-full')
-                ui.label(level_label).classes('text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full')
-                ui.label(norm_prog).classes('text-[10px] font-black text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full')
+                ui.label(norm_role).classes('text-xs font-black text-purple-700 bg-purple-50 border border-purple-200 px-2.5 py-0.5 rounded-full')
+                ui.label(level_label).classes('text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full')
+                ui.label(norm_prog).classes('text-xs font-black text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full')
 
             # Department & Residential Address Box
             with ui.column().classes('w-full p-2.5 rounded-2xl bg-slate-50 border border-slate-200/90 gap-1 mb-3 text-left'):
                 with ui.row().classes('items-center gap-1.5 text-xs'):
                     ui.icon('domain', size='14px').classes('text-indigo-600 shrink-0')
-                    ui.label('Dept:').classes('text-[10px] font-black text-slate-400 uppercase')
+                    ui.label('Dept:').classes('text-xs font-black text-slate-600 uppercase')
                     ui.label(display_dept).classes('text-xs font-bold text-slate-800 truncate flex-1')
 
                 with ui.row().classes('items-center gap-1.5 text-xs'):
                     ui.icon('home', size='14px').classes('text-emerald-600 shrink-0')
-                    ui.label('Address:').classes('text-[10px] font-black text-slate-400 uppercase')
+                    ui.label('Address:').classes('text-xs font-black text-slate-600 uppercase')
                     ui.label(display_address).classes('text-xs font-semibold text-slate-700 truncate flex-1')
 
             # Prominent Institutional ID Box
             with ui.element('div').classes(
                 'w-full p-2.5 rounded-2xl bg-slate-900 border border-slate-800 text-white flex flex-col items-center justify-center gap-0.5 mb-3'
             ):
-                ui.label('INSTITUTIONAL ID NUMBER').classes('text-[9px] font-bold text-slate-400 tracking-widest uppercase')
+                ui.label('INSTITUTIONAL ID NUMBER').classes('text-xs font-bold text-slate-300 tracking-widest uppercase')
                 ui.label(student_id).classes('text-lg sm:text-xl font-black font-mono tracking-wider text-emerald-400')
 
-            ui.label('Hold this QR pass in front of the doorway terminal upon Arrival (Time-In) and Departure (Time-Out).').classes('text-[11px] sm:text-xs text-slate-500 mb-4 px-2 leading-relaxed')
+            ui.label('Hold this QR pass in front of the doorway terminal upon Arrival (Time-In) and Departure (Time-Out).').classes('text-xs text-slate-500 mb-4 px-2 leading-relaxed')
 
             # Action Buttons Row (Self-Scan disabled: physical gate verification strictly required)
             with ui.row().classes('w-full justify-center gap-2 flex-wrap sm:flex-nowrap pt-2 border-t border-slate-100'):
@@ -404,7 +404,7 @@ def render_digital_pass_card(
                     ui.icon('history', size='18px').classes('text-indigo-600')
                     ui.label("Today's Attendance Activity").classes('text-xs font-black text-slate-800 uppercase tracking-wider')
                 total_dur = status_state['data'].get('total_duration_today_minutes', 0)
-                ui.label(f'Total: {total_dur}m').classes('text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full')
+                ui.label(f'Total: {total_dur}m').classes('text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full')
 
             history_container = ui.column().classes('w-full gap-2 pt-1')
             with history_container:

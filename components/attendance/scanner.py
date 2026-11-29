@@ -22,15 +22,15 @@ def render_scanner_station(
         with ui.row().classes('items-center justify-between w-full mb-1 flex-wrap gap-2'):
             with ui.row().classes('items-center gap-2'):
                 ui.label('ENTRANCE DOOR SCANNER (STAFF OPERATOR)').classes('text-xs font-black text-indigo-600 uppercase tracking-wider')
-                ui.label('FM-LIBS-009 Gate Terminal').classes('text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded')
-            with ui.row().classes('items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200'):
+                ui.label('FM-LIBS-009 Gate Terminal').classes('text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded')
+            with ui.row().classes('items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200'):
                 ui.icon('bolt', size='14px').classes('text-amber-500')
                 ui.label('Latency: < 0.2s')
 
         ui.label('Scan student or faculty QR passes or NEMSU ID barcodes using the camera or USB barcode gun').classes('text-xs text-slate-500 mb-4')
 
         # 1. Responsive 1-Tap Purpose of Visit Grid (Zero-overlap guarantee)
-        ui.label('PURPOSE OF VISIT (SELECT BEFORE TIME-IN):').classes('text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2')
+        ui.label('PURPOSE OF VISIT (SELECT BEFORE TIME-IN):').classes('text-xs font-bold text-slate-500 uppercase tracking-wider mb-2')
         purpose_container = ui.element('div').classes('w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-5')
 
         # Normalize active_purpose value to match without leading emoji if present
@@ -379,7 +379,7 @@ def render_scanner_station(
                     ui.label('Camera Scanner on Standby').classes('text-base font-bold text-white')
                     ui.label(
                         'Hold student QR pass or NEMSU ID barcode in front of the lens once activated.'
-                    ).classes('text-xs text-slate-400 max-w-sm mt-1 mb-5 leading-normal')
+                    ).classes('text-xs text-slate-600 max-w-sm mt-1 mb-5 leading-normal')
                     ui.button(
                         'ACTIVATE CAMERA SCANNER',
                         icon='videocam',
@@ -393,7 +393,7 @@ def render_scanner_station(
                     ui.run_javascript(f'window.libreScannerCarrierId = {scan_carrier.id}; setTimeout(function(){{ window.startLibreScanner(); }}, 150);')
                     # Flashlight / torch toggle (shown only when camera is live; no-op with a toast if unsupported)
                     with ui.row().classes('absolute top-3 left-3 z-10'):
-                        ui.button(icon='flashlight_on', on_click=lambda: ui.run_javascript('window.libreToggleTorch && window.libreToggleTorch();')) \
+                        ui.button(icon='flashlight_on', on_click=lambda: ui.run_javascript('window.libreToggleTorch && window.libreToggleTorch();')).props('aria-label="Toggle flashlight"') \
                             .props('id="libre-torch-btn" round unelevated dense color=slate-800 text-color=white size=sm') \
                             .classes('shadow-md border border-slate-700 transition-all').tooltip('Toggle flashlight')
                     with ui.row().classes('absolute bottom-3 left-0 right-0 justify-center z-10'):
@@ -427,7 +427,7 @@ def render_scanner_station(
                 'items-center gap-1 cursor-pointer px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 transition-colors'
             ).on('click', lambda: set_self_input()):
                 ui.icon('flash_on', size='14px').classes('text-amber-500')
-                ui.label(f'Operator Test ID: {student_id}').classes('text-[11px] font-bold text-indigo-700')
+                ui.label(f'Operator Test ID: {student_id}').classes('text-xs font-bold text-indigo-700')
 
         with ui.row().classes('w-full items-center gap-2.5 flex-wrap sm:flex-nowrap'):
             manual_input = ui.input(placeholder='Scan QR/barcode gun or enter ID/username (e.g. 23-00128, 2024-9BFCB)...') \
@@ -457,7 +457,7 @@ def render_live_doorway_feed(container: ui.column, recent_logs: List[Dict[str, A
     container.clear()
     with container:
         if not recent_logs:
-            ui.label('No visitor check-ins recorded yet today.').classes('text-xs text-slate-400 italic text-center py-6 w-full')
+            ui.label('No visitor check-ins recorded yet today.').classes('text-xs text-slate-600 italic text-center py-6 w-full')
             return
         for r in recent_logs:
             is_in = r.get('status') == 'Checked In'
@@ -469,14 +469,14 @@ def render_live_doorway_feed(container: ui.column, recent_logs: List[Dict[str, A
                     with ui.column().classes('gap-0 min-w-0 flex-1'):
                         ui.label(r.get('name', 'Student')).classes('text-xs font-bold text-slate-900 truncate')
                         with ui.row().classes('items-center gap-1.5 flex-wrap'):
-                            ui.label(r.get('program', 'BSCS')).classes('text-[10px] font-black text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded')
-                            ui.label(f"ID: {r.get('institutional_id') or r.get('student_id')}").classes('text-[10px] text-slate-400 font-mono')
-                        ui.label(r.get('purpose', 'Study')).classes('text-[10px] text-slate-500 italic truncate')
+                            ui.label(r.get('program', 'BSCS')).classes('text-xs font-black text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded')
+                            ui.label(f"ID: {r.get('institutional_id') or r.get('student_id')}").classes('text-xs text-slate-600 font-mono')
+                        ui.label(r.get('purpose', 'Study')).classes('text-xs text-slate-500 italic truncate')
 
                 with ui.column().classes('items-end shrink-0 gap-1'):
-                    with ui.element('div').classes(f'px-2 py-0.5 rounded-full text-[10px] font-black uppercase border {status_bg}'):
+                    with ui.element('div').classes(f'px-2 py-0.5 rounded-full text-xs font-black uppercase border {status_bg}'):
                         ui.label(r.get('status'))
-                    ui.label(r.get('time_in_str', '')).classes('text-[10px] font-mono text-slate-400')
+                    ui.label(r.get('time_in_str', '')).classes('text-xs font-mono text-slate-600')
 
 
 def render_attendee_dossier_card(
@@ -571,7 +571,7 @@ def render_attendee_dossier_card(
                     with ui.column().classes('gap-1 min-w-0 flex-1'):
                         with ui.row().classes('items-center gap-2 flex-wrap'):
                             ui.label(name).classes('text-lg sm:text-xl font-black text-slate-900 leading-tight break-words')
-                            with ui.element('div').classes(f'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border {role_badge_cls}'):
+                            with ui.element('div').classes(f'px-2.5 py-0.5 rounded-full text-xs font-black uppercase border {role_badge_cls}'):
                                 ui.label(role)
 
                         with ui.row().classes('items-center gap-2 flex-wrap text-xs'):
@@ -587,7 +587,7 @@ def render_attendee_dossier_card(
                     with ui.element('div').classes(f'px-3 py-1 rounded-xl text-xs font-black uppercase shadow-xs {status_badge_cls}'):
                         ui.label(status_label)
                     if on_dismiss:
-                        ui.button(icon='close', on_click=on_dismiss).props('flat dense round size=xs color=grey-6')
+                        ui.button(icon='close', on_click=on_dismiss).props('flat dense round size=xs color=grey-6 aria-label="Close"')
 
             ui.separator().classes('my-0.5 opacity-60')
 
@@ -595,7 +595,7 @@ def render_attendee_dossier_card(
             with ui.grid().classes('w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5'):
                 # 1. Department / Program
                 with ui.element('div').classes('p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col gap-0.5'):
-                    with ui.row().classes('items-center gap-1 text-slate-400 text-[10px] font-black uppercase tracking-wider'):
+                    with ui.row().classes('items-center gap-1 text-slate-600 text-xs font-black uppercase tracking-wider'):
                         ui.icon('domain', size='14px').classes('text-indigo-500')
                         ui.label('Department / Program')
                     disp_dept = dept if dept == prog or not prog else f"{dept} ({prog})"
@@ -603,14 +603,14 @@ def render_attendee_dossier_card(
 
                 # 2. Year Level or Staff Designation
                 with ui.element('div').classes('p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col gap-0.5'):
-                    with ui.row().classes('items-center gap-1 text-slate-400 text-[10px] font-black uppercase tracking-wider'):
+                    with ui.row().classes('items-center gap-1 text-slate-600 text-xs font-black uppercase tracking-wider'):
                         ui.icon('school', size='14px').classes('text-purple-500')
                         ui.label(designation_label)
                     ui.label(designation_val).classes('text-xs font-bold text-slate-800 break-words')
 
                 # 3. Residential / Campus Address
                 with ui.element('div').classes('p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col gap-0.5 sm:col-span-2 md:col-span-1'):
-                    with ui.row().classes('items-center gap-1 text-slate-400 text-[10px] font-black uppercase tracking-wider'):
+                    with ui.row().classes('items-center gap-1 text-slate-600 text-xs font-black uppercase tracking-wider'):
                         ui.icon('home', size='14px').classes('text-emerald-500')
                         ui.label('Address')
                     ui.label(address).classes('text-xs font-bold text-slate-800 break-words')
@@ -622,7 +622,7 @@ def render_attendee_dossier_card(
                         ui.icon('warning', size='20px').classes('text-rose-600 shrink-0')
                         with ui.column().classes('gap-0'):
                             ui.label('OVERDUE BOOKS DETECTED').classes('text-xs font-black text-rose-700 tracking-wider uppercase')
-                            ui.label(f"This patron currently has {overdue_loans} overdue library book(s). Please advise return or renewal.").classes('text-[11px] text-rose-600')
+                            ui.label(f"This patron currently has {overdue_loans} overdue library book(s). Please advise return or renewal.").classes('text-xs text-rose-600')
                     ui.badge(f"{overdue_loans} Overdue", color='red').props('rounded font-bold')
             elif active_loans > 0:
                 with ui.card().classes('w-full p-2.5 rounded-2xl bg-blue-50/80 border border-blue-200 text-blue-900 flex flex-row items-center justify-between gap-2 shadow-2xs'):
@@ -630,11 +630,11 @@ def render_attendee_dossier_card(
                         ui.icon('menu_book', size='18px').classes('text-blue-600 shrink-0')
                         with ui.column().classes('gap-0'):
                             ui.label('ACTIVE LIBRARY LOANS').classes('text-xs font-black text-blue-700 tracking-wider uppercase')
-                            ui.label(f"Currently borrowing {active_loans} book(s) in good standing.").classes('text-[11px] text-blue-600')
+                            ui.label(f"Currently borrowing {active_loans} book(s) in good standing.").classes('text-xs text-blue-600')
                     ui.badge(f"{active_loans} Borrowed", color='blue').props('rounded font-bold')
             else:
                 with ui.card().classes('w-full p-2 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-emerald-900 flex flex-row items-center justify-between gap-2 shadow-2xs'):
                     with ui.row().classes('items-center gap-2 min-w-0'):
                         ui.icon('check_circle', size='16px').classes('text-emerald-600 shrink-0')
-                        ui.label('Library Standing: Good Standing • 0 Overdue Items').classes('text-[11px] font-bold text-emerald-700')
-                    ui.badge("Clear", color='positive').props('rounded font-bold text-[10px]')
+                        ui.label('Library Standing: Good Standing • 0 Overdue Items').classes('text-xs font-bold text-emerald-700')
+                    ui.badge("Clear", color='positive').props('rounded font-bold text-xs')

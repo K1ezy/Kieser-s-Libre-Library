@@ -89,11 +89,11 @@ def render_pvc_id_card(
                 with ui.element('div').classes('p-1.5 rounded-lg bg-white/10 border border-white/20 text-white'):
                     ui.icon('local_library', size='18px')
                 with ui.column().classes('gap-0'):
-                    ui.label('LIBRE ACADEMIC ECOSYSTEM').classes('text-[10px] font-black tracking-widest text-indigo-300 uppercase')
+                    ui.label('LIBRE ACADEMIC ECOSYSTEM').classes('text-xs font-black tracking-widest text-indigo-300 uppercase')
                     ui.label('OFFICIAL INSTITUTIONAL SMART PASS').classes('text-xs font-bold text-white')
 
             with ui.row().classes('items-center gap-2'):
-                with ui.row().classes('items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-black uppercase tracking-wider'):
+                with ui.row().classes('items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-black uppercase tracking-wider'):
                     ui.element('div').classes('w-2 h-2 rounded-full bg-emerald-400 animate-pulse')
                     ui.label('ACTIVE • VERIFIED')
                 ui.icon('contactless', size='20px').classes('text-indigo-300')
@@ -110,7 +110,7 @@ def render_pvc_id_card(
                 with ui.column().classes('gap-1 min-w-0 flex-1'):
                     ui.label(user_name).classes('text-lg sm:text-xl font-black text-white truncate w-full')
                     with ui.row().classes('items-center gap-2 flex-wrap'):
-                        with ui.element('div').classes(f'text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider {role_cfg["badge_bg"]}'):
+                        with ui.element('div').classes(f'text-xs font-black px-2 py-0.5 rounded-md uppercase tracking-wider {role_cfg["badge_bg"]}'):
                             ui.label(norm_role)
                         ui.label(f"ID: {inst_id}").classes('text-xs font-mono font-bold text-indigo-200 bg-white/10 px-2 py-0.5 rounded-md')
 
@@ -124,13 +124,13 @@ def render_pvc_id_card(
                         ui.label(f"Access Code: {admin_code}").classes('text-xs text-slate-300 font-medium')
 
                     if address:
-                        ui.label(f"Address: {address}").classes('text-[11px] text-slate-400 font-medium truncate max-w-sm')
+                        ui.label(f"Address: {address}").classes('text-xs text-slate-600 font-medium truncate max-w-sm')
 
             with ui.row().classes('items-center gap-3 shrink-0 self-center md:self-auto'):
                 with ui.element('div').classes('p-2 bg-white rounded-xl shadow-md border border-white/20 shrink-0'):
                     ui.image(qr_code_b64).classes('w-16 h-16 sm:w-20 sm:h-20 rounded-lg')
                 with ui.column().classes('gap-1'):
-                    ui.label('DOOR ACCESS').classes('text-[9px] font-black text-indigo-300 uppercase tracking-widest')
+                    ui.label('DOOR ACCESS').classes('text-xs font-black text-indigo-300 uppercase tracking-widest')
                     ui.button('Attendance Pass', icon='qr_code_scanner', on_click=lambda: ui.navigate.to('/attendance')).props(
                         'unelevated rounded-xl color=indigo size=sm font-bold'
                     ).classes('shadow-md text-xs')

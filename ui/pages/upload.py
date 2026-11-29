@@ -93,7 +93,7 @@ class IngestionHub:
                 with ui.row().classes('items-center gap-2'):
                     ui.icon('terminal').classes('text-emerald-400 text-xl')
                     ui.label('System Ingestion Pipeline').classes('font-black text-white text-base sm:text-lg font-mono')
-                ui.button(icon='close', on_click=dialog.close).props('flat round dense text-color=slate-400 size=sm')
+                ui.button(icon='close', on_click=dialog.close).props('flat round dense text-color=slate-400 size=sm aria-label="Close"')
 
             ui.label('What is its main function?').classes('text-sm font-bold text-emerald-400 mb-1')
             ui.label(
@@ -101,7 +101,7 @@ class IngestionHub:
                 'It transforms raw uploaded documents into searchable, cataloged, and AI-comprehended knowledge assets.'
             ).classes('text-xs sm:text-sm text-slate-300 leading-relaxed mb-4')
 
-            ui.label('Automated 6-Stage Workflow:').classes('text-xs font-bold uppercase tracking-wider text-slate-400 mb-2')
+            ui.label('Automated 6-Stage Workflow:').classes('text-xs font-bold uppercase tracking-wider text-slate-600 mb-2')
             
             stages = [
                 ('1. Format Validation', 'Verifies MIME types and sanitizes safe filesystem filenames.', 'verified_user', 'text-sky-400'),
@@ -118,7 +118,7 @@ class IngestionHub:
                         ui.icon(icon_name).classes(f'{color_cls} text-base mt-0.5 shrink-0')
                         with ui.column().classes('gap-0 flex-1 min-w-0'):
                             ui.label(title).classes('text-xs font-bold text-slate-100')
-                            ui.label(desc).classes('text-[11px] text-slate-400 leading-tight')
+                            ui.label(desc).classes('text-xs text-slate-300 leading-tight')
 
             with ui.row().classes('w-full justify-end'):
                 ui.button('Got it', on_click=dialog.close).props('unelevated rounded-xl color=indigo size=sm font-bold')
@@ -136,18 +136,18 @@ class IngestionHub:
                 if self.pipeline_active:
                     with ui.row().classes('items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 shrink-0'):
                         ui.icon('sync').classes('text-emerald-400 text-xs animate-spin')
-                        ui.label('INGESTING').classes('text-[10px] font-mono font-bold text-emerald-400')
+                        ui.label('INGESTING').classes('text-xs font-mono font-bold text-emerald-400')
                 else:
                     with ui.row().classes('items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-700 border border-slate-600 shrink-0'):
                         ui.element('div').classes('w-1.5 h-1.5 rounded-full bg-slate-400')
-                        ui.label('IDLE').classes('text-[10px] font-mono font-medium text-slate-400')
+                        ui.label('IDLE').classes('text-xs font-mono font-medium text-slate-600')
 
             with ui.row().classes('gap-1 items-center shrink-0'):
                 ui.button(icon='info_outline', on_click=self.show_pipeline_modal)\
-                    .props('flat round dense text-color=slate-400 size=sm')\
+                    .props('flat round dense text-color=slate-400 size=sm aria-label="Explain System Ingestion Pipeline"')\
                     .tooltip('Explain System Ingestion Pipeline')
                 ui.button(icon='delete_sweep', on_click=self.clear_logs)\
-                    .props('flat round dense text-color=slate-400 size=sm')\
+                    .props('flat round dense text-color=slate-400 size=sm aria-label="Clear Console Logs"')\
                     .tooltip('Clear Console Logs')
                 with ui.row().classes('gap-1.5 ml-1'):
                     ui.element('div').classes('w-2.5 h-2.5 rounded-full bg-rose-500/80')
@@ -162,17 +162,17 @@ class IngestionHub:
         with self.log_container:
             if not self.logs:
                 with ui.column().classes('w-full h-full justify-center items-center opacity-40 py-10 gap-2 text-center'):
-                    ui.icon('history', size='2.8em').classes('text-slate-400')
+                    ui.icon('history', size='2.8em').classes('text-slate-600')
                     ui.label("System Ready. Waiting for files...").classes('italic text-xs sm:text-sm text-slate-300 font-mono')
-                    ui.label("Upload any document to observe real-time validation, metadata scraping, and ChromaDB vectorization.").classes('text-[11px] text-slate-400 max-w-xs')
+                    ui.label("Upload any document to observe real-time validation, metadata scraping, and ChromaDB vectorization.").classes('text-xs text-slate-600 max-w-xs')
             
             for log in self.logs:
                 with ui.row().classes('items-start gap-2.5 w-full p-2.5 bg-slate-800/90 rounded-xl mb-2 border border-slate-700/80 font-mono'):
                     ui.icon(log['icon']).classes(f"{log['color']} text-base mt-0.5 shrink-0")
                     with ui.column().classes('gap-0.5 flex-1 min-w-0'):
                         with ui.row().classes('items-center gap-2 flex-wrap'):
-                            ui.label(log['time']).classes('text-[10px] text-slate-500 font-mono')
-                            ui.label(log['tag']).classes(f'text-[9px] font-bold px-1.5 py-0.2 rounded border font-mono {log["badge_color"]}')
+                            ui.label(log['time']).classes('text-xs text-slate-500 font-mono')
+                            ui.label(log['tag']).classes(f'text-xs font-bold px-1.5 py-0.2 rounded border font-mono {log["badge_color"]}')
                         ui.label(log['msg']).classes("text-slate-200 text-xs font-mono font-medium leading-relaxed break-words w-full")
 
     @ui.refreshable
@@ -195,8 +195,8 @@ class IngestionHub:
                             ui.icon('check', size='18px')
                         with ui.column().classes('gap-0 flex-1 min-w-0'):
                             ui.label(f"Upload Complete: {st['title']}").classes('text-xs sm:text-sm font-bold text-emerald-950 truncate w-full')
-                            ui.label("Indexed into Library Archive & AI Memory").classes('text-[11px] text-emerald-700')
-                    with ui.element('span').classes('text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0'):
+                            ui.label("Indexed into Library Archive & AI Memory").classes('text-xs text-emerald-700')
+                    with ui.element('span').classes('text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0'):
                         ui.label("100% DONE")
                 
                 # Small slim completion bar
@@ -219,14 +219,14 @@ class IngestionHub:
                 # Step & Details Info
                 with ui.column().classes('gap-1 flex-1 min-w-0'):
                     with ui.row().classes('items-center gap-2 flex-wrap'):
-                        with ui.element('span').classes('text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200'):
+                        with ui.element('span').classes('text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200'):
                             ui.label(st['stage'])
                         with ui.row().classes('items-center gap-1'):
                             ui.element('div').classes('w-1.5 h-1.5 rounded-full bg-indigo-600 animate-ping')
-                            ui.label('Processing Pipeline...').classes('text-[11px] font-semibold text-indigo-600')
+                            ui.label('Processing Pipeline...').classes('text-xs font-semibold text-indigo-600')
 
                     ui.label(st['filename']).classes('text-xs sm:text-sm font-black text-slate-900 truncate w-full')
-                    ui.label(st['message']).classes('text-[11px] sm:text-xs text-slate-500 truncate w-full')
+                    ui.label(st['message']).classes('text-xs text-slate-500 truncate w-full')
 
             # Linear progress bar beneath
             with ui.element('div').classes('w-full bg-slate-100 h-2 rounded-full overflow-hidden mt-3 border border-slate-200/60'):
@@ -376,8 +376,8 @@ class IngestionHub:
                     with ui.row().classes('items-center justify-between w-full mb-4 sm:mb-6'):
                         with ui.row().classes('items-center gap-2'):
                             ui.icon('upload_file').classes('text-xl sm:text-2xl text-indigo-600')
-                            ui.label('File Drop').classes('text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-widest')
-                        with ui.element('span').classes('text-[11px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-full'):
+                            ui.label('File Drop').classes('text-xs sm:text-sm font-bold text-slate-600 uppercase tracking-widest')
+                        with ui.element('span').classes('text-xs font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-full'):
                             ui.label('Up to 100 MB')
                     
                     # 1. Live Upload & Ingestion Indicator (Progress Wheel / Small disappearing bar)

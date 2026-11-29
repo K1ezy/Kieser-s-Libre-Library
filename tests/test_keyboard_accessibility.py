@@ -12,11 +12,14 @@ class TestKeyboardAccessibility(unittest.TestCase):
         self.assertGreater(js_path.stat().st_size, 2000, "Script must contain complete accessibility engine.")
 
     def test_theme_includes_accessibility_assets(self):
-        """Ensures that global theme imports the script and high-contrast accessibility styles."""
+        """Ensures that global theme imports the script and external CSS with accessibility styles."""
         self.assertIn("keyboard_navigation.js", GLOBAL_THEME_STYLES, "Theme must load keyboard navigation script.")
-        self.assertIn(":focus-visible", GLOBAL_THEME_STYLES, "Theme must include WCAG :focus-visible rules.")
-        self.assertIn("libre-chord-indicator", GLOBAL_THEME_STYLES, "Theme must style chord navigation pill.")
-        self.assertIn("libre-shortcuts-modal", GLOBAL_THEME_STYLES, "Theme must style shortcuts cheat sheet modal.")
+        self.assertIn("/static/css/app.css", GLOBAL_THEME_STYLES, "Theme must link cacheable app.css.")
+        app_css = (settings.BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn(":focus-visible", app_css, "app.css must include WCAG :focus-visible rules.")
+        self.assertIn(".skip-link", app_css, "app.css must style the skip-to-content link.")
+        self.assertIn("libre-chord-indicator", app_css, "app.css must style chord navigation pill.")
+        self.assertIn("libre-shortcuts-modal", app_css, "app.css must style shortcuts cheat sheet modal.")
 
     def test_script_contains_vital_shortcuts(self):
         """Validates that key shortcuts and scroll bindings are registered in the JS engine."""

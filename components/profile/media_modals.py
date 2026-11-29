@@ -132,13 +132,13 @@ def _open_media_upload_modal(
                     ui.icon(icon_name).classes('text-lg')
                 with ui.column().classes('gap-0'):
                     ui.label(title).classes('text-base font-bold text-slate-900 leading-tight')
-                    ui.label('Interactive Align & Precision Crop').classes('text-[10px] font-bold text-indigo-600 tracking-wider uppercase')
+                    ui.label('Interactive Align & Precision Crop').classes('text-xs font-bold text-indigo-600 tracking-wider uppercase')
 
             def close_dialog_cleanly():
                 ui.run_javascript('if(window.cropper){ window.cropper.destroy(); window.cropper = null; }')
                 dialog.close()
 
-            ui.button(icon='close', on_click=close_dialog_cleanly).props('flat round dense size=sm color=grey-7')
+            ui.button(icon='close', on_click=close_dialog_cleanly).props('flat round dense size=sm color=grey-7 aria-label="Close"')
 
         ui.label(helper_text).classes('text-xs text-slate-500 leading-relaxed -mt-1')
 
@@ -262,8 +262,8 @@ def _open_media_upload_modal(
                     # Real-Time Calibration Controls (Hick's & Fitts's Law)
                     with ui.column().classes('w-full gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200/80'):
                         with ui.row().classes('w-full items-center justify-between'):
-                            ui.label('ALIGNMENT & ZOOM').classes('text-[10px] font-black text-slate-500 tracking-wider uppercase')
-                            ui.label('Pinch / scroll or slide').classes('text-[10px] font-medium text-slate-400')
+                            ui.label('ALIGNMENT & ZOOM').classes('text-xs font-black text-slate-500 tracking-wider uppercase')
+                            ui.label('Pinch / scroll or slide').classes('text-xs font-medium text-slate-600')
 
                         with ui.row().classes('w-full items-center gap-2.5'):
                             ui.button(

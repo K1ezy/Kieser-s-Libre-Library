@@ -31,23 +31,23 @@ async def render_profile_loans_and_quota_widget(current_user: Dict[str, Any]) ->
         # Quota KPI Grid
         with ui.grid().classes('w-full grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-2'):
             with ui.card().classes('p-4 rounded-2xl bg-white border border-slate-200 shadow-xs'):
-                ui.label('Active Borrowed Books').classes('text-xs font-bold text-slate-400 uppercase tracking-wider')
+                ui.label('Active Borrowed Books').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                 ui.label(f"{len(active_loans)} / {policy.max_active_loans}").classes('text-2xl font-black text-indigo-700')
-                ui.label(f"Role: {policy.display_label}").classes('text-[11px] text-slate-500')
+                ui.label(f"Role: {policy.display_label}").classes('text-xs text-slate-500')
 
             with ui.card().classes('p-4 rounded-2xl bg-white border border-slate-200 shadow-xs'):
-                ui.label('Standard Loan Term').classes('text-xs font-bold text-slate-400 uppercase tracking-wider')
+                ui.label('Standard Loan Term').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                 ui.label(f"{policy.loan_duration_days} Days").classes('text-2xl font-black text-slate-900')
-                ui.label('Per physical book volume').classes('text-[11px] text-slate-500')
+                ui.label('Per physical book volume').classes('text-xs text-slate-500')
 
             with ui.card().classes('p-4 rounded-2xl bg-white border border-slate-200 shadow-xs'):
-                ui.label('Self-Renewal Extension').classes('text-xs font-bold text-slate-400 uppercase tracking-wider')
+                ui.label('Self-Renewal Extension').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                 ui.label(f"+{policy.renewal_extension_days} Days").classes('text-2xl font-black text-emerald-600')
-                ui.label(f"Max renewals: {policy.max_renewals_per_loan}").classes('text-[11px] text-slate-500')
+                ui.label(f"Max renewals: {policy.max_renewals_per_loan}").classes('text-xs text-slate-500')
 
         if not active_loans:
             with ui.card().classes('w-full p-6 bg-slate-50 border border-slate-200/80 rounded-2xl items-center text-center gap-1'):
-                ui.icon('menu_book', size='32px').classes('text-slate-400 mb-1')
+                ui.icon('menu_book', size='32px').classes('text-slate-600 mb-1')
                 ui.label('You currently have no active physical book loans.').classes('text-sm font-bold text-slate-700')
                 ui.label('Browse the library archive to borrow physical catalog volumes.').classes('text-xs text-slate-500')
         else:
@@ -157,7 +157,7 @@ async def render_faculty_requisition_portal(current_user: Dict[str, Any]) -> Non
         with ui.column().classes('w-full gap-3'):
             ui.label('My Submitted Curricular Requisitions').classes('text-base font-black text-slate-900')
             if not my_reqs:
-                ui.label('No requisitions submitted yet.').classes('text-xs text-slate-400 italic')
+                ui.label('No requisitions submitted yet.').classes('text-xs text-slate-600 italic')
             else:
                 for r in my_reqs:
                     st = r.get("status", "Pending Review")
@@ -223,24 +223,24 @@ async def render_librarian_operations_console(*args, **kwargs) -> None:
         # Top Operational KPIs
         with ui.grid().classes('w-full grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-2'):
             with ui.card().classes('p-4 rounded-2xl bg-white border border-slate-200 shadow-xs'):
-                ui.label('Active Loans').classes('text-xs font-bold text-slate-400 uppercase tracking-wider')
+                ui.label('Active Loans').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                 ui.label(str(len(active_loans))).classes('text-2xl font-black text-indigo-700')
-                ui.label('Physical volumes out').classes('text-[11px] text-slate-500')
+                ui.label('Physical volumes out').classes('text-xs text-slate-500')
 
             with ui.card().classes('p-4 rounded-2xl bg-white border border-slate-200 shadow-xs'):
-                ui.label('Overdue Volumes').classes('text-xs font-bold text-slate-400 uppercase tracking-wider')
+                ui.label('Overdue Volumes').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                 ui.label(str(len(overdue_loans))).classes('text-2xl font-black text-rose-600')
-                ui.label('Past loan due date').classes('text-[11px] text-slate-500')
+                ui.label('Past loan due date').classes('text-xs text-slate-500')
 
             with ui.card().classes('p-4 rounded-2xl bg-white border border-slate-200 shadow-xs'):
-                ui.label('FM-LIBS-002 Queue').classes('text-xs font-bold text-slate-400 uppercase tracking-wider')
+                ui.label('FM-LIBS-002 Queue').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                 ui.label(str(len(pending_reqs))).classes('text-2xl font-black text-amber-600')
-                ui.label('Pending requisition review').classes('text-[11px] text-slate-500')
+                ui.label('Pending requisition review').classes('text-xs text-slate-500')
 
             with ui.card().classes('p-4 rounded-2xl bg-white border border-slate-200 shadow-xs'):
-                ui.label('Collection (EPUB/PDF)').classes('text-xs font-bold text-slate-400 uppercase tracking-wider')
+                ui.label('Collection (EPUB/PDF)').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                 ui.label(f"{fmt_stats['epub_reflowable']} / {fmt_stats['pdf_fixed']}").classes('text-2xl font-black text-slate-900')
-                ui.label('Reflowable vs Fixed').classes('text-[11px] text-slate-500')
+                ui.label('Reflowable vs Fixed').classes('text-xs text-slate-500')
 
         # Tabs for operational consoles
         with ui.tabs().classes('w-full') as tabs:
@@ -394,7 +394,7 @@ async def render_admin_governance_console(*args, **kwargs) -> None:
             with ui.row().classes('w-full items-center justify-between p-3 rounded-xl border border-slate-100 bg-slate-50/60 mb-2 gap-2 flex-wrap'):
                 with ui.column().classes('gap-0 flex-1 min-w-[200px]'):
                     ui.label(f"{u.get('full_name') or u.get('username', 'User')} ({inst_id})").classes('text-xs font-bold text-slate-900')
-                    ui.label(f"Email: {u.get('email', 'N/A')} | Dept: {u.get('department') or u.get('program', 'N/A')}").classes('text-[11px] text-slate-500')
+                    ui.label(f"Email: {u.get('email', 'N/A')} | Dept: {u.get('department') or u.get('program', 'N/A')}").classes('text-xs text-slate-500')
 
                 role_sel = ui.select(role_options, value=curr_role).props('dense rounded outlined').classes('w-32 text-xs')
 

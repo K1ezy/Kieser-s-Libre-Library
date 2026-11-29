@@ -110,9 +110,9 @@ async def admin_dashboard():
                     with ui.row().classes('items-center gap-2 mb-1.5'):
                         with ui.element('div').classes(f'p-1.5 rounded-xl {bg_color} {text_color}'):
                             ui.icon(icon_name, size='18px')
-                        ui.label(label_text).classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate')
+                        ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider truncate')
                     ui.label(val_text).classes('text-xl sm:text-2xl font-black text-slate-900')
-                    ui.label(sub_text).classes('text-[10px] sm:text-[11px] text-slate-500 font-medium')
+                    ui.label(sub_text).classes('text-xs sm:text-xs text-slate-500 font-medium')
 
         # Cross-Link Banner to Dedicated Librarian Operations Console
         with ui.card().classes('w-full p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-indigo-50 to-slate-50 border border-indigo-100 shadow-xs mb-6'):
@@ -146,7 +146,7 @@ async def admin_dashboard():
                         with ui.row().classes('items-center gap-2 flex-wrap'):
                             ui.label('TARS AI Knowledge Store & Vector Health').classes('text-base font-black text-slate-900 tracking-tight')
                             rag_status_badge = ui.element('span').classes(
-                                'text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ' +
+                                'text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ' +
                                 ('bg-emerald-50 text-emerald-700 border-emerald-200' if vector_status == 'Online' else 'bg-rose-50 text-rose-700 border-rose-200')
                             )
                             rag_status_badge.text = f"Vector Store: {vector_status}"
@@ -154,23 +154,23 @@ async def admin_dashboard():
 
             with ui.grid().classes('w-full grid-cols-1 sm:grid-cols-3 gap-3 mb-4'):
                 with ui.card().classes('p-3 rounded-2xl bg-slate-50 border border-slate-100 shadow-none'):
-                    ui.label('Total Vector Chunks').classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider')
+                    ui.label('Total Vector Chunks').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                     chunks_stat_label = ui.label(f"{total_chunks_count:,}").classes('text-xl font-black text-purple-700 mt-0.5')
-                    ui.label('ChromaDB neural embeddings').classes('text-[10px] text-slate-500')
+                    ui.label('ChromaDB neural embeddings').classes('text-xs text-slate-500')
 
                 with ui.card().classes('p-3 rounded-2xl bg-slate-50 border border-slate-100 shadow-none'):
-                    ui.label('Indexed Catalog Books').classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider')
+                    ui.label('Indexed Catalog Books').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                     indexed_stat_label = ui.label(f"{max(0, total_books_count - unindexed_count)} / {total_books_count}").classes('text-xl font-black text-indigo-700 mt-0.5')
-                    ui.label('Active in semantic search').classes('text-[10px] text-slate-500')
+                    ui.label('Active in semantic search').classes('text-xs text-slate-500')
 
                 with ui.card().classes('p-3 rounded-2xl bg-slate-50 border border-slate-100 shadow-none'):
-                    ui.label('Unindexed / Failed Books').classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider')
+                    ui.label('Unindexed / Failed Books').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                     unindexed_stat_label = ui.label(str(unindexed_count)).classes(
                         f"text-xl font-black mt-0.5 {'text-amber-600' if unindexed_count > 0 else 'text-emerald-600'}"
                     )
                     unindexed_subtext = ui.label(
                         "Needs vectorization" if unindexed_count > 0 else "All books fully indexed"
-                    ).classes('text-[10px] text-slate-500')
+                    ).classes('text-xs text-slate-500')
 
             # Batch Indexing Speed & Fallback Settings
             with ui.row().classes('w-full items-center gap-4 py-2.5 px-3 rounded-xl bg-slate-50 border border-slate-100 mb-2 flex-wrap text-xs'):
@@ -194,13 +194,13 @@ async def admin_dashboard():
                         status_label = ui.label(
                             f"{unindexed_count} unindexed document(s) detected in catalog." if unindexed_count > 0 else "All catalog documents are vectorized in ChromaDB."
                         ).classes('text-slate-600 font-medium truncate')
-                    sync_time_label = ui.label('Ready').classes('text-[10px] text-slate-400 font-mono shrink-0')
-                sub_status_label = ui.label('').classes('text-[11px] text-slate-400 font-mono truncate w-full')
+                    sync_time_label = ui.label('Ready').classes('text-xs text-slate-600 font-mono shrink-0')
+                sub_status_label = ui.label('').classes('text-xs text-slate-600 font-mono truncate w-full')
                 sub_status_label.set_visibility(False)
 
             # Action Buttons Row
             with ui.row().classes('w-full items-center justify-between gap-3 pt-2 border-t border-slate-100 flex-wrap'):
-                ui.label('One-click recovery reads documents, extracts pages, and populates ChromaDB facts.').classes('text-[11px] text-slate-400 max-w-md')
+                ui.label('One-click recovery reads documents, extracts pages, and populates ChromaDB facts.').classes('text-xs text-slate-600 max-w-md')
 
                 async def run_reindex(force_all: bool = False):
                     reindex_btn.disable()
@@ -349,7 +349,7 @@ async def admin_dashboard():
                     with ui.column().classes('gap-0'):
                         with ui.row().classes('items-center gap-2'):
                             ui.label('Live Doorway Entrance Stream').classes('text-base font-black text-slate-900 tracking-tight')
-                            ui.element('span').classes('text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200') \
+                            ui.element('span').classes('text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200') \
                                 .text = 'Admin Security Exclusive'
                         ui.label('Real-time contactless QR check-in & departure surveillance for campus library security.').classes('text-xs text-slate-500')
                 with ui.row().classes('items-center gap-2'):
@@ -386,7 +386,7 @@ async def admin_dashboard():
                 with ui.row().classes('items-center gap-2'):
                     ui.icon('manage_accounts', size='sm').classes('text-indigo-600')
                     ui.label('Registered Accounts & Roles (RBAC)').classes('text-xs sm:text-sm font-black text-slate-900 uppercase tracking-widest')
-                ui.label(f"{len(clean_users)} users").classes('text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full')
+                ui.label(f"{len(clean_users)} users").classes('text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full')
 
             ROLE_STYLES = {
                 'admin': ('bg-rose-50 text-rose-700 border-rose-200', 'security'),
@@ -403,13 +403,13 @@ async def admin_dashboard():
                         with ui.row().classes('items-center gap-2'):
                             ui.icon('badge', size='sm').classes('text-indigo-600')
                             ui.label('Change Account Role').classes('text-base font-black text-slate-900')
-                        ui.button(icon='close', on_click=role_dialog.close).props('flat round dense size=sm color=grey')
+                        ui.button(icon='close', on_click=role_dialog.close).props('flat round dense size=sm color=grey aria-label="Close"')
 
                     with ui.column().classes('w-full gap-1 mb-4 p-3 bg-slate-50 rounded-2xl border border-slate-100'):
                         ui.label(target_user.get('username', 'User')).classes('text-sm font-bold text-slate-900')
                         ui.label(target_user.get('email', '')).classes('text-xs text-slate-500 font-mono truncate')
                         curr_role = target_user.get('role', 'student')
-                        ui.label(f"Current Role: {curr_role.upper()}").classes('text-[11px] font-bold text-indigo-600 mt-1')
+                        ui.label(f"Current Role: {curr_role.upper()}").classes('text-xs font-bold text-indigo-600 mt-1')
 
                     role_sel = ui.select(
                         ['student', 'faculty', 'librarian', 'admin'],
@@ -472,7 +472,7 @@ async def admin_dashboard():
                     # 2. Mobile Touch-Optimized Cards (<768px)
                     with ui.element('div').classes('block md:hidden w-full flex flex-col gap-3'):
                         if not clean_users:
-                            ui.label('No registered user accounts found.').classes('text-xs text-slate-400 italic py-4 text-center')
+                            ui.label('No registered user accounts found.').classes('text-xs text-slate-600 italic py-4 text-center')
                         for u in clean_users:
                             u_role = u.get('role', 'student')
                             badge_cls, badge_ic = ROLE_STYLES.get(u_role, ('bg-slate-100 text-slate-700 border-slate-200', 'person'))
@@ -485,11 +485,11 @@ async def admin_dashboard():
                                         with ui.column().classes('gap-0 min-w-0 flex-1'):
                                             ui.label(u.get('username', 'User')).classes('text-sm font-black text-slate-900 truncate')
                                             ui.label(u.get('email', '')).classes('text-xs text-slate-500 font-mono truncate')
-                                    with ui.element('div').classes(f'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border shrink-0 flex items-center gap-1 {badge_cls}'):
+                                    with ui.element('div').classes(f'px-2.5 py-0.5 rounded-full text-xs font-black uppercase border shrink-0 flex items-center gap-1 {badge_cls}'):
                                         ui.icon(badge_ic, size='12px')
                                         ui.label(u_role)
 
-                                with ui.row().classes('w-full items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-100 mt-1'):
+                                with ui.row().classes('w-full items-center justify-between text-xs text-slate-600 pt-2 border-t border-slate-100 mt-1'):
                                     ui.label(f"Joined: {u.get('joined_at', 'N/A')}")
                                     ui.button('Manage Role', icon='edit', on_click=lambda usr=u: open_role_dialog(usr)) \
                                         .props('flat rounded-xl color=indigo size=xs font-bold')

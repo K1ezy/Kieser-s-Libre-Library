@@ -43,7 +43,7 @@ def action_card(title: str, subtitle: str, icon: str, color: str, target: str):
                             ui.icon(icon, size='20px')
                     with ui.column().classes('gap-0 min-w-0 flex-1'):
                         ui.label(title).classes('text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate w-full')
-                        ui.label(subtitle).classes('text-[11px] text-slate-500 font-medium truncate w-full')
+                        ui.label(subtitle).classes('text-xs text-slate-500 font-medium truncate w-full')
                 ui.icon('arrow_forward', size='16px').classes(
                     f'text-slate-300 group-hover:text-{color}-600 group-hover:translate-x-0.5 transition-all duration-200 shrink-0'
                 )
@@ -72,7 +72,7 @@ def continue_reading_card(book_prog: Dict[str, Any]):
             ).style('aspect-ratio: 2/3;').on('click', lambda id=b_id: ui.navigate.to(f"/read/{id}")):
                 ui.image(cover_url).classes('w-full h-full object-cover group-hover:scale-105 transition-transform duration-300')
                 with ui.element('div').classes(
-                    f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black border shadow-xs {txt_col} {bg_col}'
+                    f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded text-[8px] sm:text-xs font-black border shadow-xs {txt_col} {bg_col}'
                 ):
                     ui.label(file_type)
 
@@ -174,7 +174,7 @@ async def home_page():
             with ui.row().classes('items-center justify-between w-full mb-3 px-1'):
                 with ui.row().classes('items-center gap-2'):
                     ui.icon('auto_stories', size='sm').classes('text-indigo-600')
-                    ui.label('CONTINUE READING').classes('text-[11px] sm:text-xs font-black text-indigo-700 uppercase tracking-widest')
+                    ui.label('CONTINUE READING').classes('text-xs font-black text-indigo-700 uppercase tracking-widest')
                 if active_reading_items:
                     with ui.element('span').classes('text-xs font-bold text-slate-500'):
                         ui.label(f"{len(active_reading_items)} active session{'s' if len(active_reading_items) > 1 else ''}")
@@ -192,7 +192,7 @@ async def home_page():
                         ui.label("Choose a book from your library archive to pick up where you left off.").classes('text-xs text-slate-500')
 
         # 3. Quick Actions (The 4 Core Pillars)
-        ui.label('QUICK ACTIONS').classes('text-[11px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 px-1')
+        ui.label('QUICK ACTIONS').classes('text-xs font-bold text-slate-600 uppercase tracking-widest mb-3 px-1')
         with ui.grid().classes('w-full grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8'):
             action_card("Ask TARS AI", "Chat with AI librarian", "/static/tars_icon.svg", "cyan", "/chat")
             action_card("Study Planner", "Spaced repetition decks", "event_note", "purple", "/planner")

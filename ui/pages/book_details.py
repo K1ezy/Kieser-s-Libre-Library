@@ -327,7 +327,7 @@ class BookDetailsPage:
                                 ui.icon('subject', size='18px').classes('text-indigo-600')
                                 ui.label('SYNOPSIS').classes('text-xs font-black text-slate-500 uppercase tracking-widest')
                                 if has_real_synopsis and len(synopsis_text) > 280:
-                                    with ui.row().classes('items-center gap-1 text-[10px] font-bold text-slate-400 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-md'):
+                                    with ui.row().classes('items-center gap-1 text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-md'):
                                         ui.icon('unfold_more', size='12px')
                                         ui.label('Scrollable')
 
@@ -356,7 +356,7 @@ class BookDetailsPage:
 
                     # AI Tools
                     with ui.column().classes('w-full gap-3 mt-1'):
-                        ui.label('AI TOOLS FOR THIS DOCUMENT').classes('text-xs font-black text-slate-400 uppercase tracking-widest')
+                        ui.label('AI TOOLS FOR THIS DOCUMENT').classes('text-xs font-black text-slate-600 uppercase tracking-widest')
                         with ui.row().classes('w-full grid grid-cols-1 md:grid-cols-3 gap-3.5'):
                             def open_chat():
                                 app.storage.user['chat_focus_book_id'] = self.book_id

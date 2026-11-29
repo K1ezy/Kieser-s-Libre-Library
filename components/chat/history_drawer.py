@@ -39,9 +39,9 @@ class ChatHistoryDrawer:
                     ui.icon('history', size='22px').classes('text-indigo-600')
                     ui.label("Conversation History").classes('text-sm font-black text-slate-900 tracking-tight')
                     self.drawer_badge = ui.label("0").classes(
-                        'text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full'
+                        'text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full'
                     )
-                ui.button(icon='close', on_click=self.drawer.hide).props('flat round dense size=sm color=grey')
+                ui.button(icon='close', on_click=self.drawer.hide).props('flat round dense size=sm color=grey aria-label="Close"')
 
             # "+ New Chat" Action
             with ui.row().classes('p-3 pb-2 flex-none w-full border-b border-slate-100'):
@@ -109,12 +109,12 @@ class ChatHistoryDrawer:
         with ui.column().classes('w-full items-center justify-center py-12 text-center px-4'):
             ui.icon('chat_bubble_outline', size='3em').classes('text-slate-300 mb-2')
             ui.label("No conversations found").classes('text-xs font-bold text-slate-600')
-            ui.label("Conversations you create will appear here.").classes('text-[11px] text-slate-400 max-w-[200px]')
+            ui.label("Conversations you create will appear here.").classes('text-xs text-slate-600 max-w-[200px]')
 
     def _render_group_header(self, group_name: str, count: int) -> None:
         with ui.row().classes('w-full items-center justify-between px-2 pt-3 pb-1'):
-            ui.label(group_name).classes('text-[10px] font-black text-slate-400 uppercase tracking-widest')
-            ui.label(f"{count}").classes('text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded-full')
+            ui.label(group_name).classes('text-xs font-black text-slate-600 uppercase tracking-widest')
+            ui.label(f"{count}").classes('text-xs font-bold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded-full')
 
     def _render_item(self, session_data: dict) -> None:
         sid = session_data.get('id')
@@ -146,7 +146,7 @@ class ChatHistoryDrawer:
                 'hover:border-indigo-300 cursor-pointer group transition-all shadow-sm'
             )
             title_classes = 'text-xs font-semibold text-slate-700 group-hover:text-indigo-600 truncate w-full'
-            icon_classes = 'text-slate-400 group-hover:text-indigo-500'
+            icon_classes = 'text-slate-600 group-hover:text-indigo-500'
 
         with ui.card().classes(card_classes):
             with ui.row().classes('w-full items-center justify-between no-wrap gap-2'):
@@ -158,15 +158,15 @@ class ChatHistoryDrawer:
                         ui.label(title).classes(title_classes)
                         with ui.row().classes('items-center gap-1.5 flex-wrap'):
                             if time_str:
-                                ui.label(time_str).classes('text-[10px] text-slate-400 font-medium')
+                                ui.label(time_str).classes('text-xs text-slate-600 font-medium')
                             if msg_cnt:
-                                ui.label(f"• {msg_cnt} msgs").classes('text-[10px] text-slate-400 font-semibold')
+                                ui.label(f"• {msg_cnt} msgs").classes('text-xs text-slate-600 font-semibold')
                             if book_t:
-                                with ui.row().classes('items-center gap-0.5 bg-indigo-100 text-indigo-700 px-1.5 py-0.2 rounded text-[9px] font-bold max-w-[120px] truncate'):
+                                with ui.row().classes('items-center gap-0.5 bg-indigo-100 text-indigo-700 px-1.5 py-0.2 rounded text-xs font-bold max-w-[120px] truncate'):
                                     ui.icon('book', size='10px')
                                     ui.label(book_t).classes('truncate')
 
                 with ui.row().classes('items-center gap-0.5 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity'):
                     with ui.button(icon='delete_outline', on_click=lambda s=sid: self.on_delete_session(s)) \
-                            .props('flat round dense size=xs color=grey-7').classes('hover:text-rose-600'):
+                            .props('flat round dense size=xs color=grey-7 aria-label="Delete conversation"').classes('hover:text-rose-600'):
                         ui.tooltip('Delete conversation')

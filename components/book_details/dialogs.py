@@ -15,7 +15,7 @@ def open_cover_dialog(title: str, cover_url: str):
             with ui.column().classes('gap-0 max-w-[80%]'):
                 ui.label(title).classes('font-bold text-slate-800 text-sm sm:text-base truncate')
                 ui.label('Front Page Cover Preview').classes('text-xs text-indigo-600 font-semibold')
-            ui.button(icon='close', on_click=cover_dialog.close).props('flat round dense size=sm color=grey')
+            ui.button(icon='close', on_click=cover_dialog.close).props('flat round dense size=sm color=grey aria-label="Close"')
         with ui.element('div').classes('w-full max-h-[72vh] flex items-center justify-center overflow-hidden rounded-2xl my-3 bg-slate-50 border border-slate-100 shadow-inner'):
             ui.image(cover_url).classes('max-h-[70vh] object-contain rounded-xl shadow-md')
         with ui.row().classes('w-full justify-end pt-1'):
@@ -45,7 +45,7 @@ def open_edit_metadata_dialog(book_id: str, book: Dict[str, Any], on_saved: Call
                 with ui.element('div').classes('p-2 rounded-xl bg-indigo-50 text-indigo-600'):
                     ui.icon('edit_note', size='20px')
                 ui.label('Edit Book Metadata').classes('text-lg font-black text-slate-900')
-            ui.button(icon='close', on_click=edit_dialog.close).props('flat round dense size=sm color=grey')
+            ui.button(icon='close', on_click=edit_dialog.close).props('flat round dense size=sm color=grey aria-label="Close"')
 
         with ui.column().classes('w-full gap-3.5 py-4 overflow-y-auto flex-grow no-scrollbar'):
             title_input = ui.input(label='Title', value=title).props('outlined dense rounded').classes('w-full')
@@ -177,7 +177,7 @@ async def open_borrow_dialog(book_id: str, book: Dict[str, Any]):
                 with ui.column().classes('gap-0'):
                     ui.label('Circulation Borrowing').classes('text-base sm:text-lg font-black text-slate-900')
                     ui.label('Borrow Physical Book Copy').classes('text-xs text-slate-500 font-medium')
-            ui.button(icon='close', on_click=borrow_dialog.close).props('flat round dense size=sm color=grey')
+            ui.button(icon='close', on_click=borrow_dialog.close).props('flat round dense size=sm color=grey aria-label="Close"')
 
         with ui.column().classes('w-full gap-4 py-2'):
             # Privilege Notice Card
@@ -204,7 +204,7 @@ async def open_borrow_dialog(book_id: str, book: Dict[str, Any]):
 
             # Book Summary Pill
             with ui.element('div').classes('w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center gap-3'):
-                ui.icon('book', size='24px').classes('text-slate-400')
+                ui.icon('book', size='24px').classes('text-slate-600')
                 with ui.column().classes('gap-0 overflow-hidden'):
                     ui.label(title).classes('text-sm font-bold text-slate-800 truncate')
                     ui.label(f"by {author_name}").classes('text-xs text-slate-500 truncate')
@@ -212,16 +212,16 @@ async def open_borrow_dialog(book_id: str, book: Dict[str, Any]):
             # Circulation Details Grid
             with ui.element('div').classes('w-full grid grid-cols-2 gap-3 p-3 bg-slate-50/60 rounded-2xl border border-slate-100 text-xs'):
                 with ui.column().classes('gap-0.5'):
-                    ui.label('Borrower Name').classes('text-[11px] font-semibold text-slate-400')
+                    ui.label('Borrower Name').classes('text-xs font-semibold text-slate-600')
                     ui.label(user_display).classes('font-bold text-slate-800 truncate')
                 with ui.column().classes('gap-0.5'):
-                    ui.label('Institutional ID').classes('text-[11px] font-semibold text-slate-400')
+                    ui.label('Institutional ID').classes('text-xs font-semibold text-slate-600')
                     ui.label(inst_id).classes('font-bold font-mono text-indigo-600')
                 with ui.column().classes('gap-0.5'):
-                    ui.label('Loan Duration').classes('text-[11px] font-semibold text-slate-400')
+                    ui.label('Loan Duration').classes('text-xs font-semibold text-slate-600')
                     ui.label(f"{loan_days} Days").classes('font-bold text-slate-800')
                 with ui.column().classes('gap-0.5'):
-                    ui.label('Due Date').classes('text-[11px] font-semibold text-slate-400')
+                    ui.label('Due Date').classes('text-xs font-semibold text-slate-600')
                     ui.label(formatted_due).classes('font-bold text-emerald-600')
 
             notes_input = ui.input(

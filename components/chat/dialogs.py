@@ -27,7 +27,7 @@ class BookPickerDialog:
                     with ui.element('div').classes('p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100'):
                         ui.icon('menu_book', size='20px')
                     ui.label("Focus on a Library Document").classes('text-base sm:text-lg font-black text-slate-900')
-                ui.button(icon='close', on_click=self.dialog.close).props('flat round dense size=sm color=grey')
+                ui.button(icon='close', on_click=self.dialog.close).props('flat round dense size=sm color=grey aria-label="Close"')
 
             ui.label("Constrain TARS AI answers and RAG retrieval exclusively to a single book or paper.").classes('text-xs text-slate-500 mb-3')
 
@@ -70,7 +70,7 @@ class BookPickerDialog:
 
         with self.list_container:
             if not books:
-                with ui.column().classes('w-full items-center py-8 text-center text-slate-400'):
+                with ui.column().classes('w-full items-center py-8 text-center text-slate-600'):
                     ui.icon('search_off', size='2.5em').classes('mb-1')
                     ui.label("No documents matching filter.").classes('text-xs font-semibold')
                 return
@@ -99,10 +99,10 @@ class BookPickerDialog:
                         ui.icon('menu_book', size='18px')
                     with ui.column().classes('gap-0 flex-grow min-w-0'):
                         ui.label(title).classes('text-xs font-bold text-slate-900 truncate w-full')
-                        ui.label(f"{author} • {ftype}").classes('text-[10px] text-slate-400 truncate')
+                        ui.label(f"{author} • {ftype}").classes('text-xs text-slate-600 truncate')
 
                 if is_active:
-                    ui.label('Current Focus').classes('text-[10px] font-bold text-indigo-700 bg-indigo-100 px-2.5 py-1 rounded-full shrink-0')
+                    ui.label('Current Focus').classes('text-xs font-bold text-indigo-700 bg-indigo-100 px-2.5 py-1 rounded-full shrink-0')
                 else:
                     ui.button('Focus', on_click=lambda b=book: (self.on_select_book(b), self.dialog.close())) \
                         .props('unelevated rounded-xl dense size=xs color=indigo').classes('font-bold shrink-0')

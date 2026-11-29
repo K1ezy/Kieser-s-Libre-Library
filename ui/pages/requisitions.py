@@ -79,7 +79,7 @@ async def requisitions_page():
                         with ui.row().classes('items-center gap-2 mb-1'):
                             with ui.element('div').classes(f'p-1.5 rounded-xl {bg_col} {text_col}'):
                                 ui.icon(icon_name, size='18px')
-                            ui.label(label_text).classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider')
+                            ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                         ui.label(val_text).classes('text-xl sm:text-2xl font-black text-slate-900')
 
         await refresh_summary()
@@ -150,13 +150,13 @@ async def requisitions_page():
                         with ui.grid().classes('w-full max-w-2xl mx-auto grid-cols-1 sm:grid-cols-3 gap-3 text-left mb-6'):
                             with ui.card().classes('p-3.5 bg-slate-50 border border-slate-200 rounded-2xl'):
                                 ui.label('1. Submission').classes('text-xs font-bold text-indigo-600')
-                                ui.label('Faculty submits course code, textbook title & syllabus justification.').classes('text-[11px] text-slate-500 mt-1 leading-snug')
+                                ui.label('Faculty submits course code, textbook title & syllabus justification.').classes('text-xs text-slate-500 mt-1 leading-snug')
                             with ui.card().classes('p-3.5 bg-slate-50 border border-slate-200 rounded-2xl'):
                                 ui.label('2. Committee Review').classes('text-xs font-bold text-blue-600')
-                                ui.label('Library staff evaluates collection budget & curriculum alignment.').classes('text-[11px] text-slate-500 mt-1 leading-snug')
+                                ui.label('Library staff evaluates collection budget & curriculum alignment.').classes('text-xs text-slate-500 mt-1 leading-snug')
                             with ui.card().classes('p-3.5 bg-slate-50 border border-slate-200 rounded-2xl'):
                                 ui.label('3. Shelf Availability').classes('text-xs font-bold text-emerald-600')
-                                ui.label('Purchased titles are cataloged and made accessible to students.').classes('text-[11px] text-slate-500 mt-1 leading-snug')
+                                ui.label('Purchased titles are cataloged and made accessible to students.').classes('text-xs text-slate-500 mt-1 leading-snug')
 
                         ui.button('Submit Book Requisition', icon='add', on_click=lambda: open_requisition_dialog())\
                             .props('unelevated rounded-xl color=indigo size=md font-bold shadow-md')
@@ -176,7 +176,7 @@ async def requisitions_page():
                                     with ui.element('div').classes(f'px-2.5 py-0.5 rounded-full text-xs font-black uppercase border flex items-center gap-1 {badge_style}'):
                                         ui.icon(badge_icon, size='14px')
                                         ui.label(st)
-                                    ui.label('FM-LIBS-002').classes('text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-200')
+                                    ui.label('FM-LIBS-002').classes('text-xs font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-200')
 
                                 author_txt = r.get('author', 'Unknown Author')
                                 pub_txt = f" • Publisher: {r.get('publisher')}" if r.get('publisher') else ""
@@ -190,9 +190,9 @@ async def requisitions_page():
                                     raw_urgency = r.get('urgency', 'Normal')
                                     urgency_col = 'text-rose-700 bg-rose-50 border-rose-200' if raw_urgency in ('Critical Priority', 'Critical for Accreditation') else 'text-slate-600 bg-slate-100 border-slate-200'
                                     display_urgency = 'Critical Priority' if raw_urgency == 'Critical for Accreditation' else raw_urgency
-                                    ui.label(display_urgency).classes(f'text-[10px] font-bold uppercase px-2 py-0.5 rounded-lg border {urgency_col}')
+                                    ui.label(display_urgency).classes(f'text-xs font-bold uppercase px-2 py-0.5 rounded-lg border {urgency_col}')
                                 date_str = datetime.fromtimestamp(r.get('created_at', time.time())).strftime("%b %d, %Y")
-                                ui.label(f"Submitted: {date_str}").classes('text-[10px] font-mono text-slate-400')
+                                ui.label(f"Submitted: {date_str}").classes('text-xs font-mono text-slate-600')
 
                         # FM-LIBS-002 Itemized Specs (Copies & Pricing)
                         price_val = float(r.get('price') or 0.0)
@@ -213,7 +213,7 @@ async def requisitions_page():
                                 ui.icon('school', size='sm').classes('text-indigo-600')
                                 ui.label(f"Course: {r.get('course_code', '')} - {r.get('course_title', '')}").classes('font-bold text-slate-800')
                             with ui.row().classes('items-center gap-1'):
-                                ui.icon('person', size='sm').classes('text-slate-400')
+                                ui.icon('person', size='sm').classes('text-slate-600')
                                 ui.label(f"Requested by: {r.get('faculty_name', 'Faculty')} ({r.get('email', '')})").classes('text-slate-600 font-medium')
 
                         if r.get('justification'):
@@ -228,7 +228,7 @@ async def requisitions_page():
                         if can_manage:
                             ui.separator().classes('my-2')
                             with ui.row().classes('w-full items-center justify-between gap-2 pt-1 flex-wrap'):
-                                ui.label('Update Procurement Pipeline:').classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider')
+                                ui.label('Update Procurement Pipeline:').classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                                 with ui.row().classes('gap-1.5 flex-wrap'):
                                     def make_status_updater(target_id=req_id, new_st="Approved"):
                                         async def update_click():
@@ -263,8 +263,8 @@ async def requisitions_page():
                 with ui.row().classes('items-center gap-2'):
                     ui.icon('post_add', size='md').classes('text-indigo-600')
                     ui.label('Faculty Book Requisition Form').classes('text-base sm:text-xl font-black text-slate-900')
-                    ui.label('FM-LIBS-002').classes('text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-200')
-                ui.button(icon='close', on_click=req_dialog.close).props('flat round dense size=sm color=grey')
+                    ui.label('FM-LIBS-002').classes('text-xs font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-200')
+                ui.button(icon='close', on_click=req_dialog.close).props('flat round dense size=sm color=grey aria-label="Close"')
 
             # Scrollable Form Body (Keyboard safe)
             with ui.column().classes('w-full p-4 sm:p-6 overflow-y-auto flex-1 gap-1'):

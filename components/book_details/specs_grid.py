@@ -52,7 +52,7 @@ def render_specs_grid(
     # 2. Publisher & Year Sub-row (if available)
     if publisher or pub_year:
         with ui.row().classes('items-center gap-2 text-xs font-semibold text-slate-500 mt-0.5'):
-            ui.icon('business', size='15px').classes('text-slate-400')
+            ui.icon('business', size='15px').classes('text-slate-600')
             meta_parts = []
             if publisher:
                 meta_parts.append(str(publisher))
@@ -71,7 +71,7 @@ def render_specs_grid(
 
     if combined_tags:
         with ui.row().classes('gap-1.5 flex-wrap items-center mt-1'):
-            ui.label('Tags:').classes('text-[11px] font-black text-slate-400 uppercase tracking-widest mr-1')
+            ui.label('Tags:').classes('text-xs font-black text-slate-600 uppercase tracking-widest mr-1')
             for tag in combined_tags[:8]:
                 with ui.row().classes('items-center gap-1 bg-purple-50 text-purple-700 border border-purple-200 px-2.5 py-0.5 rounded-lg text-xs font-bold shadow-xs'):
                     ui.icon('tag', size='12px').classes('text-purple-500')

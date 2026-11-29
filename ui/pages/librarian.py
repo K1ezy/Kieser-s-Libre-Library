@@ -90,9 +90,9 @@ async def librarian_dashboard():
                     with ui.row().classes('items-center gap-2 mb-1.5'):
                         with ui.element('div').classes(f'p-1.5 rounded-xl {bg_col} {text_col}'):
                             ui.icon(icon_name, size='18px')
-                        ui.label(label_text).classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate')
+                        ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider truncate')
                     ui.label(val_text).classes('text-xl sm:text-2xl font-black text-slate-900')
-                    ui.label(sub_text).classes('text-[10px] sm:text-[11px] text-slate-500 font-medium')
+                    ui.label(sub_text).classes('text-xs sm:text-xs text-slate-500 font-medium')
 
         # 3. Fast Action Command Center
         with ui.card().classes('w-full p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm mb-6'):
@@ -113,7 +113,7 @@ async def librarian_dashboard():
                         with ui.row().classes('items-center gap-2 mb-1.5'):
                             ui.icon(act_icon, size='20px').classes(act_color)
                             ui.label(act_title).classes('text-sm font-bold text-slate-900')
-                        ui.label(act_desc).classes('text-[11px] text-slate-500 leading-snug')
+                        ui.label(act_desc).classes('text-xs text-slate-500 leading-snug')
 
         # 4. Two-Column Dashboard Layout
         with ui.grid().classes('w-full grid-cols-1 lg:grid-cols-12 gap-6'):
@@ -136,7 +136,7 @@ async def librarian_dashboard():
                         with ui.element('div').classes('w-full p-6 bg-slate-50 rounded-2xl text-center border border-slate-100'):
                             ui.icon('check_circle', size='32px').classes('text-emerald-500 mb-1')
                             ui.label('All borrowed physical books are currently checked in!').classes('text-xs font-bold text-slate-700')
-                            ui.label('Loans issued to faculty (30d) or students (7d) will appear here for return processing.').classes('text-[11px] text-slate-400')
+                            ui.label('Loans issued to faculty (30d) or students (7d) will appear here for return processing.').classes('text-xs text-slate-600')
                     else:
                         with ui.column().classes('w-full gap-2.5'):
                             for loan in active_loans:
@@ -154,7 +154,7 @@ async def librarian_dashboard():
                                             with ui.row().classes('items-center gap-2 flex-wrap'):
                                                 ui.label(l_title).classes('text-sm font-black text-slate-900 truncate')
                                                 status_badge(b_role, 'indigo' if is_fac else 'slate')
-                                            with ui.row().classes('items-center gap-1.5 flex-wrap text-[11px] text-slate-500'):
+                                            with ui.row().classes('items-center gap-1.5 flex-wrap text-xs text-slate-500'):
                                                 ui.label(f"Borrower: {loan.get('borrower_name', 'User')}")
                                                 ui.label('•')
                                                 ui.label(f"ID: {loan.get('institutional_id', 'N/A')}").classes('font-mono font-bold text-slate-700')
@@ -191,7 +191,7 @@ async def librarian_dashboard():
                         with ui.element('div').classes('w-full p-6 bg-slate-50 rounded-2xl text-center border border-slate-100'):
                             ui.icon('task_alt', size='32px').classes('text-emerald-500 mb-1')
                             ui.label('All faculty requisitions have been processed!').classes('text-xs font-bold text-slate-700')
-                            ui.label('No pending requests awaiting librarian committee review.').classes('text-[11px] text-slate-400')
+                            ui.label('No pending requests awaiting librarian committee review.').classes('text-xs text-slate-600')
                     else:
                         with ui.column().classes('w-full gap-2.5'):
                             for r in pending_reqs:
@@ -199,7 +199,7 @@ async def librarian_dashboard():
                                     with ui.row().classes('w-full items-start justify-between gap-2'):
                                         with ui.column().classes('gap-0.5 min-w-0 flex-1'):
                                             ui.label(r.get('book_title', 'Untitled')).classes('text-sm font-black text-slate-900 truncate')
-                                            with ui.row().classes('items-center gap-1.5 flex-wrap text-[11px] text-slate-500'):
+                                            with ui.row().classes('items-center gap-1.5 flex-wrap text-xs text-slate-500'):
                                                 ui.label(f"By {r.get('author', 'Unknown Author')}")
                                                 ui.label('•')
                                                 ui.label(f"Course: {r.get('course_code', 'N/A')}").classes('font-bold text-indigo-600')
@@ -227,11 +227,11 @@ async def librarian_dashboard():
                                         .classes('border border-indigo-100 shrink-0 font-bold')
                                     with ui.column().classes('gap-0 min-w-0 flex-1'):
                                         ui.label(b.get('title', 'Untitled')).classes('text-xs sm:text-sm font-bold text-slate-900 truncate')
-                                        ui.label(b.get('display_author', 'Unknown Author')).classes('text-[11px] text-slate-400 truncate')
+                                        ui.label(b.get('display_author', 'Unknown Author')).classes('text-xs text-slate-600 truncate')
                                 with ui.row().classes('items-center gap-2 shrink-0'):
                                     status_badge(ft, 'slate')
                                     ui.button(icon='arrow_forward', on_click=lambda bid=b_id: ui.navigate.to(f'/book/{bid}')) \
-                                        .props('flat round dense size=sm color=indigo')
+                                        .props('flat round dense size=sm color=indigo aria-label="Next"')
 
             # Right Column (5 cols): OPDS Feed, Format Ratio, Entrance Summary
             with ui.column().classes('lg:col-span-5 gap-6'):
@@ -251,7 +251,7 @@ async def librarian_dashboard():
                             ui.notify('OPDS Feed URL copied! Enter this in your e-reader app.', type='positive')
                         )).props('unelevated rounded-xl color=indigo size=sm font-bold w-full')
 
-                    with ui.column().classes('w-full gap-1 text-[11px] text-slate-500'):
+                    with ui.column().classes('w-full gap-1 text-xs text-slate-500'):
                         ui.label('📱 Compatible with: Apple Books, Moon+ Reader, KOReader (Kindle/Kobo), Foliate, and Thorium Reader.').classes('italic')
 
                 # Section D: Collection Format Distribution
@@ -292,7 +292,7 @@ async def librarian_dashboard():
                     
                     with ui.row().classes('w-full p-3.5 bg-slate-50 rounded-2xl border border-slate-200 items-center justify-between mb-1'):
                         with ui.column().classes('gap-0'):
-                            ui.label('Active in Library').classes('text-[11px] font-bold text-slate-500 uppercase tracking-wider')
+                            ui.label('Active in Library').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
                             ui.label(f"{active_visitors} Visitors").classes('text-lg font-black text-slate-900')
                         ui.button(
                             'OPEN GATE TERMINAL',

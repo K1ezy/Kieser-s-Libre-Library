@@ -134,7 +134,7 @@ async def attendance_page():
                         with ui.row().classes('items-center gap-2 mb-1'):
                             with ui.element('div').classes(f'p-1.5 rounded-xl {bg_col} {text_col}'):
                                 ui.icon(icon_name, size='18px')
-                            ui.label(label_text).classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider')
+                            ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                         ui.label(val_text).classes('text-xl sm:text-2xl font-black text-slate-900')
 
         await refresh_stats()
@@ -243,7 +243,7 @@ async def attendance_page():
                                     with ui.row().classes('items-center gap-2'):
                                         ui.element('div').classes('w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse')
                                         ui.label('LIVE DOORWAY STREAM').classes('text-xs font-black text-slate-900 uppercase tracking-wider')
-                                    ui.label('Real-time Logs (Admin Only)').classes('text-[11px] font-bold text-slate-400')
+                                    ui.label('Real-time Logs (Admin Only)').classes('text-xs font-bold text-slate-600')
 
                                 live_feed_container = ui.column().classes('w-full gap-2.5 max-h-[520px] overflow-y-auto')
 
@@ -299,7 +299,7 @@ async def attendance_page():
                         with ui.column().classes('gap-0.5'):
                             with ui.row().classes('items-center gap-2'):
                                 ui.label('Daily Library Visitor / Entrance Log Summary').classes('text-base sm:text-lg font-black text-slate-900')
-                                ui.label('FORM FM-LIBS-009').classes('text-[11px] font-bold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full border border-indigo-200')
+                                ui.label('FORM FM-LIBS-009').classes('text-xs font-bold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full border border-indigo-200')
                             ui.label('Official institutional visitor record replacing paper logbooks (NEMSU Tandag Campus)').classes('text-xs text-slate-500')
 
                         with ui.row().classes('items-center gap-2 flex-wrap'):

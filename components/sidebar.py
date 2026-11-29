@@ -30,15 +30,17 @@ def sidebar(chat_interface=None) -> ui.left_drawer:
                     ui.image('/static/Libre-Library_icon.svg').classes('w-7 h-7 sm:w-8 sm:h-8 object-contain').props('no-spinner')
                 with ui.column().classes('gap-0'):
                     ui.label('Libre Library').classes('text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-none')
-                    ui.label('Knowledge Archive').classes('text-[10px] font-semibold text-slate-400 uppercase tracking-wider')
+                    ui.label('Knowledge Archive').classes('text-xs font-semibold text-slate-600 uppercase tracking-wider')
 
             with ui.button(icon='close', on_click=lambda: (drawer.set_visibility(False), drawer.hide())) \
                     .props('flat round dense color=grey-7 size=md aria-label="Close navigation sidebar"') \
-                    .classes('w-9 h-9 rounded-full hover:bg-slate-200/70 text-slate-600 transition-colors shrink-0'):
+                    .classes('min-w-[44px] min-h-[44px] rounded-full hover:bg-slate-200/70 text-slate-600 transition-colors shrink-0'):
                 ui.tooltip('Close Menu')
 
-        # 2. DYNAMIC NAVIGATION LINKS (Role-Specific & Touch-Optimized)
-        with ui.column().classes('w-full p-3 sm:p-4 gap-1.5 flex-grow overflow-y-auto no-scrollbar touch-pan-y overscroll-contain'):
+        # 2. DYNAMIC NAVIGATION LINKS (Role-Specific, Hick's & Jakob's Law, <nav> landmark)
+        with ui.element('nav').props('aria-label="Main navigation"').classes(
+            'w-full p-3 sm:p-4 flex flex-col gap-1.5 flex-grow overflow-y-auto no-scrollbar touch-pan-y overscroll-contain'
+        ):
 
             current_path = app.storage.client.get('page_path', '/')
 
@@ -51,69 +53,61 @@ def sidebar(chat_interface=None) -> ui.left_drawer:
                 if is_active:
                     color_classes = 'bg-indigo-50/90 text-indigo-700 font-bold shadow-xs border border-indigo-100/80'
                 else:
-                    color_classes = 'text-slate-600 hover:bg-slate-100/90 active:bg-slate-100 hover:text-slate-900 font-medium'
+                    color_classes = 'text-slate-700 hover:bg-slate-100/90 active:bg-slate-100 hover:text-slate-900 font-medium'
 
                 def on_navigate():
                     drawer.set_visibility(False)
                     drawer.hide()
                     ui.navigate.to(target)
 
-                with ui.element('div').classes(f'{base_classes} {color_classes}').on('click', on_navigate):
+                item = ui.element('div').props(
+                    f'role="link" tabindex="0" aria-current="{"page" if is_active else "false"}"'
+                ).classes(f'{base_classes} {color_classes}').on('click', on_navigate).on('keydown.enter', on_navigate)
+                with item:
                     with ui.row().classes('items-center gap-3 min-w-0'):
                         if icon.endswith('.svg') or '/' in icon:
-                            ui.image(icon).classes('w-5 h-5 object-contain group-hover:scale-105 transition-transform shrink-0').props('no-spinner')
+                            ui.image(icon).classes('w-5 h-5 object-contain group-hover:scale-105 transition-transform shrink-0').props('no-spinner alt=""')
                         else:
                             ui.icon(icon).classes('text-xl group-hover:scale-105 transition-transform shrink-0')
                         ui.label(text).classes('text-sm truncate')
                     if badge_text:
-                        ui.label(badge_text).classes('text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 shrink-0')
+                        ui.label(badge_text).classes('text-xs font-bold px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 shrink-0')
 
             # -------------------------------------------------------------
-            # SECTION 1: ACADEMIC CORE (Universal for All Roles)
+            # SECTION 1: LIBRARY (Hick's & Jakob's Law: plain names)
             # -------------------------------------------------------------
-            ui.label('ACADEMIC CORE').classes('text-[10px] font-bold text-slate-400 uppercase px-2 mt-1 mb-0.5 tracking-widest')
+            ui.label('LIBRARY').classes('text-xs font-bold text-slate-600 uppercase px-2 mt-1 mb-0.5 tracking-widest')
             nav_link('Home', 'dashboard', '/')
-            nav_link('Library Archive', 'library_books', '/books')
+            nav_link('Catalog', 'library_books', '/books')
+            if user_role == 'student':
+                nav_link('Library Pass', 'badge', '/attendance')
 
             # -------------------------------------------------------------
-            # SECTION 2: AI LEARNING WORKSTATION (Universal for All Roles)
+            # SECTION 2: STUDY
             # -------------------------------------------------------------
-            ui.label('AI TOOLS & RESEARCH').classes('text-[10px] font-bold text-slate-400 uppercase px-2 mt-3 mb-0.5 tracking-widest')
+            ui.label('STUDY').classes('text-xs font-bold text-slate-600 uppercase px-2 mt-3 mb-0.5 tracking-widest')
             nav_link('TARS AI Librarian', '/static/tars_icon.svg', '/chat')
             nav_link('Study Planner', 'event_note', '/planner')
             nav_link('AI Summarizer', 'summarize', '/summarizer')
 
             # -------------------------------------------------------------
-            # SECTION 3: ROLE-SPECIFIC CAMPUS MODULES
+            # SECTION 3: OPERATIONS (Role-Specific)
             # -------------------------------------------------------------
-            if user_role == 'student':
-                # Student View: Focused on Personal Access & Pass
-                ui.label('CAMPUS ACCESS').classes('text-[10px] font-bold text-slate-400 uppercase px-2 mt-3 mb-0.5 tracking-widest')
-                nav_link('Library Pass & QR', 'badge', '/attendance')
-
-            elif user_role == 'faculty':
-                # Faculty View: Curricular Requests & Program Metrics
-                ui.label('FACULTY SERVICES').classes('text-[10px] font-bold text-slate-400 uppercase px-2 mt-3 mb-0.5 tracking-widest')
+            if user_role == 'faculty':
+                ui.label('OPERATIONS').classes('text-xs font-bold text-slate-600 uppercase px-2 mt-3 mb-0.5 tracking-widest')
                 nav_link('Book Requisitions', 'post_add', '/requisitions')
-                nav_link('Library Pass & QR', 'badge', '/attendance')
+                nav_link('Library Pass', 'badge', '/attendance')
                 nav_link('Program Analytics', 'insights', '/analytics')
 
             elif is_librarian:
-                # Librarian & Admin View: Operational Station & Catalog Ingestion
-                ui.label('LIBRARY OPERATIONS').classes('text-[10px] font-bold text-slate-400 uppercase px-2 mt-3 mb-0.5 tracking-widest')
-                nav_link('Librarian Hub', 'local_library', '/librarian', badge_text='OPS')
-                nav_link('Entrance & Pass Terminal', 'badge', '/attendance')
+                ui.label('OPERATIONS').classes('text-xs font-bold text-slate-600 uppercase px-2 mt-3 mb-0.5 tracking-widest')
+                nav_link('Librarian Desk', 'local_library', '/librarian', badge_text='OPS')
+                nav_link('Gate scanner', 'badge', '/attendance')
+                nav_link('Add books', 'cloud_upload', '/upload')
                 nav_link('Book Requisitions', 'post_add', '/requisitions')
-                nav_link('Ingest & Upload', 'cloud_upload', '/upload')
                 nav_link('Program Analytics', 'insights', '/analytics')
-
-            # -------------------------------------------------------------
-            # SECTION 4: SYSTEM GOVERNANCE (System Administrator Only)
-            # -------------------------------------------------------------
-            if is_admin:
-                ui.separator().classes('my-2 opacity-60')
-                ui.label('SYSTEM GOVERNANCE').classes('text-[10px] font-bold text-slate-400 uppercase px-2 mb-0.5 tracking-widest')
-                nav_link('Admin Console', 'admin_panel_settings', '/admin', badge_text='IT GOV')
+                if is_admin:
+                    nav_link('Admin Console', 'admin_panel_settings', '/admin', badge_text='ADMIN')
 
         # 3. FOOTER: USER PROFILE & ROLE BADGE
         user_name = app.storage.user.get('username') or 'Account'
@@ -139,7 +133,7 @@ def sidebar(chat_interface=None) -> ui.left_drawer:
                 with ui.column().classes('gap-0 flex-1 min-w-0'):
                     ui.label(user_name).classes('text-xs font-bold text-slate-900 truncate w-full leading-tight')
                     with ui.row().classes('items-center gap-1'):
-                        ui.label(user_role.upper()).classes(f'text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded border {badge_cls} leading-normal')
+                        ui.label(user_role.upper()).classes(f'text-xs font-black uppercase tracking-wider px-1.5 py-0.2 rounded border {badge_cls} leading-normal')
 
             with ui.button(icon='logout', on_click=lambda: (clear_user_session(), ui.navigate.to('/login'))) \
                     .props('flat round dense color=grey-6 size=sm aria-label="Sign Out"') \

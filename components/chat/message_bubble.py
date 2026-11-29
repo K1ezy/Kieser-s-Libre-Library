@@ -232,7 +232,7 @@ def render_citation_chips(citations: list, container) -> None:
 
         container.set_visibility(True)
         with container:
-            ui.label("Sources & Citations:").classes('text-[10px] font-bold uppercase tracking-wider text-slate-400')
+            ui.label("Sources & Citations:").classes('text-xs font-bold uppercase tracking-wider text-slate-600')
             for cit in citations:
                 label_txt = cit.get('title') or cit.get('source', 'Document')
                 if len(label_txt) > 28:
@@ -247,7 +247,7 @@ def render_citation_chips(citations: list, container) -> None:
                         f'href="{deep_href}" target="_blank" rel="noopener noreferrer"'
                     ).classes(
                         'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 '
-                        'border border-indigo-200 text-[11px] text-indigo-700 '
+                        'border border-indigo-200 text-xs text-indigo-700 '
                         'font-semibold shadow-sm transition-all hover:scale-105 no-underline '
                         'cursor-pointer hover:bg-indigo-100 hover:text-indigo-800'
                     )
@@ -255,7 +255,7 @@ def render_citation_chips(citations: list, container) -> None:
                 else:
                     badge_row = ui.row().classes(
                         'items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 '
-                        'border border-indigo-200 text-[11px] text-indigo-700 '
+                        'border border-indigo-200 text-xs text-indigo-700 '
                         'font-semibold shadow-sm transition-all'
                     )
 
@@ -302,13 +302,13 @@ def render_assistant_message(
                         with ui.element('div').classes('w-6 h-6 rounded-lg bg-cyan-50 flex items-center justify-center border border-cyan-100 p-0.5 shrink-0 shadow-2xs'):
                             ui.image('/static/tars_icon.svg').classes('w-full h-full object-contain').props('no-spinner')
                         ui.label('TARS AI').classes('text-xs font-bold text-slate-900')
-                        ui.label('Librarian').classes('text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100')
+                        ui.label('Librarian').classes('text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100')
                         if teaching_mode:
-                            ui.label('Socratic Tutor').classes('text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200')
+                            ui.label('Socratic Tutor').classes('text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200')
 
                     with ui.row().classes('items-center gap-1'):
-                        tts_btn = ui.button(icon='volume_up').props('flat round dense size=xs color=grey-7').tooltip('Read Aloud (TTS)')
-                        copy_btn = ui.button(icon='content_copy').props('flat round dense size=xs color=grey-7').tooltip('Copy Response')
+                        tts_btn = ui.button(icon='volume_up').props('flat round dense size=xs color=grey-7 aria-label="Read Aloud (TTS)"').tooltip('Read Aloud (TTS)')
+                        copy_btn = ui.button(icon='content_copy').props('flat round dense size=xs color=grey-7 aria-label="Copy Response"').tooltip('Copy Response')
 
                 status_label = None
                 if in_progress:
@@ -367,6 +367,6 @@ def render_welcome_state(
                         with ui.row().classes('items-center justify-between w-full mb-1'):
                             ui.label(label).classes('text-xs font-bold text-indigo-600')
                             ui.icon('arrow_forward', size='14px').classes('text-slate-300 group-hover:text-indigo-500 group-hover:translate-x-1 transition-all')
-                        ui.label(prompt_text).classes('text-[11px] sm:text-xs text-slate-500 font-medium line-clamp-2 leading-snug')
+                        ui.label(prompt_text).classes('text-xs text-slate-500 font-medium line-clamp-2 leading-snug')
 
         return welcome_col

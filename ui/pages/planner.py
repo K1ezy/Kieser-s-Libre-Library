@@ -50,7 +50,7 @@ class FlashcardCarousel(ui.element):
         if not self.cards:
             with self:
                 ui.icon('school', size='3.5rem').classes('text-slate-300 mb-2')
-                ui.label("No flashcards found in this study deck.").classes('text-slate-400 text-sm')
+                ui.label("No flashcards found in this study deck.").classes('text-slate-600 text-sm')
             return
 
         with self:
@@ -85,15 +85,15 @@ class FlashcardCarousel(ui.element):
 
                 with self.front:
                     with ui.row().classes('w-full justify-between items-center mb-2'):
-                        ui.label("QUESTION").classes('text-[11px] font-extrabold tracking-widest text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100')
+                        ui.label("QUESTION").classes('text-xs font-extrabold tracking-widest text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100')
                         ui.label(f"#{current_num}").classes('text-xs font-bold text-slate-300')
 
                     # Question Content
                     with ui.column().classes('w-full flex-grow items-center justify-center overflow-y-auto my-auto px-2 max-h-[190px]'):
                         ui.label(self.get_text('q')).classes('text-base sm:text-xl font-semibold text-slate-800 leading-snug break-words')
 
-                    with ui.row().classes('items-center gap-1 text-[11px] text-slate-400 mt-2'):
-                        ui.icon('touch_app', size='xs').classes('text-slate-400')
+                    with ui.row().classes('items-center gap-1 text-xs text-slate-600 mt-2'):
+                        ui.icon('touch_app', size='xs').classes('text-slate-600')
                         ui.label("Click card or press Spacebar to flip").classes('font-medium')
 
                 # --- BACK FACE (Answer) ---
@@ -105,14 +105,14 @@ class FlashcardCarousel(ui.element):
 
                 with self.back:
                     with ui.row().classes('w-full justify-between items-center mb-2'):
-                        ui.label("EXPLANATION & ANSWER").classes('text-[11px] font-extrabold tracking-widest text-white bg-white/20 px-2.5 py-0.5 rounded-full')
+                        ui.label("EXPLANATION & ANSWER").classes('text-xs font-extrabold tracking-widest text-white bg-white/20 px-2.5 py-0.5 rounded-full')
                         ui.label(f"#{current_num}").classes('text-xs font-bold text-indigo-200')
 
                     # Answer Content
                     with ui.column().classes('w-full flex-grow items-center justify-center overflow-y-auto my-auto px-2 max-h-[190px]'):
                         ui.label(self.get_text('a')).classes('text-sm sm:text-lg font-medium text-white leading-relaxed break-words')
 
-                    with ui.row().classes('items-center gap-1 text-[11px] text-indigo-200 mt-2'):
+                    with ui.row().classes('items-center gap-1 text-xs text-indigo-200 mt-2'):
                         ui.icon('sync', size='xs').classes('text-indigo-200')
                         ui.label("Click card or press Spacebar to flip back").classes('font-medium')
 
@@ -120,7 +120,7 @@ class FlashcardCarousel(ui.element):
             with ui.row().classes('mt-4 sm:mt-6 gap-2 sm:gap-4 items-center justify-center flex-wrap w-full max-w-xl'):
                 # Previous Button
                 ui.button(icon='arrow_back', on_click=self.prev_card)\
-                    .props('round flat color=indigo size=md')\
+                    .props('round flat color=indigo size=md aria-label="Previous Card (Left Arrow)"')\
                     .tooltip('Previous Card (Left Arrow)')\
                     .classes('bg-white border border-slate-200 shadow-xs hover:bg-slate-50')
 
@@ -132,19 +132,19 @@ class FlashcardCarousel(ui.element):
 
                 # Next Button
                 ui.button(icon='arrow_forward', on_click=self.next_card)\
-                    .props('round flat color=indigo size=md')\
+                    .props('round flat color=indigo size=md aria-label="Next Card (Right Arrow)"')\
                     .tooltip('Next Card (Right Arrow)')\
                     .classes('bg-white border border-slate-200 shadow-xs hover:bg-slate-50')
 
                 # Shuffle Button
                 ui.button(icon='shuffle', on_click=self.shuffle_cards)\
-                    .props('round flat color=grey-7 size=sm')\
+                    .props('round flat color=grey-7 size=sm aria-label="Shuffle Deck"')\
                     .tooltip('Shuffle Deck')\
                     .classes('ml-2 bg-white border border-slate-200 shadow-xs hover:bg-slate-50')
 
                 # Reset to Card 1
                 ui.button(icon='replay', on_click=self.reset_deck)\
-                    .props('round flat color=grey-7 size=sm')\
+                    .props('round flat color=grey-7 size=sm aria-label="Restart from Card 1"')\
                     .tooltip('Restart from Card 1')\
                     .classes('bg-white border border-slate-200 shadow-xs hover:bg-slate-50')
 
@@ -321,12 +321,12 @@ class StudyPlannerPage:
                                     "⚡ Synthesizing Study Cards..." if is_generating else "Study Deck Generator"
                                 )
                             )
-                            ui.label(status_sub).classes('text-[11px] text-slate-400 font-medium')
+                            ui.label(status_sub).classes('text-xs text-slate-600 font-medium')
 
                     with ui.row().classes('items-center gap-1.5'):
                         # Regenerate / replace button (only visible if deck exists and not generating)
                         self.modal_refresh_btn = ui.button(icon='refresh', on_click=lambda: self._show_upload_screen(content_area, task, dialog))\
-                            .props('flat round color=grey-7 size=sm')\
+                            .props('flat round color=grey-7 size=sm aria-label="Regenerate or change source document"')\
                             .tooltip('Regenerate or change source document')
                         self.modal_refresh_btn.set_visibility(bool(deck and deck.get('cards')) and not is_generating)
 
@@ -337,7 +337,7 @@ class StudyPlannerPage:
                             else:
                                 dialog.close()
 
-                        ui.button(icon='close', on_click=handle_close_click).props('flat round color=grey-7 size=sm')
+                        ui.button(icon='close', on_click=handle_close_click).props('flat round color=grey-7 size=sm aria-label="Close"')
 
                 # --- MODAL CONTENT AREA (Perfect Centering) ---
                 content_area = ui.column().classes(
@@ -401,7 +401,7 @@ class StudyPlannerPage:
                         ui.icon('tune', size='sm').classes('text-indigo-600')
                     with ui.column().classes('gap-0 min-w-0'):
                         ui.label("Flashcard Quantity").classes('font-bold text-slate-800 text-xs sm:text-sm')
-                        ui.label("Set target deck size (up to 30 flashcards maximum)").classes('text-[11px] text-slate-400')
+                        ui.label("Set target deck size (up to 30 flashcards maximum)").classes('text-xs text-slate-600')
 
                 self.quantity_select = ui.select(
                     options={
@@ -448,7 +448,7 @@ class StudyPlannerPage:
                                 ui.icon('library_books', size='sm').classes('text-purple-600')
                             with ui.column().classes('gap-0'):
                                 ui.label("From Library").classes('font-bold text-slate-800 text-sm sm:text-base')
-                                ui.label("Select an existing catalog document").classes('text-[11px] text-slate-400')
+                                ui.label("Select an existing catalog document").classes('text-xs text-slate-600')
 
                         # Searchable library dropdown
                         self.library_select = ui.select(
@@ -459,7 +459,7 @@ class StudyPlannerPage:
 
                         # Selected Document Pill Indicator
                         self.selected_doc_badge = ui.label("").classes(
-                            'text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/60 '
+                            'text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/60 '
                             'px-2.5 py-1 rounded-lg w-full truncate'
                         )
                         self.selected_doc_badge.set_visibility(False)
@@ -521,7 +521,7 @@ class StudyPlannerPage:
                                 ui.icon('cloud_upload', size='sm').classes('text-indigo-600')
                             with ui.column().classes('gap-0'):
                                 ui.label("Upload File").classes('font-bold text-slate-800 text-sm sm:text-base')
-                                ui.label("PDF, DOCX, PPTX, EPUB, TXT").classes('text-[11px] text-slate-400')
+                                ui.label("PDF, DOCX, PPTX, EPUB, TXT").classes('text-xs text-slate-600')
 
                         async def handle_upload(e: events.UploadEventArguments):
                             await self._start_deck_generation(
@@ -543,7 +543,7 @@ class StudyPlannerPage:
                     # Formats indicator chips
                     with ui.row().classes('w-full gap-1.5 justify-center mt-3 pt-2 border-t border-slate-100 flex-wrap'):
                         for fmt in ['PDF', 'DOCX', 'PPTX', 'EPUB', 'TXT']:
-                            ui.label(fmt).classes('text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md')
+                            ui.label(fmt).classes('text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md')
 
             # Fetch and populate library items asynchronously
             ui.timer(0.05, self._populate_library_dropdown, once=True)
@@ -625,7 +625,7 @@ class StudyPlannerPage:
                     ui.spinner('dots', size='3.5em', color='indigo')
 
                 ui.label(f"Synthesizing {target_qty} Study Flashcards").classes('text-xl sm:text-2xl font-black text-slate-800 tracking-tight')
-                ui.label(f"Topic: {task['title']} • Target: {target_qty} Cards (Max 30)").classes('text-xs font-semibold text-slate-400 mt-0.5 truncate max-w-md')
+                ui.label(f"Topic: {task['title']} • Target: {target_qty} Cards (Max 30)").classes('text-xs font-semibold text-slate-600 mt-0.5 truncate max-w-md')
 
                 status_label = ui.label(curr_msg).classes(
                     'text-xs sm:text-sm font-semibold text-indigo-600 mt-3 px-3 py-1.5 bg-indigo-50/70 border border-indigo-100 rounded-xl max-w-sm truncate'
@@ -633,7 +633,7 @@ class StudyPlannerPage:
                 info['status_label'] = status_label
 
                 ui.label("⚡ Fast AI generation takes ~4–8 seconds. You can minimize this window to keep browsing your library or working in the background.").classes(
-                    'text-xs text-slate-400 mt-3 font-normal max-w-sm leading-relaxed'
+                    'text-xs text-slate-600 mt-3 font-normal max-w-sm leading-relaxed'
                 )
 
                 # Action Buttons: Minimize & Cancel
@@ -735,16 +735,16 @@ class StudyPlannerPage:
                                     target_qty = info.get('quantity', 15)
                                     ui.label(f"{task_title} ({target_qty} cards)").classes('text-xs sm:text-sm font-bold text-slate-800 truncate')
                                     ui.label(info.get('status_msg', 'Generating flashcards...')).classes(
-                                        'text-[11px] text-indigo-600 font-semibold truncate animate-pulse'
+                                        'text-xs text-indigo-600 font-semibold truncate animate-pulse'
                                     )
 
                                 with ui.row().classes('items-center gap-1 shrink-0'):
                                     ui.button(icon='open_in_full', on_click=lambda t=task: self.open_study_modal(t))\
-                                        .props('flat round color=indigo size=sm')\
+                                        .props('flat round color=indigo size=sm aria-label="Open Generation Window"')\
                                         .tooltip('Open Generation Window')
 
                                     ui.button(icon='close', on_click=lambda t_id=task_id: self._cancel_generation(t_id))\
-                                        .props('flat round color=grey-7 size=sm')\
+                                        .props('flat round color=grey-7 size=sm aria-label="Cancel Generation"')\
                                         .tooltip('Cancel Generation')
 
                             elif status == 'ready':
@@ -754,7 +754,7 @@ class StudyPlannerPage:
                                 with ui.column().classes('gap-0 flex-1 min-w-0'):
                                     ui.label(task_title).classes('text-xs sm:text-sm font-bold text-slate-800 truncate')
                                     card_ct = info.get('card_ct', 0)
-                                    ui.label(f"🎉 {card_ct} Flashcards Ready!").classes('text-[11px] text-emerald-600 font-bold truncate')
+                                    ui.label(f"🎉 {card_ct} Flashcards Ready!").classes('text-xs text-emerald-600 font-bold truncate')
 
                                 with ui.row().classes('items-center gap-1.5 shrink-0'):
                                     ui.button(
@@ -764,7 +764,7 @@ class StudyPlannerPage:
                                     ).props('unelevated rounded-lg size=sm color=indigo font-bold')
 
                                     ui.button(icon='close', on_click=lambda t_id=task_id: self._dismiss_generation(t_id))\
-                                        .props('flat round color=grey-6 size=xs')\
+                                        .props('flat round color=grey-6 size=xs aria-label="Dismiss"')\
                                         .tooltip('Dismiss')
 
         except Exception as ex:
@@ -1034,7 +1034,7 @@ class StudyPlannerPage:
 
                     # Quick topic starter suggestions
                     with ui.row().classes('items-center justify-center gap-2 mb-6 flex-wrap'):
-                        ui.label('Try:').classes('text-xs font-bold text-slate-400')
+                        ui.label('Try:').classes('text-xs font-bold text-slate-600')
                         for sample in ["CS 413 Software Engineering", "Data Structures & Algorithms", "Database Systems (SQL)"]:
                             def make_sample_click(t_name=sample):
                                 async def fill_sample():
@@ -1063,10 +1063,10 @@ class StudyPlannerPage:
                     with ui.column().classes('gap-0.5 flex-1 min-w-0'):
                         ui.label(task['title']).classes('text-base sm:text-lg font-bold text-slate-800 leading-snug break-words')
                         date_str = task.get('due_date') or "No target date"
-                        ui.label(f"Target: {date_str}").classes('text-xs text-slate-400 font-medium')
+                        ui.label(f"Target: {date_str}").classes('text-xs text-slate-600 font-medium')
 
                     ui.button(icon='delete', on_click=lambda t_id=task['id']: self.delete_task(t_id))\
-                        .props('flat dense round color=grey size=sm')\
+                        .props('flat dense round color=grey size=sm aria-label="Delete topic and flashcards"')\
                         .tooltip('Delete topic and flashcards')
 
             with ui.column().classes('w-full gap-2 pt-2 border-t border-slate-100'):

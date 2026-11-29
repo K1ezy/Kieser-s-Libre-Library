@@ -585,31 +585,31 @@ class BookReader:
                 # Left: Back button & Title
                 with ui.row().classes('items-center gap-1.5 flex-1 min-w-0'):
                     ui.button(icon='arrow_back', on_click=lambda: ui.navigate.to('/books')) \
-                        .props('flat round dense color=indigo size=md').tooltip('Back to Library').classes('shrink-0')
+                        .props('flat round dense color=indigo size=md aria-label="Back to Library"').tooltip('Back to Library').classes('shrink-0')
                     ui.label(self.file_name or 'Reading Mode').classes('font-bold text-xs sm:text-sm text-slate-900 truncate max-w-[120px] xs:max-w-[200px] sm:max-w-xs md:max-w-md min-w-0')
 
                 # Center: Live Reading Position HUD & Stepper Controls
                 pct_val = round((self.current_page / max(self.total_pages, 1)) * 100.0, 1)
                 with ui.row().classes('items-center gap-0.5 sm:gap-1.5 bg-slate-50 border border-slate-200 px-1.5 sm:px-3 py-1 rounded-xl shadow-2xs shrink-0'):
                     ui.button(icon='chevron_left', on_click=lambda: self.step_page(-1))\
-                        .props('flat round dense size=xs color=indigo').tooltip('Previous Page')
+                        .props('flat round dense size=xs color=indigo aria-label="Previous Page"').tooltip('Previous Page')
                     
                     self.hud_label = ui.label(
                         f"Page {self.current_page} of {self.total_pages} ({pct_val:.0f}%)"
                     ).props('id=reader-hud-text').classes(
-                        'text-[10px] sm:text-xs font-bold text-slate-700 min-w-0 sm:min-w-[130px] text-center font-mono inline-block px-1'
+                        'text-xs font-bold text-slate-700 min-w-0 sm:min-w-[130px] text-center font-mono inline-block px-1'
                     )
 
                     ui.button(icon='chevron_right', on_click=lambda: self.step_page(1))\
-                        .props('flat round dense size=xs color=indigo').tooltip('Next Page')
+                        .props('flat round dense size=xs color=indigo aria-label="Next Page"').tooltip('Next Page')
 
                 # Right: Actions grouped and fixed (Enforces SRS NFR 18 Copyright Read-Only Protection)
                 with ui.row().classes('items-center gap-1 sm:gap-1.5 shrink-0'):
                     # Appearance Menu for native documents (DOCX, PPTX, TXT)
                     if self.file_type in ('docx', 'pptx', 'text'):
-                        with ui.button(icon='palette').props('flat round dense color=indigo size=sm sm:size=md').tooltip('Appearance & Themes'):
+                        with ui.button(icon='palette').props('flat round dense color=indigo size=sm sm:size=md aria-label="Appearance & Themes"').tooltip('Appearance & Themes'):
                             with ui.menu().classes('p-3 rounded-2xl shadow-xl border border-slate-200 bg-white min-w-[220px]'):
-                                ui.label('READING THEME').classes('text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2')
+                                ui.label('READING THEME').classes('text-xs font-bold text-slate-600 uppercase tracking-wider mb-2')
                                 with ui.row().classes('gap-1.5 mb-3'):
                                     ui.button('Light', on_click=lambda: self.update_prose_theme('light')).props('dense size=xs color=grey-3 text-color=dark')
                                     ui.button('Sepia', on_click=lambda: self.update_prose_theme('sepia')).props('dense size=xs color=amber-2 text-color=brown-9')
@@ -617,36 +617,36 @@ class BookReader:
                                     ui.button('Black', on_click=lambda: self.update_prose_theme('black')).props('dense size=xs color=dark text-color=white')
                                 
                                 ui.separator().classes('my-2')
-                                ui.label('TEXT SIZE').classes('text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1')
+                                ui.label('TEXT SIZE').classes('text-xs font-bold text-slate-600 uppercase tracking-wider mb-1')
                                 with ui.row().classes('items-center justify-between'):
                                     ui.button('A-', on_click=lambda: self.update_prose_font_size(-2)).props('dense outline size=xs color=indigo')
                                     ui.label(f'{self.font_size}px').props('id=prose-font-size-label').classes('font-bold text-xs text-slate-700 font-mono')
                                     ui.button('A+', on_click=lambda: self.update_prose_font_size(2)).props('dense outline size=xs color=indigo')
 
                                 ui.separator().classes('my-2')
-                                ui.label('FONT').classes('text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1')
+                                ui.label('FONT').classes('text-xs font-bold text-slate-600 uppercase tracking-wider mb-1')
                                 with ui.row().classes('gap-1.5'):
                                     ui.button('Serif', on_click=lambda: self.update_prose_font_family('serif')).props('dense size=xs color=grey-3 text-color=dark').classes('font-serif')
                                     ui.button('Sans', on_click=lambda: self.update_prose_font_family('sans')).props('dense size=xs color=grey-3 text-color=dark')
 
                                 ui.separator().classes('my-2')
-                                ui.label('LINE SPACING').classes('text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1')
+                                ui.label('LINE SPACING').classes('text-xs font-bold text-slate-600 uppercase tracking-wider mb-1')
                                 with ui.row().classes('items-center justify-between'):
-                                    ui.button(icon='density_small', on_click=lambda: self.update_prose_line_height(-0.15)).props('dense outline size=xs color=indigo').tooltip('Tighter')
+                                    ui.button(icon='density_small', on_click=lambda: self.update_prose_line_height(-0.15)).props('dense outline size=xs color=indigo aria-label="Tighter"').tooltip('Tighter')
                                     ui.label(f'{self.line_height:.2f}').props('id=prose-line-height-label').classes('font-bold text-xs text-slate-700 font-mono')
-                                    ui.button(icon='density_large', on_click=lambda: self.update_prose_line_height(0.15)).props('dense outline size=xs color=indigo').tooltip('Looser')
+                                    ui.button(icon='density_large', on_click=lambda: self.update_prose_line_height(0.15)).props('dense outline size=xs color=indigo aria-label="Looser"').tooltip('Looser')
 
                     if self.user_role in ('admin', 'librarian') and self.file_url:
                         ui.button(icon='download', on_click=lambda: ui.download(self.file_url)) \
-                            .props('flat round dense color=indigo size=sm sm:size=md').tooltip('Librarian Export / Download')
+                            .props('flat round dense color=indigo size=sm sm:size=md aria-label="Librarian Export / Download"').tooltip('Librarian Export / Download')
                     else:
-                        with ui.element('div').classes('flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-xl bg-slate-100 text-slate-500 text-[10px] sm:text-[11px] font-bold border border-slate-200').tooltip('Read-Only Copyright Protection (SRS NFR 18)'):
-                            ui.icon('lock', size='13px').classes('text-slate-400')
+                        with ui.element('div').classes('flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-xl bg-slate-100 text-slate-500 text-xs sm:text-xs font-bold border border-slate-200').tooltip('Read-Only Copyright Protection (SRS NFR 18)'):
+                            ui.icon('lock', size='13px').classes('text-slate-600')
                             ui.label('Read-Only').classes('hidden xs:inline')
                     ui.button(icon='chrome_reader_mode', on_click=lambda: ui.run_javascript('window.LibreImmersive && window.LibreImmersive.toggle()')) \
-                        .props('flat round dense color=grey-7 size=sm sm:size=md').tooltip('Immersive Mode — hide toolbars (tap center / Esc to restore)')
+                        .props('flat round dense color=grey-7 size=sm sm:size=md aria-label="Immersive Mode — hide toolbars (tap center / Esc to restore)"').tooltip('Immersive Mode — hide toolbars (tap center / Esc to restore)')
                     ui.button(icon='fullscreen', on_click=lambda: ui.run_javascript('if(document.fullscreenElement){document.exitFullscreen()}else{document.documentElement.requestFullscreen()}')) \
-                        .props('flat round dense color=grey-7 size=sm sm:size=md').tooltip('Toggle Fullscreen')
+                        .props('flat round dense color=grey-7 size=sm sm:size=md aria-label="Toggle Fullscreen"').tooltip('Toggle Fullscreen')
 
         if self.is_deep_linked:
             with ui.row().props('id=reader-deeplink-banner').classes('w-full items-center justify-between bg-sky-950 text-sky-100 px-3 sm:px-4 py-1.5 border-b border-sky-800 text-xs shrink-0 z-40 gap-2 shadow-sm'):
@@ -656,7 +656,7 @@ class BookReader:
                     ui.label(f"📖 Opened via TARS AI Citation — Jumped directly to {loc_desc}").classes('font-semibold text-sky-200 truncate')
                 if self.highlight:
                     quote_snip = f'"{self.highlight[:35]}..."' if len(self.highlight) > 35 else f'"{self.highlight}"'
-                    ui.badge(f"Key quote: {quote_snip}", color="amber").classes('text-[10px] hidden sm:inline-flex')
+                    ui.badge(f"Key quote: {quote_snip}", color="amber").classes('text-xs hidden sm:inline-flex')
 
         with ui.column().props('id=reader-content-container').classes('w-full h-[calc(100dvh-3.5rem)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] p-0 m-0 items-center justify-center overflow-hidden transition-colors').style(f'background-color: {container_bg}'):
             if not found:

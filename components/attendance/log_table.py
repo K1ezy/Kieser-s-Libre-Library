@@ -71,21 +71,21 @@ def render_visitor_logs_table(
                                 with ui.column().classes('gap-0 min-w-0 flex-1'):
                                     ui.label(r.get('name', 'Student')).classes('text-sm font-black text-slate-900 truncate')
                                     with ui.row().classes('items-center gap-1.5 flex-wrap'):
-                                        ui.label(r.get('program', 'GENERAL')).classes('text-[10px] font-black text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-200')
-                                        ui.label(r.get('role', 'Student')).classes('text-[10px] text-purple-700 font-medium')
-                            with ui.element('div').classes(f'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border shrink-0 flex items-center gap-1 {status_bg}'):
+                                        ui.label(r.get('program', 'GENERAL')).classes('text-xs font-black text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-200')
+                                        ui.label(r.get('role', 'Student')).classes('text-xs text-purple-700 font-medium')
+                            with ui.element('div').classes(f'px-2.5 py-0.5 rounded-full text-xs font-black uppercase border shrink-0 flex items-center gap-1 {status_bg}'):
                                 ui.icon(status_icon, size='12px')
                                 ui.label(r.get('status'))
 
-                        with ui.row().classes('w-full items-center justify-between text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100 mb-2 flex-wrap gap-1'):
+                        with ui.row().classes('w-full items-center justify-between text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100 mb-2 flex-wrap gap-1'):
                             with ui.row().classes('items-center gap-1'):
-                                ui.icon('badge', size='14px').classes('text-slate-400')
+                                ui.icon('badge', size='14px').classes('text-slate-600')
                                 ui.label(f"ID: {r.get('student_id')}").classes('font-mono font-bold text-slate-700')
                             with ui.row().classes('items-center gap-1'):
-                                ui.icon('flag', size='14px').classes('text-slate-400')
+                                ui.icon('flag', size='14px').classes('text-slate-600')
                                 ui.label(r.get('purpose', 'Study')).classes('italic text-slate-700 truncate max-w-[150px]')
 
-                        with ui.row().classes('w-full items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-100'):
+                        with ui.row().classes('w-full items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100'):
                             with ui.row().classes('items-center gap-2'):
                                 ui.label(f"In: {r.get('time_in')}").classes('font-mono font-medium text-slate-600')
                                 if r.get('time_out') != '-':
@@ -107,7 +107,7 @@ def render_dashboard_kpis(metrics: Dict[str, Any], date_str: str) -> None:
                 with ui.row().classes('items-center gap-2 mb-1'):
                     with ui.element('div').classes(f'p-1.5 rounded-xl {bg_col} {text_col}'):
                         ui.icon(icon_name, size='18px')
-                    ui.label(label).classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate')
+                    ui.label(label).classes('text-xs font-bold text-slate-600 uppercase tracking-wider truncate')
                 ui.label(val).classes('text-xl sm:text-2xl font-black text-slate-900')
 
 
@@ -118,5 +118,5 @@ def render_program_breakdown(program_distribution: Dict[str, int]) -> None:
     with ui.row().classes('w-full items-center gap-2 p-3 bg-slate-50 rounded-2xl border border-slate-200 mb-4 flex-wrap'):
         ui.label('Program Foot Traffic:').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
         for prog, count in program_distribution.items():
-            with ui.element('span').classes('text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 shadow-2xs'):
+            with ui.element('span').classes('text-xs font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 shadow-2xs'):
                 ui.label(f"{prog}: {count}")

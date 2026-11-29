@@ -103,7 +103,7 @@ def book_card(
                     .props(f'loading=lazy decoding=async width=240 height=360 alt="{title}"')
                 
                 # Format Badge overlay (zero backdrop-filter to prevent mobile GPU rasterizer lag)
-                with ui.element('div').classes(f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-black tracking-wider border shadow-xs {txt_col} {bg_col}'):
+                with ui.element('div').classes(f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded-md text-xs sm:text-xs font-black tracking-wider border shadow-xs {txt_col} {bg_col}'):
                     ui.label(file_type)
                 
                 # Hover "Read" indicator overlay
@@ -121,8 +121,8 @@ def book_card(
             with ui.column().classes('p-2.5 sm:p-3.5 gap-1 w-full flex-grow justify-between bg-white'):
                 with ui.column().classes('gap-0.5 w-full'):
                     ui.label(title).classes('font-bold text-xs sm:text-sm text-slate-800 leading-snug line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem]')
-                    ui.label(author_display).classes('text-[11px] sm:text-xs text-slate-500 font-medium truncate w-full')
-                    ui.label(source_campus).classes('text-[10px] text-indigo-700 font-semibold truncate w-full')
+                    ui.label(author_display).classes('text-xs text-slate-500 font-medium truncate w-full')
+                    ui.label(source_campus).classes('text-xs text-indigo-700 font-semibold truncate w-full')
                 
                 # Zeigarnik Effect: Visual Progress Indicator for Active Reading
                 if progress_val is not None and float(progress_val) > 0:
@@ -130,11 +130,11 @@ def book_card(
                     with ui.row().classes('w-full items-center justify-between gap-1 mt-1 pt-1 border-t border-slate-100'):
                         with ui.element('div').classes('flex-1 bg-slate-100 h-1.5 rounded-full overflow-hidden border border-slate-200/50'):
                             ui.element('div').classes('bg-indigo-600 h-full rounded-full transition-all').style(f'width: {pct}%')
-                        ui.label(f"{pct}%").classes('text-[9px] font-extrabold text-indigo-600 shrink-0')
+                        ui.label(f"{pct}%").classes('text-xs font-extrabold text-indigo-600 shrink-0')
 
         # Admin / Quick Delete Action Overlay (Fitts's Law: Accessible 36px touch target)
         if on_delete:
             with ui.button(icon='delete', on_click=lambda b_id=book_id, t=title: on_delete(b_id, t)) \
-                    .props('flat round dense color=red size=sm') \
+                    .props('flat round dense color=red size=sm aria-label="Delete item"') \
                     .classes('absolute top-1.5 right-1.5 sm:top-2 sm:right-2 min-w-[36px] min-h-[36px] flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-200 bg-white/95 shadow-md z-20 hover:scale-110'):
                 ui.tooltip('Delete Book')

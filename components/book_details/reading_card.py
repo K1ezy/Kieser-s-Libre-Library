@@ -108,7 +108,7 @@ def render_reading_card(
                 .props(f'rounded color={cfg["bar_color"]} size=6px track-color=grey-3')
 
             # Subtext & Percentage Info
-            with ui.row().classes('w-full justify-between items-center text-[11px] text-slate-500 font-medium'):
+            with ui.row().classes('w-full justify-between items-center text-xs text-slate-500 font-medium'):
                 ui.label(cfg['subtext'])
                 ui.label(f"{progress_percent:.0f}%").classes('font-bold text-slate-700')
 
@@ -125,7 +125,7 @@ def render_reading_card(
                     .props('flat dense size=sm')\
                     .classes(f'flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all duration-200 {wtr_cls}'):
                     ui.icon('bookmark', size='16px').classes('shrink-0')
-                    ui.label('Want to read').classes('text-[10px] sm:text-[11px] leading-tight text-center mt-0.5 truncate w-full')
+                    ui.label('Want to read').classes('text-xs sm:text-xs leading-tight text-center mt-0.5 truncate w-full')
 
                 # 2. Currently Reading
                 cr_active = (normalized_status == 'reading')
@@ -138,7 +138,7 @@ def render_reading_card(
                     .props('flat dense size=sm')\
                     .classes(f'flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all duration-200 {cr_cls}'):
                     ui.icon('auto_stories', size='16px').classes('shrink-0')
-                    ui.label('Currently reading').classes('text-[10px] sm:text-[11px] leading-tight text-center mt-0.5 truncate w-full')
+                    ui.label('Currently reading').classes('text-xs sm:text-xs leading-tight text-center mt-0.5 truncate w-full')
 
                 # 3. Completed
                 done_active = (normalized_status == 'completed')
@@ -151,16 +151,16 @@ def render_reading_card(
                     .props('flat dense size=sm')\
                     .classes(f'flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all duration-200 {done_cls}'):
                     ui.icon('check_circle', size='16px').classes('shrink-0')
-                    ui.label('Completed').classes('text-[10px] sm:text-[11px] leading-tight text-center mt-0.5 truncate w-full')
+                    ui.label('Completed').classes('text-xs sm:text-xs leading-tight text-center mt-0.5 truncate w-full')
 
             # Active page quick updater (appears when Currently Reading)
             if normalized_status == 'reading':
                 with ui.row().classes('w-full items-center justify-between gap-2 pt-2 mt-1 border-t border-slate-200/60 flex-wrap'):
-                    ui.label('Active page:').classes('text-[11px] text-slate-500 font-semibold')
+                    ui.label('Active page:').classes('text-xs text-slate-500 font-semibold')
                     with ui.row().classes('items-center gap-1.5'):
                         page_num = ui.number(value=current_page, min=1, step=1)\
                             .props('outlined dense size=xs').classes('w-20 text-xs bg-white rounded-lg')
-                        ui.label(f"of {total_pages}").classes('text-xs text-slate-400 font-medium')
+                        ui.label(f"of {total_pages}").classes('text-xs text-slate-600 font-medium')
                         with ui.button(
                             icon='check',
                             on_click=lambda: on_page_change(int(page_num.value or 1))

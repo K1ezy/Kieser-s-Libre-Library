@@ -214,7 +214,7 @@ class SummarizerTool:
                     ).props('outlined rounded bg-color=white').classes('w-full mb-2 text-sm')
 
                     # Tesler's Law: Clear description of active mode
-                    ui.label('• Exhaustive Study Guide provides complete chapter-by-chapter breakdowns for exam preparation.').classes('text-[11px] text-slate-400 leading-tight mb-4')
+                    ui.label('• Exhaustive Study Guide provides complete chapter-by-chapter breakdowns for exam preparation.').classes('text-xs text-slate-600 leading-tight mb-4')
 
                     self.generate_btn = ui.button('Generate Summary', icon='bolt', on_click=self.generate_summary) \
                         .props('unelevated rounded-xl color=indigo size=md').classes('w-full py-2.5 sm:py-3 font-bold shadow-md')
@@ -224,7 +224,7 @@ class SummarizerTool:
                     with ui.row().classes('w-full justify-between items-center mb-3 sm:mb-4 pb-3 border-b border-slate-100 flex-wrap gap-2'):
                         with ui.row().classes('items-center gap-2'):
                             ui.icon('summarize', size='sm').classes('text-indigo-600')
-                            ui.label('Study Summary Output').classes('text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest')
+                            ui.label('Study Summary Output').classes('text-xs font-bold text-slate-600 uppercase tracking-widest')
 
                         with ui.row().classes('items-center gap-2 flex-wrap'):
                             self.view_book_btn = ui.button(

@@ -208,7 +208,7 @@ class UserProfile:
                             if not self.is_editing:
                                 with ui.row().classes('items-center gap-2 flex-wrap justify-center sm:justify-start'):
                                     ui.label(user_name).classes('text-2xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight')
-                                    with ui.element('div').classes(f'text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider border {role_cfg["badge_bg"]}'):
+                                    with ui.element('div').classes(f'text-xs font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider border {role_cfg["badge_bg"]}'):
                                         ui.label(norm_role)
 
                                 with ui.row().classes('items-center gap-2 mt-1.5 flex-wrap justify-center sm:justify-start'):
@@ -280,7 +280,7 @@ class UserProfile:
 
                 # 4. Biography Section
                 ui.separator().classes('my-6 opacity-60')
-                ui.label('BIOGRAPHY & RESEARCH INTERESTS').classes('text-xs font-bold uppercase tracking-wider text-slate-400 mb-2')
+                ui.label('BIOGRAPHY & RESEARCH INTERESTS').classes('text-xs font-bold uppercase tracking-wider text-slate-600 mb-2')
                 if not self.is_editing:
                     ui.label(self.profile_data.get('bio', 'Dedicated learner and researcher utilizing Libre-Library.')).classes('text-slate-700 leading-relaxed text-sm sm:text-base break-words')
                 else:
@@ -311,7 +311,7 @@ class UserProfile:
                         ui.icon('local_library', size='20px')
                     with ui.column().classes('gap-0'):
                         ui.label('MY BORROWED BOOKS').classes('text-xs font-black uppercase tracking-wider text-slate-700')
-                        ui.label('Physical Circulation Loans & Return Tracking').classes('text-[11px] text-slate-400')
+                        ui.label('Physical Circulation Loans & Return Tracking').classes('text-xs text-slate-600')
                 
                 with ui.row().classes('items-center gap-1.5'):
                     with ui.element('span').classes(
@@ -353,37 +353,37 @@ class UserProfile:
                                     if loan.get("book_cover") and not str(loan.get("book_cover")).endswith(('default_cover.svg', 'default_cover.png')):
                                         ui.image(loan["book_cover"]).classes('w-full h-full object-cover')
                                     else:
-                                        ui.icon('book', size='24px').classes('text-slate-400')
+                                        ui.icon('book', size='24px').classes('text-slate-600')
 
                                 with ui.column().classes('gap-1 flex-1 min-w-0'):
                                     ui.label(b_title).classes('text-sm font-black text-slate-900 truncate leading-snug cursor-pointer hover:text-indigo-600')\
                                         .on('click', lambda bid=bid: ui.navigate.to(f"/books/{bid}"))
                                     ui.label(f"by {b_author}").classes('text-xs text-slate-500 truncate')
-                                    with ui.element('span').classes('text-[10px] font-mono font-bold text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded w-fit'):
+                                    with ui.element('span').classes('text-xs font-mono font-bold text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded w-fit'):
                                         ui.label(loan.get("loan_id", "LN-00000"))
 
                             # Dates & Status Badge
                             with ui.row().classes('w-full items-center justify-between pt-1 border-t border-slate-100 text-xs'):
                                 with ui.column().classes('gap-0'):
-                                    ui.label(f"Borrowed: {borrow_dt}").classes('text-[11px] text-slate-400')
-                                    ui.label(f"Due: {due_dt}").classes('text-[11px] font-bold text-slate-700')
+                                    ui.label(f"Borrowed: {borrow_dt}").classes('text-xs text-slate-600')
+                                    ui.label(f"Due: {due_dt}").classes('text-xs font-bold text-slate-700')
 
                                 if is_overdue:
-                                    with ui.element('div').classes('px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-700 font-black text-[11px] flex items-center gap-1'):
+                                    with ui.element('div').classes('px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-700 font-black text-xs flex items-center gap-1'):
                                         ui.icon('warning', size='14px')
                                         ui.label(f"OVERDUE ({abs(days_rem)}d late)")
                                 elif days_rem <= 3:
-                                    with ui.element('div').classes('px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 font-black text-[11px] flex items-center gap-1'):
+                                    with ui.element('div').classes('px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 font-black text-xs flex items-center gap-1'):
                                         ui.icon('hourglass_top', size='14px')
                                         ui.label(f"DUE IN {days_rem} DAYS")
                                 else:
-                                    with ui.element('div').classes('px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-black text-[11px] flex items-center gap-1'):
+                                    with ui.element('div').classes('px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-black text-xs flex items-center gap-1'):
                                         ui.icon('schedule', size='14px')
                                         ui.label(f"{days_rem} DAYS LEFT")
 
                             # Actions Row
                             with ui.row().classes('w-full items-center justify-between pt-1 border-t border-slate-100'):
-                                ui.label(f"Renewals: {renewals} / {max_renewals}").classes('text-[11px] text-slate-400 font-medium')
+                                ui.label(f"Renewals: {renewals} / {max_renewals}").classes('text-xs text-slate-600 font-medium')
 
                                 async def handle_renew(target_id=lid):
                                     ext_days = 15 if is_faculty else 7

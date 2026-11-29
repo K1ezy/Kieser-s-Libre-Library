@@ -86,9 +86,9 @@ async def analytics_page(period: str = '30'):
                     with ui.row().classes('items-center gap-2 mb-1.5'):
                         with ui.element('div').classes(f'p-1.5 rounded-xl {bg_col} {text_col}'):
                             ui.icon(icon_name, size='18px')
-                        ui.label(label_text).classes('text-[11px] font-bold text-slate-400 uppercase tracking-wider')
+                        ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
                     ui.label(val_text).classes('text-2xl sm:text-3xl font-black text-slate-900 leading-tight mb-1')
-                    ui.label(desc_text).classes('text-[11px] text-slate-400 line-clamp-1 leading-normal')
+                    ui.label(desc_text).classes('text-xs text-slate-600 line-clamp-1 leading-normal')
 
         # Charts Section
         with ui.grid().classes('w-full grid-cols-1 lg:grid-cols-12 gap-6 mb-6'):
@@ -98,7 +98,7 @@ async def analytics_page(period: str = '30'):
                 with ui.column().classes('w-full mb-4'):
                     with ui.row().classes('w-full items-center justify-between'):
                         ui.label('ENTRANCE VISITS BY ACADEMIC PROGRAM').classes('text-xs font-black text-indigo-600 uppercase tracking-wider')
-                        ui.label(period_label).classes('text-[11px] font-bold text-slate-400')
+                        ui.label(period_label).classes('text-xs font-bold text-slate-600')
                     ui.label('Percentage and number of recorded entrance visits by program').classes('text-xs text-slate-500')
 
                 # Bar charts per academic program
@@ -112,7 +112,7 @@ async def analytics_page(period: str = '30'):
                             with ui.row().classes('w-full justify-between items-center text-xs font-bold'):
                                 with ui.row().classes('items-center gap-2'):
                                     ui.label(prog).classes('text-slate-800 font-extrabold w-16')
-                                    ui.label(f"{count} interactions").classes('text-[11px] text-slate-400 font-medium')
+                                    ui.label(f"{count} interactions").classes('text-xs text-slate-600 font-medium')
                                 ui.label(f"{pct}%").classes('text-slate-900 font-black')
 
                             # Progress Bar Track
@@ -124,7 +124,7 @@ async def analytics_page(period: str = '30'):
                 with ui.column().classes('w-full mb-4'):
                     with ui.row().classes('w-full items-center justify-between'):
                         ui.label('ENTRANCE DOORWAY PEAK DISTRIBUTION').classes('text-xs font-black text-indigo-600 uppercase tracking-wider')
-                        ui.label('8 AM - 5 PM').classes('text-[11px] font-bold text-slate-400')
+                        ui.label('8 AM - 5 PM').classes('text-xs font-bold text-slate-600')
                     ui.label(f'Recorded entrance scans during {period_label.lower()}').classes('text-xs text-slate-500')
 
                 # Hourly Bars Visual
@@ -138,12 +138,12 @@ async def analytics_page(period: str = '30'):
                         col = "bg-indigo-600" if is_peak else "bg-indigo-300"
 
                         with ui.column().classes('items-center gap-1 flex-1 h-full justify-end group'):
-                            ui.label(str(val)).classes('text-[9px] font-bold text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity')
+                            ui.label(str(val)).classes('text-xs font-bold text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity')
                             with ui.element('div').classes(f'w-full max-w-[20px] rounded-t-lg {col} transition-all duration-300 hover:brightness-110').style(f'height: {height_pct}%'):
                                 pass
-                            ui.label(display_hour).classes('text-[10px] font-bold text-slate-500 mt-1')
+                            ui.label(display_hour).classes('text-xs font-bold text-slate-500 mt-1')
 
-                with ui.row().classes('w-full justify-between items-center mt-3 text-[11px] text-slate-500'):
+                with ui.row().classes('w-full justify-between items-center mt-3 text-xs text-slate-500'):
                     with ui.row().classes('items-center gap-1.5'):
                         ui.element('div').classes('w-2.5 h-2.5 rounded bg-indigo-600')
                         ui.label('Higher recorded traffic')
@@ -163,7 +163,7 @@ async def analytics_page(period: str = '30'):
                     with ui.row().classes('w-full items-center justify-between py-1.5 border-b border-slate-100 last:border-none text-xs'):
                         ui.label(p_name).classes('font-bold text-slate-800')
                         with ui.row().classes('items-center gap-2'):
-                            ui.label(f"{p_cnt} visits").classes('text-slate-400')
+                            ui.label(f"{p_cnt} visits").classes('text-slate-600')
                             ui.label(f"{p_pct}%").classes('font-black text-indigo-700 w-10 text-right')
 
             # Faculty Requisition Demand by Program
@@ -172,7 +172,7 @@ async def analytics_page(period: str = '30'):
                 ui.label('Curriculum acquisition alignment per academic discipline').classes('text-xs text-slate-500 mb-4')
                 tot_r = sum(dept_reqs.values()) or 1
                 if not dept_reqs:
-                    ui.label('No faculty requisitions submitted yet.').classes('text-xs text-slate-400 italic py-2')
+                    ui.label('No faculty requisitions submitted yet.').classes('text-xs text-slate-600 italic py-2')
                 for d_name, d_cnt in dept_reqs.items():
                     r_pct = round((d_cnt / tot_r) * 100)
                     with ui.row().classes('w-full items-center justify-between py-1.5 border-b border-slate-100 last:border-none text-xs'):
@@ -180,7 +180,7 @@ async def analytics_page(period: str = '30'):
                             ui.label(d_name).classes('font-extrabold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded')
                             ui.label('Curriculum Requests').classes('text-slate-600')
                         with ui.row().classes('items-center gap-2'):
-                            ui.label(f"{d_cnt} titles").classes('text-slate-400')
+                            ui.label(f"{d_cnt} titles").classes('text-slate-600')
                             ui.label(f"{r_pct}%").classes('font-black text-slate-900 w-10 text-right')
 
         # Recorded-data summary for accreditation review
@@ -205,7 +205,7 @@ async def analytics_page(period: str = '30'):
                     with ui.column().classes('gap-0'):
                         ui.label('LIBRARY UTILIZATION SUMMARY').classes('text-xs font-black text-indigo-300 uppercase tracking-widest')
                         ui.label(f'Recorded data for {period_label.lower()}; requisitions and holdings are all-time totals.').classes('text-xs text-slate-300 font-medium')
-                with ui.element('span').classes('text-[11px] font-black uppercase px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'):
+                with ui.element('span').classes('text-xs font-black uppercase px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'):
                     ui.label('Database Summary')
 
             # Narrative Content in 3 Cards
@@ -241,7 +241,7 @@ async def analytics_page(period: str = '30'):
                     ).classes('text-xs text-slate-200 leading-relaxed font-normal')
 
             # Export / Print Full Assessment
-            with ui.row().classes('w-full justify-between items-center pt-2 border-t border-white/10 text-xs text-slate-400 flex-wrap gap-2'):
+            with ui.row().classes('w-full justify-between items-center pt-2 border-t border-white/10 text-xs text-slate-600 flex-wrap gap-2'):
                 ui.label('Complies with CS 413 SRS Chapter 1 (Specific Objective 4) & Chapter 2 (Functional Requirement 5)').classes('italic')
                 def export_ai_summary():
                     report_text = f"""========================================================================

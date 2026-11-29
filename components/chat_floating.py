@@ -161,9 +161,9 @@ class FloatingChat:
 
     def _build_ui(self):
         with ui.button(on_click=self.toggle) \
-            .props('round color=slate-900 size=md sm:size=lg') \
-            .classes('hidden md:inline-flex fixed bottom-6 right-6 z-40 shadow-2xl hover:scale-105 active:scale-95 transition-transform p-2 border border-slate-700/60'):
-            ui.image('/static/tars_icon.svg').classes('w-6 h-6 sm:w-7 sm:h-7 object-contain').props('no-spinner')
+            .props('round color=slate-900 size=md sm:size=lg aria-label="Ask TARS AI Librarian"') \
+            .classes('hidden md:inline-flex min-w-[44px] min-h-[44px] fixed bottom-6 right-6 z-40 shadow-2xl hover:scale-105 active:scale-95 transition-transform p-2 border border-slate-700/60'):
+            ui.image('/static/tars_icon.svg').classes('w-6 h-6 sm:w-7 sm:h-7 object-contain').props('no-spinner alt=""')
             ui.tooltip('Ask TARS AI Librarian')
 
     def _build_dialog(self):
@@ -176,12 +176,12 @@ class FloatingChat:
                 with ui.row().classes('items-center gap-2.5'):
                     ui.image('/static/tars_icon.svg').classes('w-6 h-6 object-contain').props('no-spinner')
                     ui.label('TARS Quick Assistant').classes('font-bold text-sm text-white')
-                ui.button(icon='close', on_click=self.toggle).props('flat round dense color=white size=sm')
+                ui.button(icon='close', on_click=self.toggle).props('flat round dense color=white size=sm aria-label="Close"')
 
             self.log_container = ui.column().classes('w-full flex-grow overflow-y-auto p-4 bg-slate-50 gap-2.5 break-words')
-            self.log_container.props('id=floating-chat-log')
+            self.log_container.props('id=floating-chat-log role="log" aria-live="polite" aria-relevant="additions text"')
 
             with ui.row().classes('w-full p-2.5 bg-white border-t border-slate-200 items-center gap-1.5 shrink-0'):
                 self.text_input = ui.input(placeholder='Ask TARS...').props('dense rounded outlined bg-color=slate-50') \
                     .classes('flex-grow text-sm').on('keydown.enter.prevent', self.send_message)
-                ui.button(icon='send', on_click=self.send_message).props('flat round dense color=indigo size=md')
+                ui.button(icon='send', on_click=self.send_message).props('flat round dense color=indigo size=md aria-label="Send message"')

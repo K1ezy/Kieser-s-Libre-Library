@@ -778,16 +778,16 @@ class ChatInterface:
             with ui.row().classes('w-full max-w-5xl mx-auto items-center justify-between gap-1.5 sm:gap-2 flex-nowrap'):
                 with ui.row().classes('items-center gap-1 sm:gap-2 min-w-0 flex-1'):
                     ui.button(icon='arrow_back', on_click=lambda: ui.navigate.to('/')) \
-                        .props('flat round dense color=indigo size=md').classes('md:hidden shrink-0') \
+                        .props('flat round dense color=indigo size=md aria-label="Back to Library"').classes('md:hidden shrink-0') \
                         .tooltip('Back to Library')
 
                     if drawer:
                         ui.button(icon='menu', on_click=drawer.toggle) \
-                            .props('flat round dense color=grey-8 size=md') \
+                            .props('flat round dense color=grey-8 size=md aria-label="Toggle Sidebar"') \
                             .tooltip('Toggle Sidebar').classes('shrink-0')
 
                     with ui.button(icon='history', on_click=self.toggle_history) \
-                            .props('unelevated rounded-xl size=sm color=indigo') \
+                            .props('unelevated rounded-xl size=sm color=indigo aria-label="Conversation history"') \
                             .classes('font-bold text-xs shadow-sm shrink-0 px-2 sm:px-3'):
                         ui.label('History').classes('hidden sm:inline ml-1')
                         self.history_top_badge = ui.badge('0', color='indigo-9').props('floating')
@@ -801,7 +801,7 @@ class ChatInterface:
                             'text-xs font-bold text-indigo-700 truncate max-w-[110px] xs:max-w-[160px] sm:max-w-xs'
                         )
                         ui.button(icon='close') \
-                            .props('flat round dense size=xs color=indigo') \
+                            .props('flat round dense size=xs color=indigo aria-label="Clear Focus (Search All Library)"') \
                             .tooltip('Clear Focus (Search All Library)') \
                             .classes('shrink-0') \
                             .on('click', lambda: self.clear_book_focus(), js_handler='(e) => { e.stopPropagation(); emit(); }')
@@ -843,13 +843,13 @@ class ChatInterface:
                         self.teaching_btn.tooltip('Socratic mode guides you with thought-provoking questions')
 
                     ui.button(icon='add', on_click=self.start_new_chat) \
-                        .props('dense round unelevated size=sm color=indigo') \
+                        .props('dense round unelevated size=sm color=indigo aria-label="Start New Chat Session"') \
                         .tooltip('Start New Chat Session')
 
-                    with ui.button(icon='more_vert').props('flat round dense size=sm color=grey-7').tooltip('Chat Options'):
+                    with ui.button(icon='more_vert').props('flat round dense size=sm color=grey-7 aria-label="Chat Options"').tooltip('Chat Options'):
                         with ui.menu().classes('rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 min-w-[200px]'):
                             with ui.element('div').classes('md:hidden px-3 py-2 border-b border-slate-100 mb-1'):
-                                ui.label('AI Persona & Style').classes('text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1')
+                                ui.label('AI Persona & Style').classes('text-xs font-bold text-slate-600 uppercase tracking-wider mb-1')
                                 ui.select(
                                     list(STYLE_PROMPTS.keys()),
                                     value=self.chat_style,
@@ -886,7 +886,9 @@ class ChatInterface:
             'w-full fixed top-14 sm:top-16 inset-x-0 bottom-0 h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] flex flex-col bg-slate-50 overflow-hidden p-0 m-0'
         ):
             with ui.column().classes('w-full flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 md:p-6 no-scrollbar touch-pan-y overscroll-contain') as self.scroll_container:
-                with ui.column().classes('w-full max-w-4xl mx-auto gap-3 sm:gap-4 pb-4') as self.log_container:
+                with ui.column().classes('w-full max-w-4xl mx-auto gap-3 sm:gap-4 pb-4').props(
+                    'role="log" aria-live="polite" aria-relevant="additions text"'
+                ) as self.log_container:
                     pass
                 self.scroll_anchor = ui.element('div').classes('h-px w-full')
 

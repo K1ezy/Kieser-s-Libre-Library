@@ -37,7 +37,7 @@ class ChatInputBar:
             ):
                 with ui.row().classes('w-full items-end gap-1 sm:gap-2'):
                     # Mobile compact action menu
-                    with ui.button(icon='add_circle_outline').props('flat round dense color=indigo size=md').classes('flex sm:hidden shrink-0'):
+                    with ui.button(icon='add_circle_outline').props('flat round dense color=indigo size=md aria-label="More chat actions"').classes('flex sm:hidden shrink-0'):
                         ui.tooltip('Quick Actions')
                         with ui.menu().classes('rounded-2xl border border-slate-200 bg-white shadow-xl p-1 min-w-[180px]'):
                             ui.menu_item('📚 Scope to Document', on_click=self.on_open_book_picker).classes('text-xs font-medium')
@@ -48,16 +48,16 @@ class ChatInputBar:
                     # Tablet / Desktop action buttons
                     with ui.row().classes('hidden sm:flex items-center gap-1 shrink-0'):
                         ui.button(icon='history', on_click=self.on_open_history) \
-                            .props('flat round dense color=indigo size=md').tooltip('View Chat History')
+                            .props('flat round dense color=indigo size=md aria-label="View Chat History"').tooltip('View Chat History')
 
                         ui.button(icon='cloud_upload', on_click=self.on_open_upload) \
-                            .props('flat round dense color=indigo size=md').tooltip('Ingest Document to Knowledge Base')
+                            .props('flat round dense color=indigo size=md aria-label="Ingest Document to Knowledge Base"').tooltip('Ingest Document to Knowledge Base')
 
                         ui.button(icon='menu_book', on_click=self.on_open_book_picker) \
-                            .props('flat round dense color=indigo size=md').tooltip('Scope Chat to a Specific Book')
+                            .props('flat round dense color=indigo size=md aria-label="Scope Chat to a Specific Book"').tooltip('Scope Chat to a Specific Book')
 
                         self.continue_btn = ui.button(icon='fast_forward', on_click=self.on_continue) \
-                            .props('round dense color=amber size=md').tooltip('Continue Generating')
+                            .props('round dense color=amber size=md aria-label="Continue Generating"').tooltip('Continue Generating')
                         self.continue_btn.disable()
 
                     self.text_input = ui.textarea(
@@ -72,14 +72,14 @@ class ChatInputBar:
 
                     with ui.row().classes('shrink-0 items-center'):
                         self.send_btn = ui.button(icon='send', on_click=self.on_send) \
-                            .props('round unelevated color=indigo size=md').classes('shadow-md hover:scale-105 transition-transform')
+                            .props('round unelevated color=indigo size=md aria-label="Send message"').classes('shadow-md hover:scale-105 transition-transform')
                         self.stop_btn = ui.button(icon='stop', on_click=self.on_stop) \
-                            .props('round color=red size=md shadow-md')
+                            .props('round color=red size=md shadow-md aria-label="Stop generating"')
                         self.stop_btn.set_visibility(False)
 
                 with ui.row().classes('w-full justify-center items-center pt-0.5 px-2'):
                     ui.label("🔒 100% Local & Private • Scoped ChromaDB Vector RAG • Multi-Engine AI").classes(
-                        'text-[9px] sm:text-[10px] text-slate-400 font-medium text-center truncate max-w-full'
+                        'text-xs sm:text-xs text-slate-600 font-medium text-center truncate max-w-full'
                     )
 
         return container

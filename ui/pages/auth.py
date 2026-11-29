@@ -81,7 +81,7 @@ def _set_field_error(field, error_label, message: str = "") -> None:
 def create_password_toggle(input_field):
     """Adds an accessible eye icon button to show/hide password."""
     with input_field.add_slot('append'):
-        toggle_btn = ui.button(icon='visibility_off').props(
+        toggle_btn = ui.button(icon='visibility_off').props('aria-label="Visibility off"').props(
             'flat round dense aria-label="Show password"'
         ).classes('text-slate-600 hover:text-indigo-600 min-w-[44px] min-h-[44px]')
 

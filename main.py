@@ -366,12 +366,12 @@ if __name__ in {"__main__", "__mp_main__"}:
     _ensure_port_available(8080)
     ui.run(
         title="Libre Library",
-        favicon="📚",
+        favicon=STATIC_DIR / 'Libre-Library_icon.svg',
         host="0.0.0.0",
         port=8080,
         storage_secret=settings.SECRET_KEY,
         session_middleware_kwargs={"max_age": None},
-        dark=False,
+        dark=None,
         reload=settings.RELOAD,
         binding_refresh_interval=0.5,
         reconnect_timeout=30.0,
