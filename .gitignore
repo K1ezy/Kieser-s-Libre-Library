@@ -35,10 +35,14 @@ backups/
 .DS_Store
 Thumbs.db
 ngrok.exe
+.ngrok.exe.old
+*.old
+/*.docx
 
 # Environment & Secrets
 .env
 .env.*
+!.env.example
 .secrets
 .secret_key
 data/.secret_key

@@ -1,8 +1,11 @@
+import base64
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Dict, Any
+import hashlib
+import hmac
+import json
 import secrets
+from typing import Optional, Dict, Any
 from fastapi import HTTPException
-from jose import JWTError, jwt
 from nicegui import app
 from core.config import settings
 
@@ -12,25 +15,55 @@ def _get_secret() -> str:
 ALGORITHM = getattr(settings, "JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = getattr(settings, "ACCESS_TOKEN_EXPIRE_MINUTES", 60 * 24)
 
+
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(segment: str) -> bytes:
+    padding = "=" * (-len(segment) % 4)
+    return base64.urlsafe_b64decode(segment + padding)
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Generates a signed JWT access token with expiration."""
+    """Generates an HMAC-SHA256 signed token with UTC expiration."""
     to_encode = data.copy()
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
     else:
         expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, _get_secret(), algorithm=ALGORITHM)
-    return encoded_jwt
+    to_encode["exp"] = int(expire.timestamp())
+    header_b64 = _b64url_encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode("utf-8"))
+    payload_b64 = _b64url_encode(json.dumps(to_encode, separators=(",", ":"), default=str).encode("utf-8"))
+    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+    sig = hmac.new(_get_secret().encode("utf-8"), signing_input, hashlib.sha256).digest()
+    return f"{header_b64}.{payload_b64}.{_b64url_encode(sig)}"
+
 
 def verify_token(token: str) -> Optional[Dict[str, Any]]:
-    """Decodes and validates a JWT token. Returns payload dict or None if invalid/expired."""
-    if not token:
+    """Verifies an HMAC-SHA256 signed token and checks expiration. Returns payload or None."""
+    if not token or not isinstance(token, str):
         return None
+    parts = token.split(".")
+    if len(parts) != 3:
+        return None
+    header_b64, payload_b64, sig_b64 = parts
     try:
-        payload = jwt.decode(token, _get_secret(), algorithms=[ALGORITHM])
+        header = json.loads(_b64url_decode(header_b64))
+        if not isinstance(header, dict) or header.get("alg") != "HS256":
+            return None
+        signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+        expected_sig = _b64url_encode(hmac.new(_get_secret().encode("utf-8"), signing_input, hashlib.sha256).digest())
+        if not hmac.compare_digest(sig_b64, expected_sig):
+            return None
+        payload = json.loads(_b64url_decode(payload_b64))
+        if not isinstance(payload, dict):
+            return None
+        exp = payload.get("exp")
+        if exp is None or float(exp) <= datetime.now(timezone.utc).timestamp():
+            return None
         return payload
-    except JWTError:
+    except Exception:
         return None
 
 def is_user_authenticated() -> bool:

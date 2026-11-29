@@ -114,5 +114,18 @@ class TestCorsPolicy(unittest.TestCase):
         self.assertNotIn("allow_origin_regex", source)
 
 
+class TestHardeningS10(unittest.TestCase):
+    def test_python_jose_removed(self):
+        for rel in ("core/auth/jwt_handler.py", "requirements.txt", "requirements-ci.txt"):
+            txt = Path(rel).read_text(encoding="utf-8")
+            self.assertNotIn("python-jose", txt)
+            self.assertNotIn("from jose", txt)
+
+    def test_explain_endpoint_wraps_passage_in_delimiters(self):
+        src = Path("core/external_api/annotations_router.py").read_text(encoding="utf-8")
+        self.assertIn("<highlighted_passage>", src)
+        self.assertIn("untrusted source text", src)
+
+
 if __name__ == "__main__":
     unittest.main()
