@@ -111,7 +111,43 @@ html, body {
 .text-primary-ink { color: var(--text); }
 .text-muted-ink { color: var(--text-muted); }
 
-/* Dark mode semantic swap for Quasar & Tailwind utility classes (FE1, D4) */
+/* Dark mode semantic swap for Quasar & Tailwind utility classes (FE1, D4)
+   NOTE: NiceGUI wraps Quasar's `.bg-white { background: #fff !important; }` inside
+   `@layer quasar`. Per CSS Cascade Layers Level 5, a layered `!important` rule beats
+   unlayered `!important` rules regardless of specificity. Placing high-specificity
+   dark-mode overrides inside `@layer quasar` guarantees they win cleanly. */
+@layer quasar {
+    :root[data-theme="dark"] .q-card,
+    body.body--dark .q-card,
+    :root[data-theme="dark"] .q-drawer,
+    body.body--dark .q-drawer,
+    :root[data-theme="dark"] .q-drawer__content,
+    body.body--dark .q-drawer__content,
+    :root[data-theme="dark"] .q-menu,
+    body.body--dark .q-menu,
+    :root[data-theme="dark"] .q-table__card,
+    body.body--dark .q-table__card,
+    :root[data-theme="dark"] .bg-white,
+    body.body--dark .bg-white,
+    :root[data-theme="dark"] [class*="bg-white/"],
+    body.body--dark [class*="bg-white/"] {
+        background: var(--surface-raised) !important;
+        background-color: var(--surface-raised) !important;
+        color: var(--text) !important;
+    }
+
+    :root[data-theme="dark"] .text-black,
+    body.body--dark .text-black,
+    :root[data-theme="dark"] .text-dark,
+    body.body--dark .text-dark,
+    :root[data-theme="dark"] .text-grey-8,
+    :root[data-theme="dark"] .text-grey-7,
+    body.body--dark .text-grey-8,
+    body.body--dark .text-grey-7 {
+        color: var(--text-secondary) !important;
+    }
+}
+
 :root[data-theme="dark"] .q-card,
 body.body--dark .q-card,
 :root[data-theme="dark"] .q-drawer,
@@ -126,6 +162,7 @@ body.body--dark .q-table__card,
 body.body--dark .bg-white,
 :root[data-theme="dark"] [class*="bg-white/"],
 body.body--dark [class*="bg-white/"] {
+    background: var(--surface-raised) !important;
     background-color: var(--surface-raised) !important;
     color: var(--text) !important;
 }
