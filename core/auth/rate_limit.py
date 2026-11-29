@@ -125,11 +125,16 @@ class LoginThrottle:
         *,
         db: Any = None,
     ) -> None:
-        for key in self._keys(identifier, ip):
-            if db is not None:
-                await db[self.COLLECTION_NAME].delete_one({"key": key})
-            else:
-                self._memory.pop(key, None)
+        # Clear only the per-identifier counter so an attacker with a valid account
+        # cannot reset their IP counter while password-spraying other accounts.
+        clean_id = (identifier or "").strip().lower()
+        if not clean_id:
+            return
+        key = f"id:{clean_id}"
+        if db is not None:
+            await db[self.COLLECTION_NAME].delete_one({"key": key})
+        else:
+            self._memory.pop(key, None)
 
     def reset(self) -> None:
         self._memory.clear()
@@ -166,16 +171,22 @@ class SlidingWindowLimiter:
 
 
 def extract_client_ip(request: Any) -> str:
-    """Best-effort client IP from a Starlette/FastAPI request."""
+    """Extract client IP from a Starlette/FastAPI request.
+
+    Only honors X-Forwarded-For when the direct peer is a local/loopback reverse proxy
+    to prevent trivial header spoofing against IP-based brute-force throttling.
+    """
     if request is None:
         return ""
     try:
-        forwarded = request.headers.get("x-forwarded-for") if hasattr(request, "headers") else None
-        if forwarded:
-            return str(forwarded).split(",")[0].strip()
         client = getattr(request, "client", None)
-        if client and getattr(client, "host", None):
-            return str(client.host)
+        peer_ip = str(getattr(client, "host", "") or "").strip()
+        if peer_ip in ("127.0.0.1", "::1", "localhost"):
+            forwarded = request.headers.get("x-forwarded-for") if hasattr(request, "headers") else None
+            if forwarded:
+                return str(forwarded).split(",")[0].strip()
+        if peer_ip:
+            return peer_ip
     except Exception:
         pass
     return ""

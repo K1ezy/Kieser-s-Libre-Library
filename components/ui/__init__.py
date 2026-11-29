@@ -6,6 +6,7 @@ and ARIA attributes stay consistent across the app.
 """
 from __future__ import annotations
 
+import html as _html
 from typing import Callable, Optional
 from nicegui import ui
 
@@ -52,7 +53,8 @@ def Button(
     btn.props(f"{base_props} {props}".strip())
     btn.classes(f"{base_classes} {classes}".strip())
     if aria_label:
-        btn.props(f'aria-label="{aria_label}"')
+        escaped_aria = aria_label.replace('"', "&quot;")
+        btn.props(f'aria-label="{escaped_aria}"')
     return btn
 
 
@@ -200,9 +202,11 @@ class FormField:
         self.container = ui.column().classes(f"w-full gap-1.5 {classes}".strip())
         with self.container:
             req_mark = ' <span class="text-red-600" aria-hidden="true">*</span>' if required else ""
+            safe_id = _html.escape(field_id, quote=True)
+            safe_label = _html.escape(label, quote=False)
             ui.html(
-                f'<label for="{field_id}" class="text-sm font-semibold text-primary-ink">'
-                f"{label}{req_mark}</label>",
+                f'<label for="{safe_id}" class="text-sm font-semibold text-primary-ink">'
+                f"{safe_label}{req_mark}</label>",
                 sanitize=False,
             )
             self.slot = ui.column().classes("w-full gap-0")

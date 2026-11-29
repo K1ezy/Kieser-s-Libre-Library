@@ -44,11 +44,11 @@ def parse_bulk_users_csv(csv_text: str) -> Tuple[List[Dict[str, Any]], List[str]
 
     for line_num, raw_row in enumerate(reader, start=2):
         row = {
-            (k or "").strip().lower(): (v or "").strip()
+            (k or "").strip().lower(): (v or "")
             for k, v in raw_row.items()
             if k is not None
         }
-        email = row.get("email", "").lower()
+        email = row.get("email", "").strip().lower()
         if not email or not _EMAIL_RE.match(email):
             errors.append(f"Row {line_num}: invalid or missing email '{email}'.")
             continue
@@ -56,20 +56,22 @@ def parse_bulk_users_csv(csv_text: str) -> Tuple[List[Dict[str, Any]], List[str]
             errors.append(f"Row {line_num}: duplicate email '{email}' in CSV.")
             continue
 
-        username = row.get("username") or email.split("@", 1)[0]
-        name = row.get("name") or row.get("full_name") or username
-        institutional_id = row.get("institutional_id") or row.get("student_id") or ""
-        role = (row.get("role") or "student").lower()
+        username = row.get("username", "").strip() or email.split("@", 1)[0]
+        name = row.get("name", "").strip() or row.get("full_name", "").strip() or username
+        institutional_id = row.get("institutional_id", "").strip() or row.get("student_id", "").strip()
+        role = (row.get("role", "").strip() or "student").lower()
         if role not in VALID_IMPORT_ROLES:
             errors.append(f"Row {line_num}: unsupported role '{role}' (allowed: student, faculty, librarian, admin).")
             continue
 
+        # Preserve exact password characters (NIST 800-63B: do not strip spaces)
         password = row.get("password", "")
         generated = False
         if password:
-            pw_err = validate_password(password)
-            if pw_err:
-                errors.append(f"Row {line_num} ({email}): {pw_err}")
+            try:
+                validate_password(password)
+            except ValueError as exc:
+                errors.append(f"Row {line_num} ({email}): {exc}")
                 continue
         else:
             password = _generate_temp_password()

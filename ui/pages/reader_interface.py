@@ -638,33 +638,42 @@ class BookReader:
 
                     # Phase 10 QoL: Jump to last highlight & Export annotations
                     async def jump_to_last_highlight():
+                        from core.database.mongo_manager import mongo_db as _mdb
                         uid = app.storage.user.get('user_id')
                         if not uid:
                             ui.notify('Sign in to access your highlights.', type='info')
                             return
-                        anns = await mongo_db.get_book_annotations(uid, self.book_id)
+                        anns = await _mdb.get_book_annotations(uid, self.book_id)
                         if not anns:
                             ui.notify('No highlights saved for this book yet.', type='info')
                             return
                         latest = anns[0]
                         target_page = latest.get('page_number')
+                        target_cfi = latest.get('cfi')
                         if target_page:
-                            await self.go_to_page(int(target_page))
-                            ui.notify(f'Jumped to highlight on page {target_page}.', type='positive')
+                            ui.navigate.to(f"/read/{self.book_id}?page={int(target_page)}")
+                        elif target_cfi:
+                            ui.navigate.to(f"/read/{self.book_id}?cfi={urllib.parse.quote(str(target_cfi))}")
                         else:
                             ui.notify('Latest highlight has no page anchor.', type='info')
 
                     async def export_annotations_md():
+                        from core.database.mongo_manager import mongo_db as _mdb
                         uid = app.storage.user.get('user_id')
                         if not uid:
                             ui.notify('Sign in to export your annotations.', type='info')
                             return
-                        anns = await mongo_db.get_book_annotations(uid, self.book_id)
+                        anns = await _mdb.get_book_annotations(uid, self.book_id)
                         if not anns:
                             ui.notify('No annotations to export for this book yet.', type='info')
                             return
-                        md_text = mongo_db.generate_annotations_markdown(anns, book_title=self.title)
-                        safe_slug = "".join(c if c.isalnum() or c in "-_" else "_" for c in (self.title or "book"))[:48]
+                        doc_title = (
+                            (self.book_doc.get('title') if isinstance(self.book_doc, dict) else None)
+                            or self.file_name
+                            or 'Document'
+                        )
+                        md_text = _mdb.generate_annotations_markdown(anns, book_title=doc_title)
+                        safe_slug = "".join(c if c.isalnum() or c in "-_" else "_" for c in doc_title)[:48]
                         ui.download(md_text.encode('utf-8'), filename=f"{safe_slug}-annotations.md")
                         ui.notify(f'Exported {len(anns)} annotation(s) as Markdown.', type='positive')
 

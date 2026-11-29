@@ -107,7 +107,9 @@ class FloatingChat:
             def _on_floating_queue(pos: int, est: int) -> None:
                 if _floating_status is not None:
                     try:
-                        _floating_status.set_text(f"Queued (#{pos} · ~{est}s wait)...")
+                        _floating_status.set_text(
+                            f"Queued (#{pos} · ~{est}s wait)..." if pos > 0 else "Synthesizing answer..."
+                        )
                     except Exception:
                         pass
 

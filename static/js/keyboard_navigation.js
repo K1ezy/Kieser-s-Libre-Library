@@ -476,7 +476,7 @@
         // 6. QUICK TOGGLES
         // 't': Toggle TARS Floating Chat
         if (key === 't') {
-            const chatFab = document.querySelector('.q-fab, button[aria-label*="chat" i], button:has(i:contains("smart_toy")), [data-chat-toggle]');
+            const chatFab = document.querySelector('.q-fab, button[aria-label*="TARS" i], button[aria-label*="chat" i], [data-chat-toggle]');
             if (chatFab) {
                 e.preventDefault();
                 chatFab.click();
@@ -486,7 +486,7 @@
 
         // 'm': Toggle Sidebar Drawer
         if (key === 'm') {
-            const menuBtn = document.querySelector('header button:has(i:contains("menu")), button[aria-label*="menu" i]');
+            const menuBtn = document.querySelector('header button[aria-label*="menu" i], button[aria-label*="navigation" i]');
             if (menuBtn) {
                 e.preventDefault();
                 menuBtn.click();

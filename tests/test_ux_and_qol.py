@@ -36,6 +36,7 @@ class TestUxAndQoL(unittest.IsolatedAsyncioTestCase):
             "prof@school.edu,prof,Prof Cruz,26-00099,faculty,StrongPass2026!\n"
             "bad-email,x,Bad,26-00001,student,\n"
             "evil@school.edu,evil,Evil,26-00002,superadmin,\n"
+            "weak@school.edu,weak,Weak,26-00003,student,short\n"
             "ana@school.edu,ana2,Dup,26-00013,student,\n"
         )
         records, errors = parse_bulk_users_csv(csv_text)
@@ -44,7 +45,7 @@ class TestUxAndQoL(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(len(records[0]["password"]), 12)
         self.assertFalse(records[1]["generated_password"])
         self.assertEqual(records[1]["role"], "faculty")
-        self.assertEqual(len(errors), 3)
+        self.assertEqual(len(errors), 4)
 
     async def test_import_users_from_csv_skips_existing_and_creates_new(self):
         repo = MagicMock()

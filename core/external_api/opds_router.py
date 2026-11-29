@@ -50,7 +50,16 @@ async def check_opds_auth(request: Request, allow_initial_setup: bool = True) ->
     elif auth_header.startswith("Bearer "):
         token = auth_header[7:].strip()
         from core.auth.jwt_handler import verify_token
-        if verify_token(token):
+        payload = verify_token(token)
+        if payload:
+            user_id = str(payload.get("sub") or "").strip()
+            if not user_id:
+                return False
+            account = await mongo_db.users.get_session_account(user_id)
+            if not account or account.get("is_active") is False:
+                return False
+            if "sv" in payload and int(payload.get("sv") or 0) != int(account.get("session_version") or 0):
+                return False
             return True
 
     return False

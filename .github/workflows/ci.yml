@@ -64,6 +64,8 @@ jobs:
         run: python -m browser_checks.auth_entry_browser
       - name: Check profile activity layout in Chromium
         run: python -m browser_checks.profile_activity_browser
+      - name: Check responsive viewports and a11y landmarks in Chromium
+        run: python -m browser_checks.responsive_check
 
   security-report:
     runs-on: ubuntu-latest

@@ -282,17 +282,17 @@ class TarsEngine:
         self._ticket_seq += 1
         ticket_id = self._ticket_seq
         self._wait_queue.append(ticket_id)
-        position = self._wait_queue.index(ticket_id)
-        if position > 0 and on_queue_update is not None:
-            est_wait = int(round(position * self._avg_generation_seconds))
-            try:
-                cb_res = on_queue_update(position, est_wait)
-                if asyncio.iscoroutine(cb_res):
-                    await cb_res
-            except Exception as exc:
-                logger.debug("Queue update callback notice: %s", exc)
-
         try:
+            position = self._wait_queue.index(ticket_id)
+            if position > 0 and on_queue_update is not None:
+                est_wait = int(round(position * self._avg_generation_seconds))
+                try:
+                    cb_res = on_queue_update(position, est_wait)
+                    if asyncio.iscoroutine(cb_res):
+                        await cb_res
+                except Exception as exc:
+                    logger.debug("Queue update callback notice: %s", exc)
+
             if cancel_event and cancel_event.is_set():
                 return
             async with self.lock:

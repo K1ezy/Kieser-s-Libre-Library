@@ -72,7 +72,7 @@ def continue_reading_card(book_prog: Dict[str, Any]):
             ).style('aspect-ratio: 2/3;').on('click', lambda id=b_id: ui.navigate.to(f"/read/{id}")):
                 ui.image(cover_url).classes('w-full h-full object-cover group-hover:scale-105 transition-transform duration-300')
                 with ui.element('div').classes(
-                    f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded text-[8px] sm:text-xs font-black border shadow-xs {txt_col} {bg_col}'
+                    f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded text-xs font-black border shadow-xs {txt_col} {bg_col}'
                 ):
                     ui.label(file_type)
 

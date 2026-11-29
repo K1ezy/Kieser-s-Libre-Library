@@ -473,7 +473,9 @@ class ChatInterface:
             def _on_continue_queue(pos: int, est: int) -> None:
                 if status_label:
                     try:
-                        status_label.set_text(f"Queued (#{pos} · ~{est}s wait)...")
+                        status_label.set_text(
+                            f"Queued (#{pos} · ~{est}s wait)..." if pos > 0 else "Continuing answer..."
+                        )
                     except Exception:
                         pass
 
@@ -657,7 +659,9 @@ class ChatInterface:
             def _on_chat_queue(pos: int, est: int) -> None:
                 if status:
                     try:
-                        status.set_text(f"Queued (#{pos} · ~{est}s wait)...")
+                        status.set_text(
+                            f"Queued (#{pos} · ~{est}s wait)..." if pos > 0 else "Synthesizing answer..."
+                        )
                     except Exception:
                         pass
 

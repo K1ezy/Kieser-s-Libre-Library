@@ -64,11 +64,15 @@ def header(drawer_reference=None):
                 .props('rounded outlined autofocus prepend-icon=search') \
                 .classes('w-full text-base')
 
-            mobile_input.on('keydown.enter', lambda e: (handle_search(mobile_input), search_dialog.close()))
+            async def _submit_mobile_search():
+                await handle_search(mobile_input)
+                search_dialog.close()
+
+            mobile_input.on('keydown.enter', _submit_mobile_search)
 
             with ui.row().classes('w-full justify-end mt-4 gap-2'):
                 ui.button('Cancel', on_click=search_dialog.close).props('flat rounded-xl color=grey size=sm font-bold')
-                ui.button('Search', on_click=lambda: (handle_search(mobile_input), search_dialog.close())) \
+                ui.button('Search', on_click=_submit_mobile_search) \
                     .props('unelevated rounded-xl color=indigo size=sm font-bold shadow-md')
         search_dialog.open()
 
@@ -145,15 +149,18 @@ def header(drawer_reference=None):
                     if not uid:
                         return
                     items = []
-                    loans = await mongo_db.get_user_loans(uid)
+                    loans = await mongo_db.get_user_active_loans(uid)
                     from datetime import datetime, timezone
                     now = datetime.now(timezone.utc)
                     for ln in loans[:5]:
-                        due = ln.get('due_date')
-                        if isinstance(due, datetime):
-                            if due.tzinfo is None:
-                                due = due.replace(tzinfo=timezone.utc)
-                            days_left = (due - now).days
+                        raw_due = ln.get('due_date')
+                        due_dt = None
+                        if isinstance(raw_due, datetime):
+                            due_dt = raw_due if raw_due.tzinfo is not None else raw_due.replace(tzinfo=timezone.utc)
+                        elif isinstance(raw_due, (int, float)) and raw_due > 0:
+                            due_dt = datetime.fromtimestamp(float(raw_due), tz=timezone.utc)
+                        if due_dt is not None:
+                            days_left = (due_dt - now).days
                             title = ln.get('book_title') or ln.get('title') or 'Borrowed book'
                             if days_left < 0:
                                 items.append((f'Overdue: {title}', 'Return or renew soon', '/books', 'text-red-600'))
@@ -172,8 +179,8 @@ def header(drawer_reference=None):
                                 ).on('click', lambda target=href: ui.navigate.to(target)):
                                     ui.label(title_txt).classes(f'text-xs font-bold {tone}')
                                     ui.label(sub_txt).classes('text-xs text-muted-ink')
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("Notification loader skipped: %s", exc)
 
             ui.timer(0.3, _load_notifications, once=True)
 

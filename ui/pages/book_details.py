@@ -286,8 +286,9 @@ class BookDetailsPage:
                                 fav_icon = 'favorite' if is_favorite else 'favorite_border'
                                 fav_color = 'red-6' if is_favorite else 'grey-7'
                                 fav_bg = 'bg-red-50 border-red-200 text-red-600' if is_favorite else 'bg-white border-slate-200 text-slate-700'
+                                fav_label = 'Remove from Favorites' if is_favorite else 'Add to Favorites'
                                 with ui.button(icon=fav_icon, on_click=self.toggle_favorite)\
-                                    .props(f'flat round dense size=md color={fav_color}').classes(f'border rounded-xl p-2 {fav_bg} shadow-xs hover:scale-105 transition-transform'):
+                                    .props(f'flat round dense size=md color={fav_color} aria-label="{fav_label}"').classes(f'border rounded-xl p-2 min-w-[44px] min-h-[44px] {fav_bg} shadow-xs hover:scale-105 transition-transform'):
                                     ui.tooltip('Favorited' if is_favorite else 'Add to Favorites')
 
                                 if can_manage_catalog:

@@ -454,27 +454,28 @@ async def admin_dashboard():
                     with ui.column().classes('w-full gap-1 mb-4 p-3 bg-slate-50 rounded-2xl border border-slate-100'):
                         ui.label(target_user.get('username', 'User')).classes('text-sm font-bold text-slate-900')
                         ui.label(target_user.get('email', '')).classes('text-xs text-slate-500 font-mono truncate')
-                        curr_role = target_user.get('role', 'student')
+                        curr_role = str(target_user.get('role') or 'student').lower()
                         ui.label(f"Current Role: {curr_role.upper()}").classes('text-xs font-bold text-indigo-600 mt-1')
 
                     role_sel = ui.select(
                         ['student', 'faculty', 'librarian', 'admin'],
-                        value=target_user.get('role', 'student'),
+                        value=curr_role if curr_role in ('student', 'faculty', 'librarian', 'admin') else 'student',
                         label='Assign New Role'
                     ).props('rounded outlined dense options-dense').classes('w-full mb-4')
 
                     with ui.row().classes('w-full justify-between items-center gap-2 flex-wrap'):
                         async def issue_reset_code():
-                            from core.auth import AuthError, issue_password_reset_code
+                            from core.auth import AuthError, current_user, issue_password_reset_code
                             uid = target_user.get('id')
                             if not uid:
                                 return
                             try:
-                                code = await issue_password_reset_code({'role': 'admin'}, uid)
+                                actor = await current_user()
+                                code = await issue_password_reset_code(actor or {}, uid)
                                 ui.notify(
                                     f"One-time reset code for {target_user.get('username')}: {code} (valid 1 hour)",
                                     type='info',
-                                    duration=0,
+                                    timeout=0,
                                     close_button='Dismiss',
                                 )
                             except (AuthError, PermissionError) as exc:
@@ -520,7 +521,7 @@ async def admin_dashboard():
                         if not clean_users:
                             ui.label('No registered user accounts found.').classes('text-xs text-slate-600 italic py-4 text-center')
                         for u in clean_users:
-                            u_role = u.get('role', 'student')
+                            u_role = str(u.get('role') or 'student').lower()
                             badge_cls, badge_ic = ROLE_STYLES.get(u_role, ('bg-slate-100 text-slate-700 border-slate-200', 'person'))
 
                             with ui.card().classes('w-full p-4 rounded-2xl bg-white border border-slate-200 shadow-xs hover:border-indigo-200 transition-all'):

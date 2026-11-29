@@ -304,6 +304,10 @@ nav.fixed.bottom-0, [class*="fixed bottom-0"] {
     .q-btn {
         min-height: 44px;
     }
+    .q-btn--round {
+        min-width: 44px;
+        min-height: 44px;
+    }
     .q-field__control {
         min-height: 44px;
     }
@@ -334,7 +338,16 @@ nav.fixed.bottom-0, [class*="fixed bottom-0"] {
     100% { transform: translateX(100%); }
 }
 @media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto !important;
+    }
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
     .skeleton-shimmer::after,
+    .animate-pulse,
     .libre-animate {
         animation: none !important;
         transition: none !important;
