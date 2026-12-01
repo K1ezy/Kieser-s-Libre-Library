@@ -9,6 +9,7 @@ import logging
 from typing import Optional, Dict, Any
 
 from components.sidebar import sidebar
+from components.header import header
 from core.services.chat_service import (
     chat_service,
     STYLE_PROMPTS,
@@ -773,26 +774,16 @@ class ChatInterface:
             if self._is_client_connected():
                 self._set_generating_state(False)
 
-    def _build_top_control_bar(self, drawer):
-        with ui.header().classes(
-            'bg-white/95 backdrop-blur-md border-b border-slate-200 '
-            'items-center px-2 sm:px-4 md:px-6 h-14 sm:h-16 pt-[env(safe-area-inset-top,0px)] '
-            'fixed top-0 w-full z-40 select-none shadow-sm'
-        ).props('elevated=False'):
-            with ui.row().classes('w-full max-w-5xl mx-auto items-center justify-between gap-1.5 sm:gap-2 flex-nowrap'):
-                with ui.row().classes('items-center gap-1 sm:gap-2 min-w-0 flex-1'):
-                    ui.button(icon='arrow_back', on_click=lambda: ui.navigate.to('/')) \
-                        .props('flat round dense color=indigo size=md aria-label="Back to Library"').classes('md:hidden shrink-0') \
-                        .tooltip('Back to Library')
-
-                    if drawer:
-                        ui.button(icon='menu', on_click=drawer.toggle) \
-                            .props('flat round dense color=grey-8 size=md aria-label="Toggle Sidebar"') \
-                            .tooltip('Toggle Sidebar').classes('shrink-0')
-
+    def _build_top_control_bar(self):
+        with ui.row().classes(
+            'w-full flex-none bg-white/95 border-b border-slate-200 '
+            'items-center px-2.5 sm:px-4 md:px-6 py-1.5 sm:py-2 select-none'
+        ):
+            with ui.row().classes('w-full max-w-5xl mx-auto items-center justify-between gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap'):
+                with ui.row().classes('items-center gap-1.5 sm:gap-2 min-w-0 flex-1 flex-wrap'):
                     with ui.button(icon='history', on_click=self.toggle_history) \
                             .props('unelevated rounded-xl size=sm color=indigo aria-label="Conversation history"') \
-                            .classes('font-bold text-xs shadow-sm shrink-0 px-2 sm:px-3'):
+                            .classes('font-bold text-xs shadow-sm shrink-0 px-2 sm:px-3 min-h-[36px]'):
                         ui.label('History').classes('hidden sm:inline ml-1')
                         self.history_top_badge = ui.badge('0', color='indigo-9').props('floating')
 
@@ -881,14 +872,16 @@ class ChatInterface:
         self.book_picker_comp.build()
         self.history_drawer_comp.build()
 
-        # 2. Sidebar & Top Bar
+        # 2. Global Sidebar & Standard Top Navbar (consistent with all other pages)
         drawer = sidebar(chat_interface=self)
-        self._build_top_control_bar(drawer)
+        header(drawer_reference=drawer)
 
-        # 3. Main Chat Viewport with Dynamic Viewport Units
+        # 3. Main Chat Viewport below standard h-16 header (safe-area aware)
         with ui.column().classes(
-            'w-full fixed top-14 sm:top-16 inset-x-0 bottom-0 h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] flex flex-col bg-slate-50 overflow-hidden p-0 m-0'
+            'w-full fixed top-[calc(4rem+env(safe-area-inset-top,0px))] inset-x-0 bottom-0 '
+            'h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] flex flex-col bg-slate-50 overflow-hidden p-0 m-0'
         ):
+            self._build_top_control_bar()
             with ui.column().classes('w-full flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 md:p-6 no-scrollbar touch-pan-y overscroll-contain') as self.scroll_container:
                 with ui.column().classes('w-full max-w-4xl mx-auto gap-3 sm:gap-4 pb-4').props(
                     'role="log" aria-live="polite" aria-relevant="additions text"'

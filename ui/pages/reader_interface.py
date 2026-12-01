@@ -402,11 +402,35 @@ class BookReader:
         ui.add_head_html('''
         <script>
         (function() {
+            window.__libreFocusReader = function() {
+                const frame = document.getElementById('reader-epub-frame') || document.getElementById('reader-pdf-frame');
+                if (frame && frame.contentWindow) {
+                    try {
+                        frame.focus({ preventScroll: true });
+                        frame.contentWindow.focus();
+                        frame.contentWindow.postMessage({ type: 'READER_FOCUS' }, '*');
+                    } catch (_) {}
+                    return true;
+                }
+                const target = document.getElementById('prose-card-container') || document.getElementById('reader-content-container');
+                if (target) {
+                    target.setAttribute('tabindex', '-1');
+                    target.focus({ preventScroll: true });
+                    return true;
+                }
+                return false;
+            };
+
             window.__libreReaderStep = function(delta) {
                 const action = delta > 0 ? 'next' : 'prev';
                 const frame = document.getElementById('reader-epub-frame') || document.getElementById('reader-pdf-frame');
                 if (frame && frame.contentWindow) {
                     frame.contentWindow.postMessage({ type: 'READER_NAVIGATE', action: action }, '*');
+                    return true;
+                }
+                const btn = document.getElementById(delta > 0 ? 'reader-next-btn' : 'reader-prev-btn');
+                if (btn) {
+                    btn.click();
                     return true;
                 }
                 return false;
@@ -424,7 +448,9 @@ class BookReader:
                     const pct = Math.round(Number(event.data.percentage) || 0);
                     const hud = document.getElementById('reader-hud-text');
                     if (hud && page && total) {
-                        hud.innerText = `Page ${page} of ${total} (${pct}%)`;
+                        hud.innerText = window.innerWidth < 640
+                            ? `${page} / ${total}`
+                            : `Page ${page} of ${total} (${pct}%)`;
                     }
                 }
                 if (event.data.type === 'LIBRE_READER_THEME_CHANGE') {
@@ -444,15 +470,45 @@ class BookReader:
                 }
             });
 
-            // Keyboard navigation forwarder on parent window (routes to active EPUB or PDF reader)
+            // Keyboard navigation forwarder on parent window (routes to active EPUB, PDF, or prose reader)
             document.addEventListener('keydown', function(event) {
-                if (['INPUT', 'TEXTAREA'].includes(event.target.tagName)) return;
+                if (event.target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) || event.target.isContentEditable)) return;
                 if (event.key === 'ArrowRight' || event.key === 'PageDown') {
                     if (window.__libreReaderStep(1)) event.preventDefault();
                 } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
                     if (window.__libreReaderStep(-1)) event.preventDefault();
                 }
             });
+
+            // Click-to-bind focus + mouse Back/Forward side buttons (buttons 3 & 4) on PC
+            document.addEventListener('pointerdown', function(event) {
+                const container = document.getElementById('reader-content-container');
+                if (!container || !container.contains(event.target)) return;
+                if (event.target && (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(event.target.tagName) || event.target.isContentEditable)) return;
+                window.__libreFocusReader();
+            }, true);
+
+            document.addEventListener('mouseup', function(event) {
+                if (event.button === 3) {
+                    if (window.__libreReaderStep(-1)) event.preventDefault();
+                } else if (event.button === 4) {
+                    if (window.__libreReaderStep(1)) event.preventDefault();
+                }
+            });
+
+            // Auto-bind focus to the book surface on initial load
+            const bindInitialFocus = function() {
+                const frame = document.getElementById('reader-epub-frame') || document.getElementById('reader-pdf-frame');
+                if (frame) {
+                    frame.addEventListener('load', function() { window.__libreFocusReader(); }, { once: true });
+                }
+                setTimeout(function() { window.__libreFocusReader(); }, 180);
+            };
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', bindInitialFocus, { once: true });
+            } else {
+                bindInitialFocus();
+            }
             // Mobile Tap-to-toggle HUD on parent window
             window.toggleReaderHUD = function() {
                 const h = document.getElementById('reader-top-header');
@@ -586,39 +642,43 @@ class BookReader:
         ''')
 
         # Fluid Non-Overlapping Header with Live HUD & Mobile Tap-to-Toggle
-        with ui.header().classes('bg-white/95 backdrop-blur-md border-b border-slate-200 text-slate-800 h-14 pt-[env(safe-area-inset-top,0px)] items-center px-2.5 sm:px-4 z-50 shadow-sm transition-transform duration-200').props('id=reader-top-header'):
-            with ui.row().classes('w-full items-center justify-between flex-nowrap gap-1.5 sm:gap-2'):
-                # Left: Back button & Title
-                with ui.row().classes('items-center gap-1.5 flex-1 min-w-0'):
+        with ui.header().classes(
+            'bg-white/95 backdrop-blur-md border-b border-slate-200 text-slate-800 '
+            'min-h-[3.5rem] h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] '
+            'items-center px-2 sm:px-4 z-50 shadow-sm transition-transform duration-200'
+        ).props('id=reader-top-header'):
+            with ui.row().classes('w-full items-center justify-between flex-nowrap gap-1 sm:gap-2'):
+                # Left: Back button & Title (shrink-0 on mobile so center HUD can never overlap it)
+                with ui.row().classes('items-center gap-1 sm:gap-1.5 shrink-0 sm:flex-1 sm:min-w-0 flex-nowrap relative z-10'):
                     ui.button(icon='arrow_back', on_click=lambda: ui.navigate.to('/books')) \
-                        .props('flat round dense color=indigo size=md aria-label="Back to Library"').tooltip('Back to Library').classes('shrink-0')
-                    ui.label(self.file_name or 'Reading Mode').classes('font-bold text-xs sm:text-sm text-slate-900 truncate max-w-[120px] xs:max-w-[200px] sm:max-w-xs md:max-w-md min-w-0')
+                        .props('flat round dense color=indigo size=md data-libre-nav="/books" aria-label="Back to Library"') \
+                        .tooltip('Back to Library').classes('min-w-[44px] min-h-[44px] shrink-0')
+                    ui.label(self.file_name or 'Reading Mode').classes('hidden sm:inline font-bold text-xs sm:text-sm text-slate-900 truncate sm:max-w-xs md:max-w-md min-w-0')
 
                 # Center: Live Reading Position HUD & Stepper Controls
-                pct_val = round(((self.current_page - 1) / max(self.total_pages - 1, 1)) * 100.0) if self.total_pages > 1 else 100
-                with ui.row().classes('items-center gap-0.5 sm:gap-1.5 bg-slate-50 border border-slate-200 px-1.5 sm:px-3 py-1 rounded-xl shadow-2xs shrink-0'):
+                with ui.row().classes('items-center justify-center gap-0.5 sm:gap-1.5 bg-slate-50 border border-slate-200 px-1 sm:px-2.5 py-0.5 sm:py-1 rounded-xl shadow-2xs shrink-0 flex-nowrap'):
                     prev_btn = ui.button(
                         icon='chevron_left',
                         on_click=(None if self.file_type in ('pdf', 'epub') else (lambda: self.step_page(-1))),
-                    ).props('flat round dense size=xs color=indigo aria-label="Previous Page"').tooltip('Previous Page')
+                    ).props('id=reader-prev-btn flat round dense size=sm color=indigo aria-label="Previous Page"').tooltip('Previous Page').classes('shrink-0')
                     if self.file_type in ('pdf', 'epub'):
-                        prev_btn.on('click', js_handler='() => window.__libreReaderStep && window.__libreReaderStep(-1)')
+                        prev_btn.on('click', js_handler='(e) => { e.stopPropagation(); window.__libreReaderStep && window.__libreReaderStep(-1); window.__libreFocusReader && window.__libreFocusReader(); }')
 
                     self.hud_label = ui.label(
-                        f"Page {self.current_page} of {self.total_pages} ({pct_val}%)"
+                        f"{self.current_page} / {self.total_pages}"
                     ).props('id=reader-hud-text').classes(
-                        'text-xs font-bold text-slate-700 min-w-0 sm:min-w-[130px] text-center font-mono inline-block px-1'
+                        'text-xs font-bold text-slate-700 whitespace-nowrap sm:min-w-[120px] text-center font-mono inline-block px-1'
                     )
 
                     next_btn = ui.button(
                         icon='chevron_right',
                         on_click=(None if self.file_type in ('pdf', 'epub') else (lambda: self.step_page(1))),
-                    ).props('flat round dense size=xs color=indigo aria-label="Next Page"').tooltip('Next Page')
+                    ).props('id=reader-next-btn flat round dense size=sm color=indigo aria-label="Next Page"').tooltip('Next Page').classes('shrink-0')
                     if self.file_type in ('pdf', 'epub'):
-                        next_btn.on('click', js_handler='() => window.__libreReaderStep && window.__libreReaderStep(1)')
+                        next_btn.on('click', js_handler='(e) => { e.stopPropagation(); window.__libreReaderStep && window.__libreReaderStep(1); window.__libreFocusReader && window.__libreFocusReader(); }')
 
-                # Right: Actions grouped and fixed (Enforces SRS NFR 18 Copyright Read-Only Protection)
-                with ui.row().classes('items-center gap-1 sm:gap-1.5 shrink-0'):
+                # Right: Actions grouped (compact overflow menu on <md to guarantee zero overlap on 320px+ phones)
+                with ui.row().classes('items-center gap-1 sm:gap-1.5 shrink-0 flex-nowrap'):
                     # Appearance Menu for native documents (DOCX, PPTX, TXT)
                     if self.file_type in ('docx', 'pptx', 'text'):
                         with ui.button(icon='palette').props('flat round dense color=indigo size=sm sm:size=md aria-label="Appearance & Themes"').tooltip('Appearance & Themes'):
@@ -691,24 +751,40 @@ class BookReader:
                         ui.download(md_text.encode('utf-8'), filename=f"{safe_slug}-annotations.md")
                         ui.notify(f'Exported {len(anns)} annotation(s) as Markdown.', type='positive')
 
-                    ui.button(icon='bookmark', on_click=jump_to_last_highlight) \
-                        .props('flat round dense color=amber-8 size=sm sm:size=md aria-label="Jump to last highlight"') \
-                        .tooltip('Jump to last highlight')
-                    ui.button(icon='ios_share', on_click=export_annotations_md) \
-                        .props('flat round dense color=indigo size=sm sm:size=md aria-label="Export annotations as Markdown"') \
-                        .tooltip('Export annotations (Markdown)')
+                    # Desktop inline actions (md+)
+                    with ui.row().classes('hidden md:flex items-center gap-1.5 flex-nowrap'):
+                        ui.button(icon='bookmark', on_click=jump_to_last_highlight) \
+                            .props('flat round dense color=amber-8 size=md aria-label="Jump to last highlight"') \
+                            .tooltip('Jump to last highlight')
+                        ui.button(icon='ios_share', on_click=export_annotations_md) \
+                            .props('flat round dense color=indigo size=md aria-label="Export annotations as Markdown"') \
+                            .tooltip('Export annotations (Markdown)')
 
-                    if self.user_role in ('admin', 'librarian') and self.file_url:
-                        ui.button(icon='download', on_click=lambda: ui.download(self.file_url)) \
-                            .props('flat round dense color=indigo size=sm sm:size=md aria-label="Librarian Export / Download"').tooltip('Librarian Export / Download')
-                    else:
-                        with ui.element('div').classes('flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-xl bg-slate-100 text-slate-500 text-xs sm:text-xs font-bold border border-slate-200').tooltip('Read-Only Copyright Protection (SRS NFR 18)'):
-                            ui.icon('lock', size='13px').classes('text-slate-600')
-                            ui.label('Read-Only').classes('hidden xs:inline')
-                    ui.button(icon='chrome_reader_mode', on_click=lambda: ui.run_javascript('window.LibreImmersive && window.LibreImmersive.toggle()')) \
-                        .props('flat round dense color=grey-7 size=sm sm:size=md aria-label="Immersive Mode — hide toolbars (tap center / Esc to restore)"').tooltip('Immersive Mode — hide toolbars (tap center / Esc to restore)')
-                    ui.button(icon='fullscreen', on_click=lambda: ui.run_javascript('if(document.fullscreenElement){document.exitFullscreen()}else{document.documentElement.requestFullscreen()}')) \
-                        .props('flat round dense color=grey-7 size=sm sm:size=md aria-label="Toggle Fullscreen"').tooltip('Toggle Fullscreen')
+                        if self.user_role in ('admin', 'librarian') and self.file_url:
+                            ui.button(icon='download', on_click=lambda: ui.download(self.file_url)) \
+                                .props('flat round dense color=indigo size=md aria-label="Librarian Export / Download"').tooltip('Librarian Export / Download')
+                        else:
+                            with ui.element('div').classes('flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold border border-slate-200').tooltip('Read-Only Copyright Protection (SRS NFR 18)'):
+                                ui.icon('lock', size='13px').classes('text-slate-600')
+                                ui.label('Read-Only')
+                        ui.button(icon='chrome_reader_mode', on_click=lambda: ui.run_javascript('window.LibreImmersive && window.LibreImmersive.toggle()')) \
+                            .props('flat round dense color=grey-7 size=md aria-label="Immersive Mode — hide toolbars (tap center / Esc to restore)"').tooltip('Immersive Mode — hide toolbars (tap center / Esc to restore)')
+                        ui.button(icon='fullscreen', on_click=lambda: ui.run_javascript('if(document.fullscreenElement){document.exitFullscreen()}else{document.documentElement.requestFullscreen()}')) \
+                            .props('flat round dense color=grey-7 size=md aria-label="Toggle Fullscreen"').tooltip('Toggle Fullscreen')
+
+                    # Handheld overflow menu (<md): keeps reader top bar clean with zero button overlap
+                    with ui.button(icon='more_vert') \
+                        .props('flat round dense color=grey-8 size=md aria-label="Reader options"') \
+                        .classes('md:hidden min-w-[44px] min-h-[44px] shrink-0'):
+                        with ui.menu().props('anchor="bottom right" self="top right" transition-show="jump-down" transition-hide="jump-up" transition-duration="160"').classes(
+                            'surface-card rounded-2xl border border-slate-200 shadow-2xl p-1.5 min-w-[210px]'
+                        ):
+                            ui.menu_item('Jump to Last Highlight', on_click=jump_to_last_highlight).classes('rounded-xl text-xs font-semibold')
+                            ui.menu_item('Export Annotations (Markdown)', on_click=export_annotations_md).classes('rounded-xl text-xs font-semibold')
+                            if self.user_role in ('admin', 'librarian') and self.file_url:
+                                ui.menu_item('Download File', on_click=lambda: ui.download(self.file_url)).classes('rounded-xl text-xs font-semibold')
+                            ui.menu_item('Immersive Mode', on_click=lambda: ui.run_javascript('window.LibreImmersive && window.LibreImmersive.toggle()')).classes('rounded-xl text-xs font-semibold')
+                            ui.menu_item('Toggle Fullscreen', on_click=lambda: ui.run_javascript('if(document.fullscreenElement){document.exitFullscreen()}else{document.documentElement.requestFullscreen()}')).classes('rounded-xl text-xs font-semibold')
 
         if self.is_deep_linked:
             with ui.row().props('id=reader-deeplink-banner').classes('w-full items-center justify-between bg-sky-950 text-sky-100 px-3 sm:px-4 py-1.5 border-b border-sky-800 text-xs shrink-0 z-40 gap-2 shadow-sm'):
@@ -720,7 +796,7 @@ class BookReader:
                     quote_snip = f'"{self.highlight[:35]}..."' if len(self.highlight) > 35 else f'"{self.highlight}"'
                     ui.badge(f"Key quote: {quote_snip}", color="amber").classes('text-xs hidden sm:inline-flex')
 
-        with ui.column().props('id=reader-content-container').classes('w-full h-[calc(100dvh-3.5rem)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] p-0 m-0 items-center justify-center overflow-hidden transition-colors').style(f'background-color: {container_bg}'):
+        with ui.column().props('id=reader-content-container tabindex="-1"').classes('w-full h-[calc(100dvh-3.5rem)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] p-0 m-0 items-center justify-center overflow-hidden transition-colors outline-none').style(f'background-color: {container_bg}'):
             if not found:
                 with ui.card().classes('items-center text-center p-6 sm:p-8 bg-white shadow-xl rounded-2xl sm:rounded-3xl border-l-4 border-rose-500 w-[calc(100vw-2rem)] max-w-md mx-4'):
                     ui.icon('error_outline', size='3.5em').classes('text-rose-500 mb-2')
@@ -731,7 +807,7 @@ class BookReader:
             elif self.file_type == 'pdf':
                 encoded_highlight = f"&highlight={urllib.parse.quote(self.highlight)}" if self.highlight else ""
                 viewer_path = (
-                    f"/static/pdf-viewer/index.html?v=2.0.6&file={self.file_url}"
+                    f"/static/pdf-viewer/index.html?v=2.0.7&file={self.file_url}"
                     f"&book_id={self.book_id}"
                     f"&page={self.current_page}&total={self.total_pages}{encoded_highlight}"
                 )
@@ -742,7 +818,7 @@ class BookReader:
             elif self.file_type == 'epub':
                 quoted_cfi = urllib.parse.quote(self.saved_cfi) if self.saved_cfi else ""
                 viewer_path = (
-                    f"/static/epub-viewer/index.html?v=2.0.6&file={self.file_url}"
+                    f"/static/epub-viewer/index.html?v=2.0.7&file={self.file_url}"
                     f"&book_id={self.book_id}"
                     f"&cfi={quoted_cfi}&page={self.current_page}&total={self.total_pages}"
                 )

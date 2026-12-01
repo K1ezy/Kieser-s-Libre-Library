@@ -59,6 +59,91 @@ _CONNECTION_MONITOR_SCRIPT = r"""
 """
 
 
+_NAV_PROGRESS_SCRIPT = r"""
+<script>
+(function() {
+    if (window.__libreNavBarInstalled) return;
+    window.__libreNavBarInstalled = true;
+
+    var bar = null;
+    var safetyTimer = null;
+
+    function ensureBar() {
+        if (!bar && document.body) {
+            bar = document.createElement('div');
+            bar.id = 'libre-nav-bar';
+            bar.className = 'libre-nav-bar';
+            bar.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(bar);
+        }
+        return bar;
+    }
+
+    function startBar() {
+        var el = ensureBar();
+        if (el) {
+            clearTimeout(safetyTimer);
+            el.classList.remove('done');
+            void el.offsetWidth;
+            el.classList.add('active');
+        }
+        var mainEl = document.getElementById('main-content');
+        if (mainEl) {
+            mainEl.classList.remove('libre-page-ready');
+            mainEl.classList.add('libre-page-leaving');
+        }
+        safetyTimer = setTimeout(finishBar, 4000);
+    }
+
+    function finishBar() {
+        clearTimeout(safetyTimer);
+        if (bar) {
+            bar.classList.remove('active');
+            bar.classList.add('done');
+        }
+        var mainEl = document.getElementById('main-content');
+        if (mainEl) {
+            mainEl.classList.remove('libre-page-leaving');
+        }
+    }
+
+    window.__libreStartNavBar = startBar;
+    window.addEventListener('pageshow', finishBar);
+
+    var prevOpen = window.open;
+    window.open = function(url, target, features) {
+        if (!target || target === '_self') {
+            try {
+                var dest = new URL(url, location.href);
+                if (dest.origin === location.origin && dest.href !== location.href) {
+                    startBar();
+                }
+            } catch (_) {}
+        }
+        return prevOpen.call(window, url, target, features);
+    };
+
+    document.addEventListener('click', function(event) {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        var navEl = event.target.closest && event.target.closest('[data-libre-nav]');
+        if (navEl) {
+            var targetPath = navEl.getAttribute('data-libre-nav');
+            if (!targetPath || targetPath !== location.pathname) startBar();
+            return;
+        }
+        var link = event.target.closest && event.target.closest('a[href]');
+        if (link && link.target !== '_blank') {
+            try {
+                var dest = new URL(link.href, location.href);
+                if (dest.origin === location.origin && dest.pathname !== location.pathname) startBar();
+            } catch (_) {}
+        }
+    }, true);
+})();
+</script>
+"""
+
+
 def _render_theme_head_html(mode: str = "light") -> str:
     app_css = static_url("/static/css/app.css")
     icon_svg = static_url("/static/Libre-Library_icon.svg")
@@ -66,6 +151,7 @@ def _render_theme_head_html(mode: str = "light") -> str:
     cropper_js = static_url("/static/js/cropper.min.js")
     kb_js = static_url("/static/js/keyboard_navigation.js")
     is_dark_js = "true" if mode == "dark" else "false"
+    surface_bg = "#0f172a" if mode == "dark" else "#f8fafc"
     return f"""
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="theme-color" content="#4f46e5">
@@ -73,6 +159,7 @@ def _render_theme_head_html(mode: str = "light") -> str:
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <style>html,body{{background-color:{surface_bg} !important;}}</style>
     <script>
         (function() {{
             var isDark = {is_dark_js};
@@ -106,6 +193,7 @@ def _render_theme_head_html(mode: str = "light") -> str:
         }}
     </script>
     {_CONNECTION_MONITOR_SCRIPT}
+    {_NAV_PROGRESS_SCRIPT}
 """
 
 
@@ -157,10 +245,23 @@ def toggle_theme_mode() -> str:
     return set_theme_mode("light" if get_theme_mode() == "dark" else "dark")
 
 
+def apply_theme_head() -> str:
+    """Inject theme background and CSS into initial HTTP <head> before client.connected() to prevent white flash."""
+    mode = get_theme_mode()
+    try:
+        from nicegui import context
+        if getattr(context.client, "_libre_head_injected", False):
+            return mode
+        context.client._libre_head_injected = True
+    except Exception:
+        pass
+    ui.add_head_html(_render_theme_head_html(mode))
+    return mode
+
+
 def apply_theme():
     """Apply Libre-Library design tokens, external cacheable CSS, and user theme without flicker."""
-    mode = get_theme_mode()
-    ui.add_head_html(_render_theme_head_html(mode))
+    mode = apply_theme_head()
     ui.add_head_html(AUTH_NAVIGATION_SCRIPT)
     ui.colors(
         primary="#4f46e5",

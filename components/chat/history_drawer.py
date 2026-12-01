@@ -30,7 +30,7 @@ class ChatHistoryDrawer:
 
     def build(self) -> ui.right_drawer:
         """Builds drawer structure and returns right_drawer instance."""
-        with ui.right_drawer(value=False).props('bordered width=340').classes(
+        with ui.right_drawer(value=False).props('bordered overlay elevated behavior=mobile width=340').classes(
             'bg-white flex flex-col p-0 z-50 shadow-2xl w-full max-w-[88vw] sm:max-w-[360px]'
         ) as self.drawer:
             # Header

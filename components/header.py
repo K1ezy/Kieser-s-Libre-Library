@@ -77,23 +77,24 @@ def header(drawer_reference=None):
         search_dialog.open()
 
     with ui.header().classes(
-        'bg-white/95 backdrop-blur-md border-b border-slate-200 '
-        'items-center px-3 sm:px-4 md:px-6 h-16 pt-[env(safe-area-inset-top,0px)] '
+        'libre-app-header bg-white/95 backdrop-blur-md border-b border-slate-200 '
+        'items-center flex-nowrap px-2 sm:px-4 md:px-6 '
+        'min-h-[4rem] h-[calc(4rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] '
         'fixed top-0 w-full z-40 select-none shadow-sm'
     ).props('elevated=False'):
 
         # 1. LEFT: SIDEBAR TOGGLE & BRAND LOGO
-        with ui.row().classes('items-center gap-1.5 sm:gap-2 shrink-0 min-w-0'):
+        with ui.row().classes('items-center gap-1 sm:gap-2 shrink-0 min-w-0 flex-nowrap'):
             if drawer_reference:
                 ui.button(icon='menu', on_click=drawer_reference.toggle) \
                     .props('flat round dense color=grey-8 size=md aria-label="Open Navigation Menu"') \
-                    .classes('min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 rounded-full transition-colors') \
+                    .classes('min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 rounded-full transition-colors shrink-0') \
                     .tooltip('Toggle Sidebar')
 
-            with ui.row().classes('cursor-pointer items-center gap-2.5 min-w-0 group').on('click', lambda: ui.navigate.to('/')):
+            with ui.row().props('data-libre-nav="/"').classes('cursor-pointer items-center gap-2 min-w-0 group active:scale-[0.98] transition-transform duration-100 flex-nowrap').on('click', lambda: ui.navigate.to('/')):
                 with ui.element('div').classes('p-1.5 rounded-xl bg-sky-50 flex items-center justify-center shrink-0 border border-sky-100/80 shadow-xs group-hover:scale-105 transition-transform'):
                     ui.image('/static/Libre-Library_icon.svg').classes('w-7 h-7 sm:w-8 sm:h-8 object-contain').props('no-spinner alt="Libre Library logo"')
-                ui.label('Libre Library').classes('text-base sm:text-xl font-black text-slate-900 tracking-tight truncate max-w-[130px] xs:max-w-none')
+                ui.label('Libre Library').classes('hidden sm:inline text-base sm:text-xl font-black text-slate-900 tracking-tight truncate')
 
         ui.space()
 
@@ -107,9 +108,9 @@ def header(drawer_reference=None):
         ui.space()
 
         # 3. RIGHT: MOBILE SEARCH, THEME TOGGLE, NOTIFICATIONS, SHORTCUTS, TARS AI & USER PROFILE
-        with ui.row().classes('items-center gap-1 sm:gap-1.5 shrink-0'):
+        with ui.row().classes('items-center gap-0.5 sm:gap-1.5 shrink-0 flex-nowrap'):
             with ui.button(on_click=lambda: ui.navigate.to('/chat')) \
-                .props('flat round dense color=grey-7 size=md aria-label="Ask TARS AI Librarian"') \
+                .props('flat round dense color=grey-7 size=md data-libre-nav="/chat" aria-label="Ask TARS AI Librarian"') \
                 .tooltip('Ask TARS AI Librarian') \
                 .classes('hidden sm:inline-flex min-w-[44px] min-h-[44px] p-1'):
                 ui.image('/static/tars_icon.svg').classes('w-5 h-5 object-contain').props('no-spinner alt=""')
@@ -135,7 +136,7 @@ def header(drawer_reference=None):
             notif_btn.tooltip('Notifications')
             with notif_btn:
                 notif_badge = ui.badge('', color='red').props('floating rounded').classes('hidden')
-                with ui.menu().props('anchor="bottom right" self="top right"').classes(
+                with ui.menu().props('anchor="bottom right" self="top right" transition-show="jump-down" transition-hide="jump-up" transition-duration="160"').classes(
                     'surface-card shadow-2xl rounded-2xl p-3 w-72 max-w-[90vw]'
                 ):
                     ui.label('Notifications').classes('text-sm font-bold text-primary-ink mb-2')
@@ -223,7 +224,7 @@ def header(drawer_reference=None):
             @ui.refreshable
             def render_navbar_avatar():
                 avatar_url = app.storage.user.get('avatar_url')
-                with ui.button().props('flat round dense no-caps size=md aria-label="Open account menu"').classes('p-0.5 ml-0.5 sm:ml-1 relative group min-w-[44px] min-h-[44px]'):
+                with ui.button().props('flat round dense no-caps size=md aria-label="Open account menu"').classes('p-0.5 ml-0.5 sm:ml-1 relative group min-w-[44px] min-h-[44px] active:scale-[0.96] transition-transform duration-100'):
                     # 1. Profile Photo Wrapper with fallback initials
                     with ui.element('div').classes(
                         'relative w-8 h-8 rounded-full border border-slate-200 shadow-xs '
@@ -244,13 +245,13 @@ def header(drawer_reference=None):
                     )
 
                     # 3. Dropdown Menu
-                    with ui.menu().props('anchor="bottom right" self="top right"').classes(
+                    with ui.menu().props('anchor="bottom right" self="top right" transition-show="jump-down" transition-hide="jump-up" transition-duration="160"').classes(
                         'surface-card shadow-2xl border border-slate-200 rounded-2xl p-2 min-w-[220px]'
                     ):
                         # Clickable profile card header -> opens /profile directly
-                        with ui.row().classes(
+                        with ui.row().props('data-libre-nav="/profile"').classes(
                             'px-3 py-2 border-b border-slate-100 mb-1 items-center gap-2.5 '
-                            'cursor-pointer rounded-xl hover:bg-slate-100 transition-colors'
+                            'cursor-pointer rounded-xl hover:bg-slate-100 active:scale-[0.98] transition-[transform,background-color] duration-150 ease-out'
                         ).on('click', lambda: ui.navigate.to('/profile')):
                             with ui.element('div').classes(
                                 'w-9 h-9 rounded-full overflow-hidden border border-slate-200 shrink-0 flex items-center justify-center bg-slate-100 shadow-xs'
@@ -265,7 +266,7 @@ def header(drawer_reference=None):
                                 ui.label(user_name).classes('text-xs font-bold text-slate-900 truncate w-full')
                                 ui.label(user_role.upper()).classes('text-xs font-bold text-indigo-600 uppercase tracking-wider')
 
-                        with ui.menu_item(on_click=lambda: ui.navigate.to('/profile')).classes(
+                        with ui.menu_item(on_click=lambda: ui.navigate.to('/profile')).props('data-libre-nav="/profile"').classes(
                             'rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100'
                         ):
                             with ui.row().classes('items-center gap-2.5'):

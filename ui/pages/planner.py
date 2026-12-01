@@ -1099,9 +1099,10 @@ class StudyPlannerPage:
         with ui.column().classes('w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1600px] mx-auto pb-16 safe-pb-mobile-nav'):
             self.container = ui.column().classes('w-full')
 
-        # Floating Background Generation Indicator
+        # Floating Background Generation Indicator (sits above desktop FloatingChat & inset on mobile)
         self.bg_status_container = ui.element('div').classes(
-            'fixed bottom-6 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col gap-2.5 pointer-events-auto max-w-sm'
+            'fixed bottom-[max(1rem,env(safe-area-inset-bottom,1rem))] left-4 right-4 '
+            'sm:left-auto sm:bottom-20 sm:right-6 z-50 flex flex-col gap-2.5 pointer-events-auto sm:max-w-sm'
         )
 
 

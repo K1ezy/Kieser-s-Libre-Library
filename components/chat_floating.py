@@ -171,7 +171,7 @@ class FloatingChat:
     def _build_dialog(self):
         with ui.dialog() as self.dialog, ui.card().classes(
             'w-[calc(100vw-1.5rem)] max-w-sm h-[75dvh] max-h-[520px] p-0 flex flex-col fixed '
-            'bottom-4 right-3 sm:bottom-6 sm:right-6 shadow-2xl rounded-3xl '
+            'bottom-[max(1rem,env(safe-area-inset-bottom,1rem))] right-3 sm:bottom-6 sm:right-6 shadow-2xl rounded-3xl '
             'border border-slate-200 overflow-hidden bg-white z-50'
         ):
             with ui.row().classes('w-full bg-slate-900 p-3.5 items-center justify-between text-white shrink-0 border-b border-slate-800'):

@@ -478,6 +478,30 @@
         }
     }
 
+    // Click-to-focus binding so clicking anywhere on a PDF page instantly enables Left/Right arrow keys
+    function focusViewerSurface() {
+        if (!viewerContainer) return;
+        if (!viewerContainer.hasAttribute('tabindex')) viewerContainer.setAttribute('tabindex', '-1');
+        try {
+            window.focus();
+            viewerContainer.focus({ preventScroll: true });
+        } catch (_) {}
+    }
+
+    if (viewerContainer) {
+        viewerContainer.setAttribute('tabindex', '-1');
+        viewerContainer.style.outline = 'none';
+        viewerContainer.addEventListener('pointerdown', (e) => {
+            if (e.target && (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(e.target.tagName) || e.target.isContentEditable)) return;
+            focusViewerSurface();
+        });
+    }
+
+    document.addEventListener('mouseup', (e) => {
+        if (e.button === 3) { prevPage(); e.preventDefault(); }
+        else if (e.button === 4) { nextPage(); e.preventDefault(); }
+    });
+
     document.addEventListener("keydown", handleKeyDown);
 
     window.addEventListener('message', (e) => {
@@ -485,6 +509,8 @@
         if (e.data.type === 'READER_NAVIGATE') {
             if (e.data.action === 'next') nextPage();
             else if (e.data.action === 'prev') prevPage();
+        } else if (e.data.type === 'READER_FOCUS') {
+            focusViewerSurface();
         } else if (e.data.type === 'SET_THEME' && e.data.theme) {
             window.ThemeManager.applyTheme(e.data.theme, true);
         }

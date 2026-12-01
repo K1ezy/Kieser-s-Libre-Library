@@ -27,20 +27,40 @@ for /f "tokens=5" %%a in ('netstat -aon ^| findstr :8080 ^| findstr LISTENING') 
 echo [1/2] Launching Libre-Library Web App on port 8080...
 start "Libre Library Server" cmd /k ".venv\Scripts\python.exe main.py"
 
-:: 3. Wait a moment for server initialization
-timeout /t 3 /nobreak >nul
+:: 3. Wait until Libre-Library is listening on port 8080 (up to 20s)
+echo [*] Waiting for server on port 8080...
+set /a WAIT_TRIES=0
+:wait_server
+netstat -ano | findstr ":8080 " | findstr "LISTENING" >nul 2>&1
+if %errorlevel%==0 goto server_ready
+set /a WAIT_TRIES+=1
+if %WAIT_TRIES% geq 20 (
+    echo [WARNING] Server took longer than 20s to bind port 8080. Starting Ngrok anyway...
+    goto server_ready
+)
+timeout /t 1 /nobreak >nul
+goto wait_server
 
-:: 4. Launch Ngrok Tunnel
+:server_ready
+:: 4. Launch Ngrok Tunnel (preserve real Host header so NiceGUI/CORS stay same-origin)
 echo [2/2] Launching Ngrok Tunnel for public web access...
 if exist "ngrok.exe" (
-    start "Ngrok Tunnel" cmd /k "ngrok.exe http 8080 --host-header=rewrite"
+    start "Ngrok Tunnel" cmd /k "ngrok.exe http 8080"
 ) else (
     echo [WARNING] ngrok.exe not found in root directory!
 )
 
+:: 5. Fetch and display the live public Ngrok URL once ready
+timeout /t 3 /nobreak >nul
+for /f "usebackq delims=" %%u in (`powershell -NoProfile -Command "try { (Invoke-RestMethod 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 3).tunnels[0].public_url } catch { '' }"`) do set "NGROK_URL=%%u"
+
 echo.
 echo ===================================================
 echo [ONLINE] Local access:  http://localhost:8080
-echo [ONLINE] Public access: Check the Ngrok window URL!
+if defined NGROK_URL (
+    echo [ONLINE] Public access: %NGROK_URL%
+) else (
+    echo [ONLINE] Public access: Check the Ngrok window URL!
+)
 echo ===================================================
 timeout /t 5

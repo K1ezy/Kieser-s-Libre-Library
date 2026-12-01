@@ -20,21 +20,21 @@ def sidebar(chat_interface=None) -> ui.left_drawer:
 
         # 1. DRAWER HEADER & BRANDING (Mobile & Desktop slide-over banner)
         with ui.row().classes(
-            'w-full h-16 sm:h-20 items-center justify-between px-4 sm:px-5 '
+            'w-full min-h-[4.25rem] items-center justify-between flex-nowrap no-wrap gap-2 px-3.5 sm:px-4 pb-3 '
             'pt-[max(0.75rem,env(safe-area-inset-top,0.75rem))] border-b border-slate-200 flex-none bg-slate-50/60'
         ):
-            with ui.row().classes('items-center gap-2.5 cursor-pointer').on(
-                'click', lambda: (drawer.set_visibility(False), drawer.hide(), ui.navigate.to('/'))
+            with ui.row().props('data-libre-nav="/"').classes('items-center gap-2.5 flex-1 min-w-0 flex-nowrap no-wrap cursor-pointer active:scale-[0.98] transition-transform duration-100').on(
+                'click', lambda: (drawer.hide(), ui.navigate.to('/'))
             ):
                 with ui.element('div').classes('p-1.5 rounded-xl bg-sky-50 flex items-center justify-center border border-sky-100/80 shadow-xs shrink-0'):
-                    ui.image('/static/Libre-Library_icon.svg').classes('w-7 h-7 sm:w-8 sm:h-8 object-contain').props('no-spinner')
-                with ui.column().classes('gap-0'):
-                    ui.label('Libre Library').classes('text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-none')
-                    ui.label('Knowledge Archive').classes('text-xs font-semibold text-slate-600 uppercase tracking-wider')
+                    ui.image('/static/Libre-Library_icon.svg').classes('w-7 h-7 object-contain').props('no-spinner')
+                with ui.column().classes('gap-0.5 min-w-0 flex-1'):
+                    ui.label('Libre Library').classes('text-base sm:text-lg font-black text-slate-900 tracking-tight leading-none truncate w-full')
+                    ui.label('Knowledge Archive').classes('text-xs font-semibold text-slate-600 uppercase tracking-wide leading-none truncate w-full')
 
-            with ui.button(icon='close', on_click=lambda: (drawer.set_visibility(False), drawer.hide())) \
+            with ui.button(icon='close', on_click=drawer.hide) \
                     .props('flat round dense color=grey-7 size=md aria-label="Close navigation sidebar"') \
-                    .classes('min-w-[44px] min-h-[44px] rounded-full hover:bg-slate-200/70 text-slate-600 transition-colors shrink-0'):
+                    .classes('min-w-[44px] min-h-[44px] rounded-full hover:bg-slate-200/70 text-slate-600 transition-colors shrink-0 ml-auto'):
                 ui.tooltip('Close Menu')
 
         # 2. DYNAMIC NAVIGATION LINKS (Role-Specific, Hick's & Jakob's Law, <nav> landmark)
@@ -48,7 +48,7 @@ def sidebar(chat_interface=None) -> ui.left_drawer:
                 is_active = (current_path == target) or (target != '/' and str(current_path).startswith(target))
                 base_classes = (
                     'w-full flex items-center justify-between px-3.5 py-2.5 min-h-[46px] rounded-xl '
-                    'transition-all duration-150 no-underline group cursor-pointer select-none active:scale-[0.98]'
+                    'transition-[transform,background-color,color] duration-150 ease-out no-underline group cursor-pointer select-none active:scale-[0.98]'
                 )
                 if is_active:
                     color_classes = 'bg-indigo-50/90 text-indigo-700 font-bold shadow-xs border border-indigo-100/80'
@@ -56,12 +56,11 @@ def sidebar(chat_interface=None) -> ui.left_drawer:
                     color_classes = 'text-slate-700 hover:bg-slate-100/90 active:bg-slate-100 hover:text-slate-900 font-medium'
 
                 def on_navigate():
-                    drawer.set_visibility(False)
                     drawer.hide()
                     ui.navigate.to(target)
 
                 item = ui.element('div').props(
-                    f'role="link" tabindex="0" aria-current="{"page" if is_active else "false"}"'
+                    f'role="link" tabindex="0" data-libre-nav="{target}" aria-current="{"page" if is_active else "false"}"'
                 ).classes(f'{base_classes} {color_classes}').on('click', on_navigate).on('keydown.enter', on_navigate)
                 with item:
                     with ui.row().classes('items-center gap-3 min-w-0'):
@@ -125,8 +124,8 @@ def sidebar(chat_interface=None) -> ui.left_drawer:
             'w-full p-3.5 pb-[max(1rem,env(safe-area-inset-bottom,1rem))] border-t border-slate-200 '
             'bg-slate-50 flex-none items-center justify-between gap-2 select-none'
         ):
-            with ui.row().classes('items-center gap-2.5 flex-1 min-w-0 cursor-pointer active:opacity-75 transition-opacity').on(
-                'click', lambda: (drawer.set_visibility(False), drawer.hide(), ui.navigate.to('/profile'))
+            with ui.row().props('data-libre-nav="/profile"').classes('items-center gap-2.5 flex-1 min-w-0 cursor-pointer active:scale-[0.98] active:opacity-80 transition-[transform,opacity] duration-150 ease-out').on(
+                'click', lambda: (drawer.hide(), ui.navigate.to('/profile'))
             ):
                 with ui.element('div').classes(f'w-8 h-8 rounded-full flex items-center justify-center border {badge_cls} shadow-xs shrink-0'):
                     ui.icon(role_icon, size='16px')

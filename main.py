@@ -1,5 +1,5 @@
 from nicegui import ui, app
-from ui.theme import apply_theme
+from ui.theme import apply_theme, apply_theme_head
 from core.config import settings
 from core.external_api.dbooks_manager import shutdown_client
 from core.auth.jwt_handler import session_user_id, get_current_user_role
@@ -221,6 +221,7 @@ def protected_page(
         @ui.page(path)
         @wraps(func)
         async def wrapper(*args, **kwargs):
+            apply_theme_head()
             if not await check_auth(initial_css=initial_css):
                 return
             if permission is not None:
@@ -236,8 +237,18 @@ def protected_page(
                     return ui.navigate.to('/')
             app.storage.client['page_path'] = resolved_page_path
             apply_theme()
+            content_el = None
+            try:
+                content_el = ui.context.client.content
+                content_el.classes(add='libre-page-pending', remove='libre-page-ready libre-page-leaving')
+            except Exception:
+                content_el = None
             t0 = time.perf_counter()
-            await func(*args, **kwargs)
+            try:
+                await func(*args, **kwargs)
+            finally:
+                if content_el is not None:
+                    content_el.classes(remove='libre-page-pending libre-page-leaving', add='libre-page-ready')
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             logger.debug("Rendered %s in %.1fms", resolved_page_path, elapsed_ms)
             if floating_chat:
@@ -381,5 +392,7 @@ if __name__ in {"__main__", "__mp_main__"}:
         reload=settings.RELOAD,
         binding_refresh_interval=0.5,
         reconnect_timeout=30.0,
+        proxy_headers=True,
+        forwarded_allow_ips="127.0.0.1,::1",
         uvicorn_reload_excludes=["data/*", "data/**", "data\\*", "data\\**", "chroma_db/*", "chroma_db/**", "chroma_db\\*", "chroma_db\\**", "*.log", "*.sqlite3*", "*all-MiniLM-L6-v2*"]
     )

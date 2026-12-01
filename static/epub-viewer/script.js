@@ -159,10 +159,35 @@
         }
     }
 
+    function focusEpubSurface() {
+        const area = document.getElementById('viewer') || document.body;
+        if (area && !area.hasAttribute('tabindex')) area.setAttribute('tabindex', '-1');
+        try {
+            window.focus();
+            if (area) area.focus({ preventScroll: true });
+        } catch (_) {}
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+        if (e.target && (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(e.target.tagName) || e.target.isContentEditable)) return;
+        focusEpubSurface();
+    });
+
+    document.addEventListener('mouseup', (e) => {
+        if (!rendition) return;
+        if (e.button === 3) { rendition.prev(); e.preventDefault(); }
+        else if (e.button === 4) { rendition.next(); e.preventDefault(); }
+    });
+
     document.addEventListener("keydown", handleKeyDown);
 
     window.addEventListener('message', (e) => {
-        if (!e.data || !rendition) return;
+        if (!e.data) return;
+        if (e.data.type === 'READER_FOCUS') {
+            focusEpubSurface();
+            return;
+        }
+        if (!rendition) return;
         if (e.data.type === 'READER_NAVIGATE') {
             if (e.data.action === 'next') rendition.next();
             else if (e.data.action === 'prev') rendition.prev();
@@ -356,6 +381,13 @@
 
         rendition.hooks.content.register((contents) => {
             contents.document.addEventListener("keydown", handleKeyDown);
+            contents.document.addEventListener("pointerdown", () => {
+                try { contents.window.focus(); } catch (_) {}
+            });
+            contents.document.addEventListener("mouseup", (ev) => {
+                if (ev.button === 3) { rendition.prev(); ev.preventDefault(); }
+                else if (ev.button === 4) { rendition.next(); ev.preventDefault(); }
+            });
             contents.document.addEventListener("click", () => dismissAllPopovers());
             bindReaderGestures(contents.document, contents.window);
         });
