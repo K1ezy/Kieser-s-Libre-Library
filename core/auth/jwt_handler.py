@@ -148,11 +148,10 @@ async def require_api_user_id() -> str:
         return user_id
     raise HTTPException(status_code=401, detail='Sign in required.', headers={'Cache-Control': 'no-store'})
 
-def set_user_session(user: dict, token: str, *, shared_device: bool = False) -> str:
+def set_user_session(user: dict, token: str) -> str:
     """
     Sets user authentication details in app.storage.user.
     Preserves theme and client preferences.
-    When ``shared_device`` is True, sessions stay bound to a single tab and sign out on reload.
     """
     from nicegui import context
 
@@ -165,7 +164,6 @@ def set_user_session(user: dict, token: str, *, shared_device: bool = False) -> 
         'token': token,
         'auth_tab_id': tab_id,
         'auth_grant': grant,
-        'shared_device': bool(shared_device),
         'issued_at': now_ts,
         'last_active_at': now_ts,
         'user_id': user.get('id'),
@@ -194,7 +192,7 @@ def clear_user_session():
     """
     had_credentials = bool(app.storage.user.get('token') or app.storage.user.get('auth_grant'))
     for key in [
-        'token', 'auth_tab_id', 'auth_grant', 'shared_device', 'issued_at', 'last_active_at',
+        'token', 'auth_tab_id', 'auth_grant', 'issued_at', 'last_active_at',
         'user_id', 'session_version', 'role', 'username', 'avatar_url', 'cover_url', 'name',
         'program', 'department',
     ]:

@@ -18,12 +18,11 @@ class TestAuthEntryPolicy(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.assertEqual(safe_next_path(bad), '/')
 
-    def test_grant_requires_same_tab_and_internal_navigation(self):
+    def test_grant_survives_reload_and_requires_session_identity(self):
         stored = {'auth_tab_id': 'tab-one', 'auth_grant': 'random-secret'}
         self.assertTrue(grant_matches(stored, 'tab-one', 'random-secret', True))
-        self.assertFalse(grant_matches(stored, 'tab-two', 'random-secret', True))
-        self.assertFalse(grant_matches(stored, 'tab-one', 'random-secret', False))
-        self.assertFalse(grant_matches(stored, 'tab-one', 'wrong', True))
+        self.assertTrue(grant_matches(stored, 'tab-two', '', False))
+        self.assertFalse(grant_matches({}, 'tab-one', 'random-secret', True))
 
     def test_every_protected_page_uses_central_guard(self):
         source = (Path(__file__).resolve().parents[1] / 'main.py').read_text(encoding='utf-8')
@@ -118,13 +117,11 @@ class TestRouteGate(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(allowed)
         ui.navigate.to.assert_called_once()
 
-    async def test_new_tab_refresh_and_expired_token_go_to_login(self):
-        for case in ({'tab_id': 'tab-two'}, {'continuing': False}, {'authenticated': False}):
-            with self.subTest(case=case):
-                allowed, ui, clear = await self._run_gate(**case)
-                self.assertFalse(allowed)
-                clear.assert_called_once()
-                ui.navigate.to.assert_called_once_with('/login?next=%2Fbooks%3Fsort%3Dnew')
+    async def test_unauthenticated_request_goes_to_login(self):
+        allowed, ui, clear = await self._run_gate(authenticated=False)
+        self.assertFalse(allowed)
+        clear.assert_called_once()
+        ui.navigate.to.assert_called_once_with('/login?next=%2Fbooks%3Fsort%3Dnew')
 
 
 class TestSessionFreshnessS5(unittest.IsolatedAsyncioTestCase):

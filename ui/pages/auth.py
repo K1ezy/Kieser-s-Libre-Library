@@ -8,7 +8,6 @@ from core.auth import (
     AuthError,
     SignupForm,
     register_student,
-    reset_password_with_code,
     sign_in,
 )
 from core.auth.entry_gate import GRANT_KEY, safe_next_path
@@ -101,41 +100,6 @@ def create_password_toggle(input_field):
         toggle_btn.on_click(toggle)
 
 
-def _open_reset_code_dialog(prefill_identifier: str = ""):
-    with ui.dialog() as dlg, ui.card().classes('w-[calc(100vw-2rem)] max-w-md p-6 rounded-3xl bg-white border border-slate-200 shadow-2xl'):
-        with ui.row().classes('w-full items-center justify-between mb-3'):
-            ui.label('Reset Password with Staff Code').classes('text-lg font-extrabold text-slate-900')
-            ui.button(icon='close', on_click=dlg.close).props('flat round dense aria-label="Close reset dialog"').classes('min-w-[44px] min-h-[44px] text-slate-600')
-
-        ui.label('Ask a Librarian or Administrator for a one-time reset code, then choose a new password below.').classes('text-sm text-slate-600 mb-3 leading-snug')
-
-        r_ident = ui.input(label='Institutional ID, Username, or Email', value=prefill_identifier).props('rounded outlined stack-label dense autocomplete="username"').classes('w-full mb-2')
-        r_code = ui.input(label='One-Time Reset Code (e.g. RST-A1B2C3D4)').props('rounded outlined stack-label dense autocomplete="one-time-code"').classes('w-full mb-2')
-        r_new = ui.input(label='New Password (min 8 characters)', password=True).props('rounded outlined stack-label dense autocomplete="new-password"').classes('w-full mb-2')
-        create_password_toggle(r_new)
-        r_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2').props('role="alert" aria-live="polite"')
-        r_err.set_visibility(False)
-
-        async def submit_reset():
-            r_err.set_visibility(False)
-            try:
-                await reset_password_with_code(
-                    (r_ident.value or '').strip(),
-                    (r_code.value or '').strip(),
-                    r_new.value or '',
-                )
-                ui.notify('Password updated! You can now sign in with your new password.', type='positive', duration=5.0)
-                dlg.close()
-            except AuthError as exc:
-                r_err.text = str(exc)
-                r_err.set_visibility(True)
-
-        with ui.row().classes('w-full justify-end gap-2 mt-2'):
-            ui.button('Cancel', on_click=dlg.close).props('flat rounded-xl color=grey-8 no-caps').classes('min-h-[44px]')
-            ui.button('Update Password', on_click=submit_reset).props('unelevated rounded-xl color=indigo no-caps').classes('min-h-[44px] font-bold')
-    dlg.open()
-
-
 async def login_page(next_path: str = '/'):
     next_path = safe_next_path(next_path)
     prefill_val = app.storage.user.pop('prefill_identifier', '')
@@ -204,14 +168,6 @@ async def login_page(next_path: str = '/'):
             pwd_err.set_visibility(False)
             pwd.on_value_change(lambda _e: (_set_field_error(pwd, pwd_err, ''), form_error.set_visibility(False)))
 
-            with ui.row().classes('w-full items-center justify-between mb-4 mt-1 flex-wrap gap-2'):
-                shared_device = ui.checkbox('This is a shared computer').classes('text-sm text-slate-700 font-medium')
-                shared_device.tooltip('Signs you out immediately on page reload or opening a new tab (recommended on lab PCs).')
-                ui.button(
-                    'Reset with staff code',
-                    on_click=lambda: _open_reset_code_dialog((identifier.value or '').strip()),
-                ).props('flat dense no-caps color=indigo').classes('text-xs font-semibold min-h-[44px]')
-
             if prefill_val:
                 ui.timer(0.1, lambda: pwd.run_method('focus'), once=True)
 
@@ -250,7 +206,6 @@ async def login_page(next_path: str = '/'):
                     matched_user, grant = await sign_in(
                         clean_id,
                         raw_pwd,
-                        shared_device=bool(shared_device.value),
                         client_ip=client_ip,
                     )
                     await ui.run_javascript(

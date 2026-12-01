@@ -6,7 +6,6 @@ keeps an opaque grant only while navigating within the current tab; the server
 also binds that grant to NiceGUI's tab ID. Reloads and new visits sign out.
 """
 
-import hmac
 from typing import Optional
 from urllib.parse import urlencode, unquote, urlsplit, urlunsplit
 
@@ -100,20 +99,11 @@ def grant_matches(
 ) -> bool:
     """Pure comparison used by the route guard and regression tests.
 
-    Personal devices (``shared_device is False``) stay signed in across reloads within
-    the idle (30 min) and absolute (12 h) timeouts. Shared computers (``shared_device``
-    True or unspecified legacy state) require the same connected tab and internal navigation.
+    Sessions stay signed in across reloads within the idle (30 min) and absolute (12 h) timeouts.
     """
     if not is_session_within_timeouts(stored, now=now):
         return False
-    if stored.get('shared_device') is False:
-        return bool(stored.get('auth_grant') or stored.get('user_id'))
-    server_grant = stored.get('auth_grant')
-    return bool(
-        continuing and tab_id and browser_grant and server_grant
-        and stored.get('auth_tab_id') == tab_id
-        and hmac.compare_digest(str(server_grant), str(browser_grant))
-    )
+    return bool(stored.get('auth_grant') or stored.get('user_id'))
 
 
 async def require_page_auth(*, initial_css: str = '') -> bool:

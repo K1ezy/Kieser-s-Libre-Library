@@ -27,14 +27,11 @@ async def login(next: str = '/'):
     await ui.context.client.connected(timeout=10)
     clear_user_session()
 
-    shared_checkbox = ui.checkbox('This is a shared computer', value=False)
-
     async def sign_in():
         token = create_access_token({'sub': 'browser-test-user', 'role': 'student'})
         grant = set_user_session(
             {'id': 'browser-test-user', 'username': 'Browser Test', 'role': 'student'},
             token,
-            shared_device=bool(shared_checkbox.value),
         )
         await ui.run_javascript(f"sessionStorage.setItem('{GRANT_KEY}', {json.dumps(grant)})")
         ui.navigate.to(safe_next_path(next))

@@ -1,4 +1,4 @@
-"""Run with Playwright to catch real browser auth-entry regressions for both personal and shared modes (AU2)."""
+"""Run with Playwright to catch real browser auth-entry regressions."""
 
 import os
 import socket
@@ -27,9 +27,7 @@ def wait_for_server(url):
     raise RuntimeError('Browser auth fixture did not start')
 
 
-def sign_in(page, *, shared: bool = False):
-    if shared:
-        page.get_by_text('This is a shared computer').click()
+def sign_in(page):
     page.get_by_role('button', name='Sign In').click()
     page.get_by_text('Protected Dashboard').wait_for()
 
@@ -47,49 +45,19 @@ def main():
                 launch['channel'] = os.environ['LIBRE_BROWSER_CHANNEL']
             browser = playwright.chromium.launch(**launch)
             try:
-                # 1. Personal device mode (default): stays signed in across reloads!
+                # Stays signed in across reloads within session timeouts
                 personal_ctx = browser.new_context()
                 personal_page = personal_ctx.new_page()
                 personal_page.goto(url + '/')
                 personal_page.get_by_role('button', name='Sign In').wait_for()
                 assert 'Protected Dashboard' not in personal_page.content()
-                sign_in(personal_page, shared=False)
+                sign_in(personal_page)
 
                 personal_page.get_by_role('button', name='Books').click()
                 personal_page.get_by_text('Protected Books').wait_for()
                 personal_page.reload()
                 personal_page.get_by_text('Protected Books').wait_for()
                 personal_ctx.close()
-
-                # 2. Shared computer mode: reloads and new tabs sign out immediately!
-                context = browser.new_context()
-                first = context.new_page()
-                first.goto(url + '/')
-                first.get_by_role('button', name='Sign In').wait_for()
-                sign_in(first, shared=True)
-
-                first.get_by_role('button', name='Books').click()
-                first.get_by_text('Protected Books').wait_for()
-                first.get_by_role('link', name='Dashboard').click()
-                first.get_by_text('Protected Dashboard').wait_for()
-                first.get_by_role('button', name='Books').click()
-                first.get_by_text('Protected Books').wait_for()
-                first.reload()
-                first.get_by_role('button', name='Sign In').wait_for()
-                assert 'Protected Books' not in first.content()
-
-                first.goto(url + '/books?sort=new')
-                first.get_by_role('button', name='Sign In').wait_for()
-                first.get_by_text('This is a shared computer').click()
-                first.get_by_role('button', name='Sign In').click()
-                first.get_by_text('Protected Books new').wait_for()
-
-                second = context.new_page()
-                second.goto(url + '/')
-                second.get_by_role('button', name='Sign In').wait_for()
-                first.get_by_role('button', name='Sign In').wait_for()
-                assert 'Protected Dashboard' not in second.content()
-                context.close()
             finally:
                 browser.close()
     finally:

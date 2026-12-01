@@ -39,10 +39,9 @@ class TestAuthServiceInterfaceAU1(unittest.IsolatedAsyncioTestCase):
              patch("core.auth.jwt_handler.app", fake_app), \
              patch("core.auth.service.app", fake_app), \
              patch("nicegui.context", fake_ctx):
-            user, grant = await sign_in("24-00001", "StrongPass123!", shared_device=True, client_ip="10.0.0.1")
+            user, grant = await sign_in("24-00001", "StrongPass123!", client_ip="10.0.0.1")
             self.assertEqual(user["id"], "u-100")
             self.assertGreater(len(grant), 20)
-            self.assertTrue(fake_app.storage.user.get("shared_device"))
 
             await sign_out(everywhere=True)
             fake_mongo.users.revoke_user_sessions.assert_awaited_once_with("u-100")
@@ -110,17 +109,16 @@ class TestAuthServiceInterfaceAU1(unittest.IsolatedAsyncioTestCase):
 
 
 class TestSessionModesAndTimeoutsAU2(unittest.TestCase):
-    def test_personal_device_survives_reload_within_timeouts(self):
+    def test_session_survives_reload_within_timeouts(self):
         now = 1_700_000_000.0
         stored = {
             "user_id": "u1",
-            "shared_device": False,
             "issued_at": now - 600,
             "last_active_at": now - 120,
             "auth_tab_id": "tab-one",
             "auth_grant": "secret",
         }
-        # Reload clears continuing=False and may get a new tab_id; personal device still passes!
+        # Reload clears continuing=False and may get a new tab_id; session still passes within timeouts.
         self.assertTrue(grant_matches(stored, "tab-reloaded", "", False, now=now))
         # Idle > 30 minutes expires
         self.assertFalse(is_session_within_timeouts(stored, now=now + 1801))
@@ -128,21 +126,6 @@ class TestSessionModesAndTimeoutsAU2(unittest.TestCase):
         # Absolute > 12 hours expires even if active recently
         old_session = {**stored, "issued_at": now - (12 * 3600 + 10), "last_active_at": now - 5}
         self.assertFalse(is_session_within_timeouts(old_session, now=now))
-
-    def test_shared_device_signs_out_on_reload_or_new_tab(self):
-        now = 1_700_000_000.0
-        stored = {
-            "user_id": "u1",
-            "shared_device": True,
-            "issued_at": now - 60,
-            "last_active_at": now - 10,
-            "auth_tab_id": "tab-one",
-            "auth_grant": "random-secret",
-        }
-        self.assertTrue(grant_matches(stored, "tab-one", "random-secret", True, now=now))
-        self.assertFalse(grant_matches(stored, "tab-one", "random-secret", False, now=now))
-        self.assertFalse(grant_matches(stored, "tab-two", "random-secret", True, now=now))
-        self.assertFalse(grant_matches(stored, "tab-one", "wrong", True, now=now))
 
 
 if __name__ == "__main__":

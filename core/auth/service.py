@@ -1,17 +1,13 @@
 """Deep authentication seam (AU1).
 
 Callers (UI pages, FastAPI routes, CLI tools) interact with this compact interface:
-    sign_in, sign_out, current_user, require, register_student, change_password,
-    issue_password_reset_code, reset_password_with_code.
+    sign_in, sign_out, current_user, require, register_student, change_password.
 
 Password hashing, NIST 800-63B policy, brute-force throttling, session versioning,
 and timeout enforcement stay hidden behind this seam.
 """
 
-import asyncio
 from dataclasses import dataclass
-import secrets
-import time
 from typing import Any, Dict, Optional, Tuple
 
 from nicegui import app
@@ -23,7 +19,7 @@ from core.auth.jwt_handler import (
     session_user_id,
     set_user_session,
 )
-from core.auth.passwords import hash_password, validate_password, verify_password
+from core.auth.passwords import validate_password
 from core.security.rbac_policy import Permission, require_permission
 
 mongo_db: Any = None
@@ -55,7 +51,6 @@ async def sign_in(
     identifier: str,
     password: str,
     *,
-    shared_device: bool = False,
     client_ip: str = "",
 ) -> Tuple[Dict[str, Any], str]:
     """Authenticate a user and establish a server-side session.
@@ -69,7 +64,7 @@ async def sign_in(
         raise AuthError(str(exc)) from exc
 
     token = create_access_token({"sub": user["id"], "role": user.get("role", "student")})
-    grant = set_user_session(user, token, shared_device=shared_device)
+    grant = set_user_session(user, token)
     try:
         await db.users.update_user_last_login(user["id"])
     except Exception:
@@ -137,73 +132,3 @@ async def change_password(user_id: str, old_password: str, new_password: str) ->
     ok, msg = await _get_db().users.change_user_password(user_id, old_password, new_password)
     if not ok:
         raise AuthError(msg)
-
-
-async def issue_password_reset_code(staff_user: Dict[str, Any], target_user_id: str) -> str:
-    """Issue a one-time password reset code (admin/librarian only) for offline campus LAN recovery."""
-    require_permission(staff_user, Permission.MANAGE_RBAC_USERS)
-    db = _get_db()
-    if db.db is None:
-        raise AuthError("Database unavailable.")
-    code = f"RST-{secrets.token_hex(4).upper()}"
-    code_hash = await asyncio.to_thread(hash_password, code, rounds=10)
-    expires_at = time.time() + 3600  # valid for 1 hour
-    res = await db.db["users"].update_one(
-        {"id": target_user_id},
-        {
-            "$set": {
-                "password_reset_hash": code_hash,
-                "password_reset_expires_at": expires_at,
-                "must_change_password": True,
-            },
-            "$inc": {"session_version": 1},
-        },
-    )
-    if not getattr(res, "matched_count", 0):
-        raise AuthError("Target user account not found.")
-    return code
-
-
-async def reset_password_with_code(identifier: str, reset_code: str, new_password: str) -> None:
-    """Complete a staff-issued one-time password reset and sign out prior sessions."""
-    from datetime import datetime, timezone
-    from core.auth.rate_limit import RateLimitError, login_throttle
-
-    try:
-        validate_password(new_password)
-    except ValueError as exc:
-        raise AuthError(str(exc)) from exc
-    db = _get_db()
-    if db.db is None:
-        raise AuthError("Database unavailable.")
-    try:
-        await login_throttle.check_allowed(f"reset:{identifier}", db=db.db)
-    except RateLimitError as exc:
-        raise AuthError(str(exc)) from exc
-    user = await db.users.get_user_by_identifier(identifier)
-    if not user:
-        await login_throttle.record_failure(f"reset:{identifier}", db=db.db)
-        raise AuthError("Invalid identifier or reset code.")
-    code_hash = user.get("password_reset_hash") or ""
-    expires_at = float(user.get("password_reset_expires_at") or 0.0)
-    code_ok = bool(code_hash) and time.time() <= expires_at and await asyncio.to_thread(
-        verify_password, reset_code.strip(), code_hash
-    )
-    if not code_ok:
-        await login_throttle.record_failure(f"reset:{identifier}", db=db.db)
-        raise AuthError("Invalid or expired reset code.")
-    await login_throttle.record_success(f"reset:{identifier}", db=db.db)
-    new_hash = await asyncio.to_thread(hash_password, new_password)
-    await db.db["users"].update_one(
-        {"id": user["id"]},
-        {
-            "$set": {
-                "hashed_password": new_hash,
-                "password_hash": new_hash,
-                "must_change_password": False,
-                "updated_at": datetime.now(timezone.utc),
-            },
-            "$unset": {"password_reset_hash": "", "password_reset_expires_at": ""},
-            "$inc": {"session_version": 1},
-        },
-    )
