@@ -294,10 +294,6 @@ class UserProfile:
                 ui.separator().classes('my-6 opacity-60')
                 self.render_borrowed_books_section(norm_role)
 
-                # 7. Account Security & Session Control (AU2)
-                ui.separator().classes('my-6 opacity-60')
-                self.render_account_security_section()
-
     def render_borrowed_books_section(self, norm_role: str):
         is_faculty = norm_role == "FACULTY"
         quota = 10 if is_faculty else 3
@@ -403,62 +399,6 @@ class UserProfile:
                                 else:
                                     ui.button('Max Renewals' if renewals >= max_renewals else 'Overdue', icon='block')\
                                         .props('flat rounded-xl size=xs color=grey font-bold').disable()
-
-    def render_account_security_section(self):
-        from core.auth import AuthError, change_password, sign_out
-
-        with ui.column().classes('w-full gap-4'):
-            with ui.row().classes('w-full justify-between items-center flex-wrap gap-3'):
-                with ui.row().classes('items-center gap-2'):
-                    with ui.element('div').classes('p-2 rounded-xl bg-slate-100 text-slate-700 border border-slate-200'):
-                        ui.icon('security', size='20px')
-                    with ui.column().classes('gap-0'):
-                        ui.label('ACCOUNT SECURITY & SESSIONS').classes('text-xs font-black uppercase tracking-wider text-slate-700')
-                        ui.label('Update your password or sign out across all active browsers.').classes('text-xs text-slate-600')
-
-                async def handle_sign_out_everywhere():
-                    await sign_out(everywhere=True)
-                    ui.notify('Signed out of all devices.', type='info')
-                    ui.navigate.to('/login')
-
-                ui.button(
-                    'Sign out of all devices',
-                    icon='logout',
-                    on_click=handle_sign_out_everywhere,
-                ).props('outline rounded-xl color=red-7 no-caps').classes('min-h-[44px] font-bold px-4')
-
-            with ui.expansion('Change Password', icon='lock_reset').classes('w-full rounded-2xl border border-slate-200 bg-slate-50/70'):
-                with ui.column().classes('w-full gap-2 p-2 max-w-md'):
-                    cur_pwd = ui.input(label='Current Password', password=True).props('outlined dense stack-label rounded bg-color=white autocomplete="current-password"').classes('w-full')
-                    new_pwd = ui.input(label='New Password (min 8 characters)', password=True).props('outlined dense stack-label rounded bg-color=white autocomplete="new-password"').classes('w-full')
-                    cfm_pwd = ui.input(label='Confirm New Password', password=True).props('outlined dense stack-label rounded bg-color=white autocomplete="new-password"').classes('w-full')
-                    sec_err = ui.label('').classes('text-xs font-semibold text-red-600').props('role="alert" aria-live="polite"')
-                    sec_err.set_visibility(False)
-
-                    async def submit_pwd_change():
-                        sec_err.set_visibility(False)
-                        if (new_pwd.value or '') != (cfm_pwd.value or ''):
-                            sec_err.text = 'New passwords do not match.'
-                            sec_err.set_visibility(True)
-                            return
-                        uid = app.storage.user.get('user_id')
-                        if not uid:
-                            sec_err.text = 'Session unavailable. Please sign in again.'
-                            sec_err.set_visibility(True)
-                            return
-                        try:
-                            await change_password(str(uid), cur_pwd.value or '', new_pwd.value or '')
-                            cur_pwd.value = ''
-                            new_pwd.value = ''
-                            cfm_pwd.value = ''
-                            ui.notify('Password updated! Please sign in again with your new password.', type='positive')
-                            await sign_out(everywhere=False)
-                            ui.navigate.to('/login')
-                        except AuthError as err:
-                            sec_err.text = str(err)
-                            sec_err.set_visibility(True)
-
-                    ui.button('Update Password', icon='check', on_click=submit_pwd_change).props('unelevated rounded-xl color=indigo no-caps').classes('min-h-[44px] font-bold mt-1')
 
     def build_ui(self):
         drawer = sidebar()

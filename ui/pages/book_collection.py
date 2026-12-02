@@ -4,6 +4,7 @@ import logging
 import urllib.parse
 from typing import Dict, Any, List
 from datetime import datetime
+from components.catalog_status_tabs import render_catalog_status_tabs
 from components.sidebar import sidebar
 from components.header import header
 from components.pull_to_refresh import pull_to_refresh
@@ -198,44 +199,28 @@ class BookCollection:
                         ui.label("Pull down to refresh or try again shortly.").classes('text-xs text-slate-600 mt-1')
 
     def render_status_tabs(self):
-        """Renders 1-click status pill filters."""
+        """Renders the segmented reading-status tab rail."""
         if not self.status_tab_container:
             return
-        self.status_tab_container.clear()
+        counts = {
+            'all': len(self.books),
+            'favorites': sum(1 for b in self.books if b.get('id') in self.user_favorites),
+            'reading': sum(1 for b in self.books if self.user_progress.get(b.get('id'), {}).get('status') in ('reading', 'currently_reading')),
+            'want_to_read': sum(1 for b in self.books if self.user_progress.get(b.get('id'), {}).get('status') in ('want_to_read', 'to_read')),
+            'completed': sum(1 for b in self.books if self.user_progress.get(b.get('id'), {}).get('status') in ('completed', 'done')),
+        }
 
-        # Count per category
-        fav_count = sum(1 for b in self.books if b.get('id') in self.user_favorites)
-        reading_count = sum(1 for b in self.books if self.user_progress.get(b.get('id'), {}).get('status') in ('reading', 'currently_reading'))
-        want_count = sum(1 for b in self.books if self.user_progress.get(b.get('id'), {}).get('status') in ('want_to_read', 'to_read'))
-        done_count = sum(1 for b in self.books if self.user_progress.get(b.get('id'), {}).get('status') in ('completed', 'done'))
+        def on_select_tab(tid: str):
+            self.state['status_tab'] = tid
+            self.render_status_tabs()
+            self.apply_filters_and_sort()
 
-        tabs = [
-            ('all', 'All Books', len(self.books), None),
-            ('favorites', '★ Favorites', fav_count, 'amber'),
-            ('reading', '📖 Currently Reading', reading_count, 'indigo'),
-            ('want_to_read', '🏷️ Want to Read', want_count, 'blue'),
-            ('completed', '✅ Completed', done_count, 'emerald'),
-        ]
-
-        with self.status_tab_container:
-            for tab_id, label, count, _color_hint in tabs:
-                is_active = self.state['status_tab'] == tab_id
-                if is_active:
-                    pill_classes = 'bg-indigo-600 text-white font-bold shadow-md border border-indigo-500'
-                    badge_classes = 'bg-white/25 text-white'
-                else:
-                    pill_classes = 'bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold border border-slate-200/80 shadow-xs'
-                    badge_classes = 'bg-slate-200/90 text-slate-700'
-
-                def make_click(tid=tab_id):
-                    self.state['status_tab'] = tid
-                    self.render_status_tabs()
-                    self.apply_filters_and_sort()
-
-                with ui.button(on_click=make_click).props('unelevated rounded-xl dense').classes(f'shrink-0 px-4 py-2 text-sm sm:text-base transition-all gap-2 cursor-pointer {pill_classes}'):
-                    ui.label(label)
-                    with ui.element('span').classes(f'ml-1.5 px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold {badge_classes}'):
-                        ui.label(str(count))
+        render_catalog_status_tabs(
+            self.status_tab_container,
+            active_tab=self.state['status_tab'],
+            counts=counts,
+            on_select=on_select_tab,
+        )
 
     def apply_filters_and_sort(self):
         """Filters and sorts the book list safely without type comparison crashes."""
@@ -501,7 +486,7 @@ class BookCollection:
                         self.reset_filter_btn.set_visibility(False)
 
                 # 2. Reading Status Tabs
-                self.status_tab_container = ui.row().classes('w-full mobile-scroll-row flex-nowrap sm:flex-wrap gap-2 sm:gap-2.5 items-center py-1.5 pb-2')
+                self.status_tab_container = ui.column().classes('w-full')
 
                 # 3. Catalog filters
                 with ui.grid().classes('w-full grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 pt-3 border-t border-slate-100'):

@@ -98,30 +98,113 @@ class PlannerRepository(BaseRepository):
             logger.error(f"Delete Task Error: {e}")
             return False
 
-    async def save_deck(self, task_id: str, source_file: str, cards: list) -> bool:
-        """Saves a flashcard deck linked to a planner task."""
-        if self.db is None: return False
+    async def _atomic_upsert_deck_fields(self, task_id: str, set_fields: Dict[str, Any]) -> bool:
+        """Atomically updates fields on a topic's deck record, safe under concurrent first saves."""
+        if self.db is None:
+            return False
+        update_doc = {
+            '$set': set_fields,
+            '$setOnInsert': {'id': f'deck-{task_id}'},
+        }
         try:
-            deck_document = {
-                'id': str(uuid.uuid4()),
-                'task_id': task_id,
-                'created_at': datetime.now(timezone.utc),
-                'source_file': source_file,
-                'cards': cards
-            }
-            await self.db['decks'].delete_many({'task_id': task_id})
-            await self.db['decks'].insert_one(deck_document)
+            await self.db['decks'].update_one({'task_id': task_id}, update_doc, upsert=True)
             return True
         except Exception as e:
-            logger.error(f"Save Deck Error: {e}")
+            # Handle concurrent first-save race on unique id index (MongoDB E11000)
+            is_dup = getattr(e, 'code', None) == 11000 or 'DuplicateKey' in type(e).__name__
+            if is_dup:
+                try:
+                    await self.db['decks'].update_one({'task_id': task_id}, {'$set': set_fields}, upsert=False)
+                    return True
+                except Exception as retry_err:
+                    logger.error(f"Atomic Deck Retry Error: {retry_err}")
+                    return False
+            logger.error(f"Save Deck Fields Error: {e}")
+            return False
+
+    async def save_deck(
+        self,
+        task_id: str,
+        source_file: str,
+        cards: list,
+        *,
+        coverage: Optional[dict] = None,
+        source_book_id: Optional[str] = None,
+    ) -> bool:
+        """Saves a flashcard deck linked to a planner task without touching any saved quiz."""
+        fields: Dict[str, Any] = {
+            'created_at': datetime.now(timezone.utc),
+            'source_file': source_file,
+            'cards': cards,
+            'coverage': coverage or {},
+            'source_book_id': source_book_id,
+        }
+        return await self._atomic_upsert_deck_fields(task_id, fields)
+
+    async def save_quiz(
+        self,
+        task_id: str,
+        source_file: str,
+        questions: list,
+        *,
+        requested_count: int,
+        coverage: Optional[dict] = None,
+        source_book_id: Optional[str] = None,
+    ) -> bool:
+        """Saves a practice quiz linked to a planner task without touching any saved flashcards."""
+        quiz_doc = {
+            'source_file': source_file,
+            'source_book_id': source_book_id,
+            'requested_count': requested_count,
+            'coverage': coverage or {},
+            'questions': questions,
+            'generated_at': datetime.now(timezone.utc),
+        }
+        return await self._atomic_upsert_deck_fields(task_id, {'quiz': quiz_doc})
+
+    async def record_quiz_score(self, task_id: str, correct: int, total: int) -> bool:
+        """Atomically stores the latest completed quiz score without touching flashcards or questions."""
+        if self.db is None or total <= 0:
+            return False
+        pct = round((correct / total) * 100)
+        try:
+            await self.db['decks'].update_one(
+                {'task_id': task_id},
+                {
+                    '$set': {
+                        'quiz.last_score': {
+                            'correct': int(correct),
+                            'total': int(total),
+                            'percent': int(pct),
+                            'completed_at': datetime.now(timezone.utc),
+                        }
+                    }
+                },
+                upsert=False,
+            )
+            return True
+        except Exception as e:
+            logger.error(f"Record Quiz Score Error: {e}")
             return False
 
     async def get_deck(self, task_id: str) -> Optional[Dict[str, Any]]:
-        """Retrieves flashcard deck for a task."""
+        """Retrieves flashcard deck and optional quiz for a task."""
         if self.db is None: return None
         try:
             return await self.db['decks'].find_one({'task_id': task_id})
         except Exception: return None
+
+    async def get_decks_for_tasks(self, task_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+        """Retrieves deck/quiz records for multiple tasks in a single query."""
+        if self.db is None or not task_ids:
+            return {}
+        try:
+            cursor = self.db['decks'].find({'task_id': {'$in': task_ids}})
+            docs = await cursor.to_list(length=len(task_ids))
+            return {doc['task_id']: doc for doc in docs if doc.get('task_id')}
+        except Exception as e:
+            logger.error(f"Get Decks Error: {e}")
+            return {}
 
     async def delete_deck(self, task_id: str):
         """Removes a deck by task ID."""

@@ -70,6 +70,38 @@ def check_layout(page, url):
     return metrics
 
 
+def check_visual_regressions(desktop):
+    legend = desktop.locator('[data-testid="profile-activity-legend"]').evaluate('''el => {
+        const swatches = [...el.querySelectorAll('.hm-legend-swatch')].map(s => {
+            const r = s.getBoundingClientRect();
+            return { w: Math.round(r.width), h: Math.round(r.height), tipX: s.getAttribute('data-tip-x') };
+        });
+        return { height: Math.round(el.getBoundingClientRect().height), swatches };
+    }''')
+    assert legend['height'] <= 36, legend
+    assert len(legend['swatches']) == 5, legend
+    assert all(s['w'] == 12 and s['h'] == 12 and s['tipX'] == 'right' for s in legend['swatches']), legend
+
+    desktop_metrics = grid_metrics(desktop)
+    assert desktop_metrics['scrollerContentWidth'] <= desktop_metrics['scrollerWidth'] + 1, desktop_metrics
+
+    tip_attrs = desktop.locator('[data-testid="profile-activity-grid"]').evaluate('''grid => ({
+        leftCount: grid.querySelectorAll('.hm-cell[data-tip-x="left"]').length,
+        rightCount: grid.querySelectorAll('.hm-cell[data-tip-x="right"]').length,
+        bottomCount: grid.querySelectorAll('.hm-cell[data-tip-y="bottom"]').length,
+    })''')
+    assert tip_attrs['leftCount'] > 0 and tip_attrs['rightCount'] > 0 and tip_attrs['bottomCount'] > 0, tip_attrs
+
+    dark_bg = desktop.evaluate('''() => {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        const empty = document.querySelector('[data-testid="profile-activity-grid"] .hm-lvl-0');
+        const bg = empty ? getComputedStyle(empty).backgroundColor : null;
+        document.documentElement.removeAttribute('data-theme');
+        return bg;
+    }''')
+    assert dark_bg == 'rgb(30, 41, 59)', dark_bg
+
+
 def main():
     port = free_port()
     url = f'http://127.0.0.1:{port}'
@@ -87,6 +119,7 @@ def main():
             try:
                 desktop = browser.new_page(viewport={'width': 1920, 'height': 1080})
                 check_layout(desktop, url)
+                check_visual_regressions(desktop)
                 year = datetime.now(timezone(timedelta(hours=8))).year
                 desktop.get_by_role('button', name=str(year - 1), exact=True).click()
                 desktop.get_by_text(f'0 unique pages viewed in {year - 1}').wait_for()

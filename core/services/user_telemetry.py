@@ -33,7 +33,22 @@ TELEMETRY_CSS = """
     position: relative;
     transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
-.hm-cell[data-active="true"]:hover {
+.hm-legend-swatch {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    border-radius: 3px;
+    position: relative;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.hm-legend-today {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+    border-radius: 2px;
+}
+.hm-cell[data-active="true"]:hover,
+.hm-legend-swatch[data-active="true"]:hover {
     transform: scale(1.35);
     z-index: 30;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
@@ -61,13 +76,14 @@ TELEMETRY_CSS = """
 
 /* Touchscreen tap optimizations: eliminate sticky hover on mobile */
 @media (hover: none) and (pointer: coarse) {
-    .hm-cell[data-active="true"]:hover {
+    .hm-cell[data-active="true"]:hover,
+    .hm-legend-swatch[data-active="true"]:hover {
         transform: none !important;
         box-shadow: none !important;
     }
 }
 
-/* Intensity Levels: Exact GitHub Contribution Palette */
+/* Intensity Levels: Exact GitHub Contribution Palette (Light Mode) */
 .hm-lvl-0 { background-color: #F1F5F9; border: 1px solid #E2E8F0; }
 .hm-lvl-1 { background-color: #A7F3D0; border: 1px solid #6EE7B7; }
 .hm-lvl-2 { background-color: #34D399; border: 1px solid #10B981; }
@@ -75,14 +91,37 @@ TELEMETRY_CSS = """
 .hm-lvl-4 { background-color: #064E3B; border: 1px solid #022C22; }
 .hm-future { background-color: #F8FAFC; border: 1px dashed #E2E8F0; opacity: 0.55; }
 
+/* Dark Mode Heatmap Palette (GitHub-dark emerald progression, muted slate empty cells) */
+:root[data-theme="dark"] .hm-lvl-0,
+body.body--dark .hm-lvl-0 { background-color: #1E293B; border-color: #334155; }
+:root[data-theme="dark"] .hm-lvl-1,
+body.body--dark .hm-lvl-1 { background-color: #064E3B; border-color: #065F46; }
+:root[data-theme="dark"] .hm-lvl-2,
+body.body--dark .hm-lvl-2 { background-color: #047857; border-color: #059669; }
+:root[data-theme="dark"] .hm-lvl-3,
+body.body--dark .hm-lvl-3 { background-color: #10B981; border-color: #34D399; }
+:root[data-theme="dark"] .hm-lvl-4,
+body.body--dark .hm-lvl-4 { background-color: #34D399; border-color: #6EE7B7; }
+:root[data-theme="dark"] .hm-future,
+body.body--dark .hm-future { background-color: #0F172A; border-color: #334155; opacity: 0.5; }
+:root[data-theme="dark"] .hm-today,
+body.body--dark .hm-today { outline-color: #818CF8; }
+:root[data-theme="dark"] .heatmap-scroll,
+body.body--dark .heatmap-scroll { scrollbar-color: #475569 transparent; }
+:root[data-theme="dark"] .heatmap-scroll::-webkit-scrollbar-thumb,
+body.body--dark .heatmap-scroll::-webkit-scrollbar-thumb { background: #475569; }
+:root[data-theme="dark"] .heatmap-scroll::-webkit-scrollbar-thumb:hover,
+body.body--dark .heatmap-scroll::-webkit-scrollbar-thumb:hover { background: #64748B; }
+
 /* Today Highlight Ring */
 .hm-today {
     outline: 2px solid #4F46E5;
     outline-offset: 1px;
 }
 
-/* Zero-JS Instant CSS Tooltip (Replaces 365 heavy Vue QTooltip instances) */
-.hm-cell[data-tip]:hover::after {
+/* Zero-JS Instant CSS Tooltip (Edge-aware horizontal & vertical placement) */
+.hm-cell[data-tip]:hover::after,
+.hm-legend-swatch[data-tip]:hover::after {
     content: attr(data-tip);
     position: absolute;
     bottom: calc(100% + 7px);
@@ -97,10 +136,11 @@ TELEMETRY_CSS = """
     border-radius: 6px;
     white-space: nowrap;
     pointer-events: none;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
     z-index: 50;
 }
-.hm-cell[data-tip]:hover::before {
+.hm-cell[data-tip]:hover::before,
+.hm-legend-swatch[data-tip]:hover::before {
     content: "";
     position: absolute;
     bottom: calc(100% + 2px);
@@ -111,6 +151,37 @@ TELEMETRY_CSS = """
     border-color: #0F172A transparent transparent transparent;
     pointer-events: none;
     z-index: 50;
+}
+:root[data-theme="dark"] .hm-cell[data-tip]:hover::after,
+body.body--dark .hm-cell[data-tip]:hover::after,
+:root[data-theme="dark"] .hm-legend-swatch[data-tip]:hover::after,
+body.body--dark .hm-legend-swatch[data-tip]:hover::after {
+    background: #020617;
+    border: 1px solid #334155;
+}
+/* Left-edge cells: anchor tooltip flush left so it never clips */
+.hm-cell[data-tip-x="left"]:hover::after,
+.hm-legend-swatch[data-tip-x="left"]:hover::after {
+    left: 0;
+    transform: none;
+}
+/* Right-edge cells & legend swatches: anchor tooltip flush right so it never clips */
+.hm-cell[data-tip-x="right"]:hover::after,
+.hm-legend-swatch[data-tip-x="right"]:hover::after {
+    left: auto;
+    right: 0;
+    transform: none;
+}
+/* Top-row cells (Mon/Tue): open tooltip below so it never clips at the top of the scroll container */
+.hm-cell[data-tip-y="bottom"]:hover::after {
+    bottom: auto;
+    top: calc(100% + 7px);
+}
+.hm-cell[data-tip-y="bottom"]:hover::before {
+    bottom: auto;
+    top: calc(100% + 2px);
+    border-width: 0 5px 5px 5px;
+    border-color: transparent transparent #0F172A transparent;
 }
 """
 
@@ -775,11 +846,13 @@ def render_readership_and_activity_section(
                 'w-full p-5 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col gap-3.5'
             ):
                 # Top Header + Year Switcher
+                session_word = 'session' if data['total_logins_year'] == 1 else 'sessions'
+                day_word = 'day' if data['active_days_year'] == 1 else 'days'
                 with ui.row().classes('w-full items-center justify-between flex-wrap gap-2'):
                     with ui.row().classes('items-center gap-2'):
                         ui.icon('grid_on').classes('text-emerald-600 text-base')
                         ui.label(
-                            f"{data['total_logins_year']} web app sessions across {data['active_days_year']} active days in {data['year']}"
+                            f"{data['total_logins_year']} web app {session_word} across {data['active_days_year']} active {day_word} in {data['year']}"
                         ).classes('text-sm font-bold text-slate-800')
 
                     with ui.row().classes('items-center gap-1.5'):
@@ -788,17 +861,18 @@ def render_readership_and_activity_section(
                             cls = (
                                 'bg-indigo-600 text-white shadow-2xs'
                                 if is_active
-                                else 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                else 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200'
                             )
                             ui.button(
                                 str(yr),
                                 on_click=lambda _e, y=yr: select_year(y),
+                                color=None,
                             ).props('unelevated dense no-caps').classes(
                                 f'px-3 py-1 rounded-lg text-xs font-bold transition-all {cls}'
                             )
 
                 # Column-Locked CSS Grid (Month labels share the exact column as their week!)
-                with ui.element('div').classes('w-full overflow-x-auto heatmap-scroll pb-1'):
+                with ui.element('div').classes('w-full overflow-x-auto heatmap-scroll px-1 py-1'):
                     grid = ui.element('div').classes('libre-heatmap-grid').props(
                         f"data-testid=profile-activity-grid data-weeks={data['total_weeks']}"
                     )
@@ -814,11 +888,12 @@ def render_readership_and_activity_section(
 
                         # ROWS 1..7: Day-of-Week Label (Mon..Sun) + 53 Week Cells for that weekday
                         day_labels = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun']
+                        total_weeks = len(data['weeks_matrix'])
                         for day_idx in range(7):
                             ui.label(day_labels[day_idx]).classes(
                                 'text-[10px] font-semibold text-slate-400 select-none leading-none pr-1'
                             )
-                            for wk in data['weeks_matrix']:
+                            for wk_idx, wk in enumerate(data['weeks_matrix']):
                                 cell = wk['days'][day_idx]
                                 if not cell['in_year']:
                                     ui.element('div').classes('w-full aspect-square bg-transparent')
@@ -832,9 +907,11 @@ def render_readership_and_activity_section(
                                         if cell['logins'] == 0 and cell['pages'] == 0:
                                             tip = f'No activity on {date_str}'
                                         else:
-                                            parts = [f"{cell['logins']} login(s)"]
+                                            login_word = 'login' if cell['logins'] == 1 else 'logins'
+                                            parts = [f"{cell['logins']} {login_word}"]
                                             if cell['pages'] > 0:
-                                                parts.append(f"{cell['pages']} unique pages viewed")
+                                                page_word = 'page' if cell['pages'] == 1 else 'pages'
+                                                parts.append(f"{cell['pages']} unique {page_word} viewed")
                                             tip = f"{' • '.join(parts)} on {date_str}"
 
                                     today_cls = 'hm-today' if cell['is_today'] else ''
@@ -843,8 +920,15 @@ def render_readership_and_activity_section(
                                     )
                                     cell_el._props['data-tip'] = tip
                                     cell_el._props['data-active'] = 'true'
+                                    if wk_idx < 7:
+                                        cell_el._props['data-tip-x'] = 'left'
+                                    elif wk_idx >= total_weeks - 7:
+                                        cell_el._props['data-tip-x'] = 'right'
+                                    if day_idx <= 1:
+                                        cell_el._props['data-tip-y'] = 'bottom'
 
                 # Footer: Exact Insights + Calibrated Quartile Legend
+                pages_word = 'page' if data['total_pages_year'] == 1 else 'pages'
                 with ui.row().classes(
                     'w-full items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500 flex-wrap gap-2'
                 ):
@@ -857,13 +941,15 @@ def render_readership_and_activity_section(
                             'font-semibold text-slate-700'
                         )
                         ui.label('•').classes('text-slate-300')
-                        ui.label(f"{data['total_pages_year']} unique pages viewed in {data['year']}").classes(
+                        ui.label(f"{data['total_pages_year']} unique {pages_word} viewed in {data['year']}").classes(
                             'font-medium text-emerald-700'
                         )
 
                     # Dynamic Quartile Legend with Hover Threshold Explanations
-                    with ui.row().classes('items-center gap-1.5'):
-                        ui.label('Less').classes('text-[11px] text-slate-400 mr-0.5')
+                    with ui.row().classes('items-center gap-1.5 flex-nowrap shrink-0').props(
+                        'data-testid=profile-activity-legend'
+                    ):
+                        ui.label('Less').classes('text-[11px] text-slate-400 mr-0.5 whitespace-nowrap')
                         legend_specs = [
                             ('hm-lvl-0', '0 activity points'),
                             ('hm-lvl-1', f'Low (1–{q1} activity points)'),
@@ -872,17 +958,16 @@ def render_readership_and_activity_section(
                             ('hm-lvl-4', f'Peak ({q3 + 1}+ activity points)'),
                         ]
                         for cls_name, tip_label in legend_specs:
-                            swatch = ui.element('div').classes(f'w-3 h-3 rounded-[3px] {cls_name} hm-cell')
+                            swatch = ui.element('div').classes(f'hm-legend-swatch {cls_name}')
                             swatch._props['data-tip'] = tip_label
                             swatch._props['data-active'] = 'true'
-                        ui.label('More').classes('text-[11px] text-slate-400 ml-0.5')
+                            swatch._props['data-tip-x'] = 'right'
+                        ui.label('More').classes('text-[11px] text-slate-400 ml-0.5 whitespace-nowrap')
 
                         ui.label('|').classes('mx-1 text-slate-300')
-                        with ui.row().classes('items-center gap-1'):
-                            ui.element('div').classes(
-                                'w-2.5 h-2.5 rounded-[2px] hm-lvl-2 hm-today'
-                            )
-                            ui.label('Today').classes('text-[11px] font-medium text-indigo-600')
+                        with ui.row().classes('items-center gap-1 flex-nowrap'):
+                            ui.element('div').classes('hm-legend-today hm-lvl-2 hm-today')
+                            ui.label('Today').classes('text-[11px] font-medium text-indigo-600 whitespace-nowrap')
 
     def select_year(yr: int) -> None:
         state['selected_year'] = yr

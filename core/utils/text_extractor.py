@@ -1,5 +1,5 @@
-import re
 import logging
+import re
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -10,10 +10,12 @@ logger = logging.getLogger("TEXT_EXTRACTOR")
 
 # Optional progress callback signature: (current_step: int, total_steps: int, message: str) -> None
 ProgressCallback = Optional[Callable[[int, int, str], None]]
+_PDF_LIST_BREAK = re.compile(r'\n(?=\s*(?:[•▪◦●]|\d{1,3}[.)]\s+))')
+_PDF_WRAPPED_HYPHEN = re.compile(r'-[ \t]*\n\s*(?=[a-z])')
 
 # Thread-safe in-memory LRU cache for extracted text and document structure
 _TEXT_CACHE: "OrderedDict[Tuple[str, float, int], str]" = OrderedDict()
-_STRUCTURE_CACHE: "OrderedDict[Tuple[str, float, int, bool, int], List[dict]]" = OrderedDict()
+_STRUCTURE_CACHE: "OrderedDict[Tuple[str, float, int, bool, int, int], List[dict]]" = OrderedDict()
 _CACHE_LOCK = threading.Lock()
 _MAX_CACHE_SIZE = 32
 
@@ -185,6 +187,7 @@ def extract_document_structure(
     max_ocr_pages: int = 15,
     ocr_min_avg_words: int = 25,
     progress_callback: ProgressCallback = None,
+    cancel_event: Optional[threading.Event] = None,
 ) -> List[Dict[str, Any]]:
     """
     Extracts structured document units (pages, slides, or chapters)
@@ -203,7 +206,7 @@ def extract_document_structure(
         stat_res = path.stat()
         if stat_res.st_size == 0:
             return []
-        cache_key = (str(path.resolve()), stat_res.st_mtime, stat_res.st_size, enable_ocr, max_ocr_pages)
+        cache_key = (str(path.resolve()), stat_res.st_mtime, stat_res.st_size, enable_ocr, max_ocr_pages, ocr_min_avg_words)
         with _CACHE_LOCK:
             if cache_key in _STRUCTURE_CACHE:
                 _STRUCTURE_CACHE.move_to_end(cache_key)
@@ -223,6 +226,8 @@ def extract_document_structure(
                 with fitz.open(str(path)) as doc:
                     total_pages = len(doc)
                     for i in range(total_pages):
+                        if cancel_event is not None and cancel_event.is_set():
+                            return []
                         page = doc[i]
                         page_num = i + 1
 
@@ -234,8 +239,12 @@ def extract_document_structure(
                                 f"Extracting Page {page_num}/{total_pages}...",
                             )
 
-                        t = str(page.get_text("text") or "")
-                        clean = re.sub(r"\s+", " ", t).replace('\x00', '').strip() if t else ""
+                        blocks = page.get_text("blocks", sort=True)
+                        clean = '\n'.join(
+                            ' '.join(_PDF_WRAPPED_HYPHEN.sub('-', paragraph).split())
+                            for block in blocks if block[6] == 0
+                            for paragraph in _PDF_LIST_BREAK.split(block[4])
+                        ).replace('\x00', '').strip()
                         source_type = "digital"
 
                         # Only consider OCR if digital text is < 20 chars AND OCR is allowed
@@ -282,6 +291,7 @@ def extract_document_structure(
                             sections.append({
                                 "page": page_num,
                                 "page_number": page_num,
+                                "total_pages": total_pages,
                                 "type": "page",
                                 "text": clean,
                                 "source": source_type,
@@ -292,6 +302,8 @@ def extract_document_structure(
                 reader = PdfReader(str(path))
                 total_pdf_pages = len(reader.pages)
                 for i, page in enumerate(reader.pages):
+                    if cancel_event is not None and cancel_event.is_set():
+                        return []
                     page_num = i + 1
                     if progress_callback and (page_num == 1 or page_num % 10 == 0 or page_num == total_pdf_pages):
                         progress_callback(page_num, total_pdf_pages, f"Extracting Page {page_num}/{total_pdf_pages}...")
@@ -302,6 +314,7 @@ def extract_document_structure(
                             sections.append({
                                 "page": page_num,
                                 "page_number": page_num,
+                                "total_pages": total_pdf_pages,
                                 "type": "page",
                                 "text": clean,
                                 "source": "digital",
@@ -311,6 +324,8 @@ def extract_document_structure(
             from pptx import Presentation
             prs = Presentation(str(path))
             for i, slide in enumerate(prs.slides):
+                if cancel_event is not None and cancel_event.is_set():
+                    return []
                 slide_lines = []
                 for shape in slide.shapes:
                     if hasattr(shape, "text") and shape.text.strip():
@@ -335,10 +350,22 @@ def extract_document_structure(
                 from ebooklib import epub
                 from bs4 import BeautifulSoup
                 book = epub.read_epub(str(path))
-                idx = 1
-                for item in book.get_items_of_type(ebooklib.ITEM_DOCUMENT):
+                idx = 0
+                for ref, linear in book.spine:
+                    if cancel_event is not None and cancel_event.is_set():
+                        return []
+                    item = book.get_item_with_id(ref)
+                    if (
+                        linear == 'no' or not item or isinstance(item, epub.EpubNav)
+                        or item.get_type() != ebooklib.ITEM_DOCUMENT
+                    ):
+                        continue
+                    idx += 1
                     soup = BeautifulSoup(item.get_content(), 'html.parser')
-                    t = soup.get_text()
+                    content = soup.body or soup
+                    for block in content.find_all(['p', 'li', 'dt', 'dd', 'h1', 'h2', 'h3', 'br']):
+                        block.append('\n')
+                    t = content.get_text()
                     if t and t.strip():
                         clean = t.replace('\x00', '').strip()
                         sections.append({
@@ -348,7 +375,6 @@ def extract_document_structure(
                             "text": clean,
                             "source": "digital",
                         })
-                        idx += 1
             except Exception as e:
                 logger.warning(f"Structured EPUB extraction notice: {e}")
 
@@ -358,9 +384,10 @@ def extract_document_structure(
             current_section = []
             sec_idx = 1
             for p in doc.paragraphs:
-                if p.text.strip():
-                    current_section.append(p.text.strip())
-                if len(current_section) >= 20:
+                if cancel_event is not None and cancel_event.is_set():
+                    return []
+                heading = p.style and (p.style.name or '').startswith('Heading')
+                if current_section and (heading or len(current_section) >= 20):
                     sections.append({
                         "page": sec_idx,
                         "page_number": sec_idx,
@@ -368,8 +395,10 @@ def extract_document_structure(
                         "text": "\n".join(current_section),
                         "source": "digital",
                     })
-                    sec_idx += 1
                     current_section = []
+                    sec_idx += 1
+                if p.text.strip():
+                    current_section.append(p.text.strip())
             if current_section:
                 sections.append({
                     "page": sec_idx,
@@ -388,13 +417,15 @@ def extract_document_structure(
                 curr_len = 0
                 page_idx = 1
                 for line in lines:
+                    if cancel_event is not None and cancel_event.is_set():
+                        return []
                     curr_lines.append(line)
                     curr_len += len(line)
                     if curr_len > 3000:
                         sections.append({
                             "page": page_idx,
                             "page_number": page_idx,
-                            "type": "page",
+                            "type": "section",
                             "text": "\n".join(curr_lines),
                             "source": "digital",
                         })
@@ -405,7 +436,7 @@ def extract_document_structure(
                     sections.append({
                         "page": page_idx,
                         "page_number": page_idx,
-                        "type": "page",
+                        "type": "section",
                         "text": "\n".join(curr_lines),
                         "source": "digital",
                     })
@@ -414,7 +445,8 @@ def extract_document_structure(
         logger.error(f"Error in extract_document_structure: {e}")
 
     # Fallback to single page if nothing segmented
-    if not sections:
+    # Both PDF parsers ran above. The flat fallback would retry OCR without this budget.
+    if not sections and ext != '.pdf' and not (cancel_event and cancel_event.is_set()):
         full = extract_text_from_file(filepath)
         if full:
             sections.append({

@@ -327,11 +327,46 @@ class MongoManager:
     async def delete_task(self, task_id: str) -> bool:
         return await self.planner.delete_task(task_id)
 
-    async def save_deck(self, task_id: str, source_file: str, cards: list) -> bool:
-        return await self.planner.save_deck(task_id, source_file, cards)
+    async def save_deck(
+        self,
+        task_id: str,
+        source_file: str,
+        cards: list,
+        *,
+        coverage: Optional[dict] = None,
+        source_book_id: Optional[str] = None,
+    ) -> bool:
+        return await self.planner.save_deck(
+            task_id, source_file, cards, coverage=coverage, source_book_id=source_book_id
+        )
+
+    async def save_quiz(
+        self,
+        task_id: str,
+        source_file: str,
+        questions: list,
+        *,
+        requested_count: int,
+        coverage: Optional[dict] = None,
+        source_book_id: Optional[str] = None,
+    ) -> bool:
+        return await self.planner.save_quiz(
+            task_id,
+            source_file,
+            questions,
+            requested_count=requested_count,
+            coverage=coverage,
+            source_book_id=source_book_id,
+        )
+
+    async def record_quiz_score(self, task_id: str, correct: int, total: int) -> bool:
+        return await self.planner.record_quiz_score(task_id, correct, total)
 
     async def get_deck(self, task_id: str) -> Optional[Dict[str, Any]]:
         return await self.planner.get_deck(task_id)
+
+    async def get_decks_for_tasks(self, task_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+        return await self.planner.get_decks_for_tasks(task_ids)
 
     async def delete_deck(self, task_id: str):
         await self.planner.delete_deck(task_id)

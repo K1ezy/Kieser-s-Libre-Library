@@ -310,6 +310,14 @@ async def book_detail_route(book_id: str):
 async def planner_route():
     await planner.planner_page()
 
+@protected_page('/planner/multiple-choice')
+async def planner_multiple_choice_route(topic: Optional[str] = None):
+    await planner.planner_multiple_choice_page(topic_id=topic)
+
+@protected_page('/planner/flashcards')
+async def planner_flashcards_route(topic: Optional[str] = None):
+    await planner.planner_flashcards_page(topic_id=topic)
+
 @protected_page(
     '/upload',
     permission=Permission.INGEST_AND_EDIT_CATALOG,

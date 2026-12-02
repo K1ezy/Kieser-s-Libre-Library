@@ -1,0 +1,180 @@
+"""Phase 1 handheld UI/UX verification across the full viewport matrix (320px to 1440px + short landscape)."""
+
+import os
+import socket
+import subprocess
+import sys
+import time
+
+import httpx
+from playwright.sync_api import sync_playwright
+
+VIEWPORT_MATRIX = [
+    (320, 640),   # Compact phone
+    (360, 800),   # Standard Android phone
+    (390, 844),   # iPhone portrait
+    (430, 932),   # Large phone
+    (600, 900),   # Narrow tablet / unfolded handheld
+    (768, 1024),  # Tablet portrait
+    (1024, 768),  # Tablet landscape
+    (667, 375),   # Short landscape handheld (height <= 500px)
+    (1440, 900),  # Desktop
+]
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
+def wait_for_server(url: str) -> None:
+    for _ in range(80):
+        try:
+            if httpx.get(url + '/planner', timeout=0.5).status_code == 200:
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(0.25)
+    raise RuntimeError('Fixture server did not start')
+
+
+def check_viewport(browser, url: str, width: int, height: int) -> None:
+    ctx = browser.new_context(viewport={'width': width, 'height': height})
+    page = ctx.new_page()
+    try:
+        page.goto(url + '/planner')
+        page.get_by_role('button', name='Sign In', exact=True).click()
+        page.get_by_text('Your Study Topics').wait_for(timeout=10000)
+
+        metrics = page.evaluate('''() => {
+            const header = document.querySelector('.libre-app-header');
+            const menuBtn = document.querySelector('[data-testid="header-menu-btn"]');
+            const searchBtn = document.querySelector('[data-testid="header-search-btn"]');
+            const accountBtn = document.querySelector('[data-testid="header-account-btn"]');
+            const themeBtn = document.querySelector('[data-testid="header-theme-btn"]');
+            const notifBtn = document.querySelector('[data-testid="header-notif-btn"]');
+            const desktopSearch = document.querySelector('[data-testid="desktop-header-search"]');
+            const isVis = (el) => {
+                if (!el) return false;
+                const s = getComputedStyle(el);
+                const r = el.getBoundingClientRect();
+                return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+            };
+            return {
+                scrollWidth: document.documentElement.scrollWidth,
+                innerWidth: window.innerWidth,
+                headerHeight: header ? header.getBoundingClientRect().height : 0,
+                menuVisible: isVis(menuBtn),
+                menuBox: menuBtn ? menuBtn.getBoundingClientRect() : null,
+                searchBtnVisible: isVis(searchBtn),
+                accountVisible: isVis(accountBtn),
+                accountBox: accountBtn ? accountBtn.getBoundingClientRect() : null,
+                themeVisible: isVis(themeBtn),
+                notifVisible: isVis(notifBtn),
+                desktopSearchVisible: isVis(desktopSearch),
+            };
+        }''')
+
+        assert metrics['scrollWidth'] <= width + 2, (width, height, metrics)
+        assert metrics['menuVisible'] and metrics['accountVisible'], (width, height, metrics)
+        assert metrics['menuBox']['width'] >= 44 and metrics['menuBox']['height'] >= 44, (width, metrics['menuBox'])
+        assert metrics['accountBox']['width'] >= 44 and metrics['accountBox']['height'] >= 44, (width, metrics['accountBox'])
+
+        assert not metrics['searchBtnVisible'], (width, height, 'Top header search button must be removed')
+        assert not metrics['desktopSearchVisible'], (width, height, 'Top header searchbar must be removed')
+
+        if width < 768:
+            # Handheld: compact 56px header (or <=50px in short landscape), Theme & Notifs consolidated in Account
+            max_header = 52 if height <= 500 else 60
+            assert metrics['headerHeight'] <= max_header, (width, height, metrics['headerHeight'])
+            assert not metrics['themeVisible'], (width, height, 'Theme toggle must be consolidated in Account <768px')
+            assert not metrics['notifVisible'], (width, height, 'Notifications must be consolidated in Account <768px')
+        else:
+            assert metrics['themeVisible'] and metrics['notifVisible'], (width, height, metrics)
+
+        # On 360x800 phone, verify drawer sizing + focus restoration, Account menu items, Account Center dialog, and bounded confirmation dialog
+        if width == 360 and height == 800:
+            # 1. Account menu contains consolidated Theme, Notifications, and Security link
+            page.locator('[data-testid="header-account-btn"]').click()
+            page.locator('[data-testid="account-menu-theme"]').wait_for(state='visible', timeout=3000)
+            page.locator('[data-testid="account-menu-notifs"]').wait_for(state='visible', timeout=3000)
+            page.locator('[data-testid="account-menu-security"]').wait_for(state='visible', timeout=3000)
+            page.keyboard.press('Escape')
+
+            # 1b. Dedicated Account & Security Center button opens dialog with Change Password & Sign out of all devices
+            center_btn = page.locator('[data-testid="header-account-center-btn"]')
+            center_box = center_btn.bounding_box()
+            assert center_box and center_box['width'] >= 44 and center_box['height'] >= 44, center_box
+            center_btn.click()
+            center_dlg = page.locator('[data-testid="account-center-dialog"]')
+            center_dlg.wait_for(state='visible', timeout=5000)
+            assert center_dlg.get_by_text('Change Password', exact=True).is_visible()
+            assert center_dlg.locator('[data-testid="account-update-password-btn"]').is_visible()
+            assert center_dlg.locator('[data-testid="account-signout-all-btn"]').is_visible()
+            assert center_dlg.locator('[data-testid="account-center-profile-btn"]').is_visible()
+            center_dlg.get_by_role('button', name='Close Account and Security dialog').click()
+            center_dlg.wait_for(state='hidden', timeout=5000)
+
+            # 2. Short dialog stays bounded & centered (not 100dvh full-screen!)
+            page.locator('[data-testid="planner-new-topic-btn"]').click()
+            page.get_by_text('New Study Topic').wait_for(timeout=5000)
+            dlg_box = page.locator('.libre-dialog-confirm').bounding_box()
+            assert dlg_box and dlg_box['height'] < 600, dlg_box
+            page.get_by_role('button', name='Cancel', exact=True).click()
+
+            # 3. Open Multiple Choice Q&A -> verify drawer highlights Study Planner, has NO bottom profile link, & restores focus
+            page.locator('[data-testid="planner-open-mc-btn"]').click()
+            page.wait_for_url('**/planner/multiple-choice', timeout=8000)
+            page.get_by_role('heading', name='Multiple Choice Q&A').wait_for(timeout=5000)
+            assert page.evaluate('document.documentElement.scrollWidth') <= width + 2
+
+            page.locator('[data-testid="header-menu-btn"]').click()
+            drawer = page.locator('[data-testid="nav-drawer"]')
+            drawer.wait_for(state='visible', timeout=5000)
+            drawer_box = drawer.bounding_box()
+            assert drawer_box and drawer_box['width'] <= min(322, width * 0.89), drawer_box
+            assert drawer.locator('[data-libre-nav="/planner"][aria-current="page"]').count() == 1
+            assert drawer.locator('[data-libre-nav="/profile"]').count() == 0, 'Bottom sidebar user profile link must be removed'
+            page.get_by_role('button', name='Close navigation sidebar').click()
+            page.wait_for_function(
+                "() => document.activeElement && document.activeElement.id === 'libre-menu-trigger'",
+                timeout=5000,
+            )
+
+        print(f'OK {width}x{height}: header={metrics["headerHeight"]:.0f}px scrollWidth={metrics["scrollWidth"]}/{width}')
+    finally:
+        ctx.close()
+
+
+def main() -> None:
+    port = free_port()
+    url = f'http://127.0.0.1:{port}'
+    server = subprocess.Popen(
+        [sys.executable, '-m', 'browser_checks.practice_quiz_fixture', str(port)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        wait_for_server(url)
+        with sync_playwright() as pw:
+            launch = {'headless': True}
+            if os.environ.get('LIBRE_BROWSER_CHANNEL'):
+                launch['channel'] = os.environ['LIBRE_BROWSER_CHANNEL']
+            browser = pw.chromium.launch(**launch)
+            try:
+                for w, h in VIEWPORT_MATRIX:
+                    check_viewport(browser, url, w, h)
+            finally:
+                browser.close()
+    finally:
+        server.terminate()
+        try:
+            server.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.communicate()
+
+
+if __name__ == '__main__':
+    main()

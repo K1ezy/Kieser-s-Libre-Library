@@ -1,6 +1,7 @@
 from nicegui import ui, app
 from core.database.mongo_manager import mongo_db
 from core.auth.jwt_handler import clear_user_session, get_current_user_role
+from components.account_center_dialog import open_account_center_dialog
 from ui.theme import get_theme_mode, toggle_theme_mode
 import logging
 
@@ -23,63 +24,14 @@ def refresh_header_avatar():
 
 def header(drawer_reference=None):
     """
-    Main Application Header with glassmorphism, responsive navigation, and fast indexed search.
-    Clean light color theory matching with zero dark mode clutter.
+    Main Application Header with glassmorphism and responsive navigation.
     """
-    async def handle_search(e):
-        try:
-            query = e.sender.value.strip()
-        except AttributeError:
-            query = str(getattr(e, 'value', '')).strip()
-
-        if not query:
-            return
-
-        try:
-            matches = await mongo_db.search_books(query, limit=10)
-            if len(matches) == 1:
-                target_book = matches[0]
-                ui.notify(f"Opening '{target_book.get('title')}'...", type='positive')
-                ui.navigate.to(f"/book/{target_book.get('id')}")
-            elif len(matches) > 1:
-                ui.notify(f"Found {len(matches)} matches.", type='info')
-                app.storage.client['search_filter'] = query
-                ui.navigate.to('/books')
-            else:
-                ui.notify(f"No books found for '{query}'", type='warning')
-        except Exception as err:
-            logger.error(f"Search Error: {err}")
-            ui.notify("Search temporarily unavailable.", type='negative')
-        finally:
-            if hasattr(e, 'sender') and hasattr(e.sender, 'value'):
-                e.sender.value = ""
-
-    def open_mobile_search():
-        with ui.dialog() as search_dialog, ui.card().classes('w-full max-w-md p-5 rounded-t-3xl sm:rounded-3xl shadow-2xl bg-white border border-slate-200'):
-            with ui.row().classes('w-full justify-between items-center mb-2'):
-                ui.label('Search Library').classes('text-base font-black text-slate-800')
-                ui.button(icon='close', on_click=search_dialog.close).props('flat round dense size=sm color=grey aria-label="Close search dialog"').classes('min-w-[44px] min-h-[44px]')
-
-            mobile_input = ui.input(placeholder='Book title, author, topic...') \
-                .props('rounded outlined autofocus prepend-icon=search') \
-                .classes('w-full text-base')
-
-            async def _submit_mobile_search():
-                await handle_search(mobile_input)
-                search_dialog.close()
-
-            mobile_input.on('keydown.enter', _submit_mobile_search)
-
-            with ui.row().classes('w-full justify-end mt-4 gap-2'):
-                ui.button('Cancel', on_click=search_dialog.close).props('flat rounded-xl color=grey size=sm font-bold')
-                ui.button('Search', on_click=_submit_mobile_search) \
-                    .props('unelevated rounded-xl color=indigo size=sm font-bold shadow-md')
-        search_dialog.open()
-
     with ui.header().classes(
         'libre-app-header bg-white/95 backdrop-blur-md border-b border-slate-200 '
         'items-center flex-nowrap px-2 sm:px-4 md:px-6 '
-        'min-h-[4rem] h-[calc(4rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] '
+        'min-h-[3.5rem] h-[calc(3.5rem+env(safe-area-inset-top,0px))] '
+        'md:min-h-[4rem] md:h-[calc(4rem+env(safe-area-inset-top,0px))] '
+        'pt-[env(safe-area-inset-top,0px)] '
         'fixed top-0 w-full z-40 select-none shadow-sm'
     ).props('elevated=False'):
 
@@ -87,7 +39,7 @@ def header(drawer_reference=None):
         with ui.row().classes('items-center gap-1 sm:gap-2 shrink-0 min-w-0 flex-nowrap'):
             if drawer_reference:
                 ui.button(icon='menu', on_click=drawer_reference.toggle) \
-                    .props('flat round dense color=grey-8 size=md aria-label="Open Navigation Menu"') \
+                    .props('id="libre-menu-trigger" flat round dense color=grey-8 size=md aria-label="Open Navigation Menu" data-testid="header-menu-btn"') \
                     .classes('min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 rounded-full transition-colors shrink-0') \
                     .tooltip('Toggle Sidebar')
 
@@ -98,28 +50,19 @@ def header(drawer_reference=None):
 
         ui.space()
 
-        # 2. CENTER: DESKTOP SEARCH INPUT
-        with ui.row().classes('hidden md:flex flex-grow max-w-xl mx-4'):
-            search_input = ui.input(placeholder='Search books, authors, or topics... (Press / or Ctrl+K)') \
-                .props('id=global-header-search rounded outlined dense prepend-icon=search bg-color=slate-50 aria-label="Search library catalog"') \
-                .classes('w-full transition-all focus-within:shadow-md focus-within:bg-white text-sm')
-            search_input.on('keydown.enter', handle_search)
-
-        ui.space()
-
-        # 3. RIGHT: MOBILE SEARCH, THEME TOGGLE, NOTIFICATIONS, SHORTCUTS, TARS AI & USER PROFILE
+        # 2. RIGHT: HANDHELD = ACCOUNT; DESKTOP (md+) = TARS, THEME, NOTIFICATIONS, SHORTCUTS, ACCOUNT
         with ui.row().classes('items-center gap-0.5 sm:gap-1.5 shrink-0 flex-nowrap'):
             with ui.button(on_click=lambda: ui.navigate.to('/chat')) \
                 .props('flat round dense color=grey-7 size=md data-libre-nav="/chat" aria-label="Ask TARS AI Librarian"') \
                 .tooltip('Ask TARS AI Librarian') \
-                .classes('hidden sm:inline-flex min-w-[44px] min-h-[44px] p-1'):
+                .classes('libre-md-up inline-flex min-w-[44px] min-h-[44px] p-1'):
                 ui.image('/static/tars_icon.svg').classes('w-5 h-5 object-contain').props('no-spinner alt=""')
 
-            # Theme toggle (D4 + Phase 10 dark mode)
+            # Theme toggle (desktop header; consolidated inside Account menu below 768px)
             theme_icon = 'light_mode' if get_theme_mode() == 'dark' else 'dark_mode'
             theme_btn = ui.button(icon=theme_icon) \
-                .props('flat round dense color=grey-7 size=md aria-label="Toggle dark mode"') \
-                .classes('min-w-[44px] min-h-[44px]')
+                .props('flat round dense color=grey-7 size=md aria-label="Toggle dark mode" data-testid="header-theme-btn"') \
+                .classes('libre-md-up inline-flex min-w-[44px] min-h-[44px]')
             theme_btn.tooltip('Toggle Light / Dark Theme')
 
             def _on_toggle_theme():
@@ -129,11 +72,12 @@ def header(drawer_reference=None):
 
             theme_btn.on_click(_on_toggle_theme)
 
-            # In-app notifications popover (Phase 10: due loans & requisition updates)
+            # In-app notifications popover (desktop header; consolidated inside Account menu below 768px)
             notif_btn = ui.button(icon='notifications') \
-                .props('flat round dense color=grey-7 size=md aria-label="View library notifications"') \
-                .classes('min-w-[44px] min-h-[44px] relative')
+                .props('flat round dense color=grey-7 size=md aria-label="View library notifications" data-testid="header-notif-btn"') \
+                .classes('libre-md-up inline-flex min-w-[44px] min-h-[44px] relative')
             notif_btn.tooltip('Notifications')
+            notif_state = {'count': 0}
             with notif_btn:
                 notif_badge = ui.badge('', color='red').props('floating rounded').classes('hidden')
                 with ui.menu().props('anchor="bottom right" self="top right" transition-show="jump-down" transition-hide="jump-up" transition-duration="160"').classes(
@@ -167,6 +111,7 @@ def header(drawer_reference=None):
                                 items.append((f'Overdue: {title}', 'Return or renew soon', '/books', 'text-red-600'))
                             elif days_left <= 3:
                                 items.append((f'Due in {max(0, days_left)}d: {title}', 'Open to renew loan', '/books', 'text-amber-600'))
+                    notif_state['count'] = len(items)
                     notif_list.clear()
                     with notif_list:
                         if not items:
@@ -188,11 +133,13 @@ def header(drawer_reference=None):
             ui.button(icon='keyboard', on_click=lambda: ui.run_javascript('window.LibreAccessibility && window.LibreAccessibility.showHelp()')) \
                 .props('flat round dense color=grey-7 size=md aria-label="Keyboard shortcuts"') \
                 .tooltip('Keyboard Shortcuts (?)') \
-                .classes('hidden sm:inline-flex min-w-[44px] min-h-[44px]')
+                .classes('libre-md-up inline-flex min-w-[44px] min-h-[44px]')
 
-            ui.button(icon='search', on_click=open_mobile_search) \
-                .props('flat round dense color=grey-7 size=md aria-label="Open library search"') \
-                .classes('md:hidden min-w-[44px] min-h-[44px]')
+            # Quick-access Account & Security Center button (accessible on all screen sizes)
+            ui.button(icon='manage_accounts', on_click=open_account_center_dialog) \
+                .props('flat round dense color=grey-7 size=md aria-label="Account and security settings" data-testid="header-account-center-btn"') \
+                .tooltip('Account & Security') \
+                .classes('inline-flex min-w-[44px] min-h-[44px] hover:bg-slate-100 rounded-full transition-colors')
 
             user_name = app.storage.user.get('username') or 'Account'
             full_name = app.storage.user.get('name') or user_name
@@ -224,7 +171,7 @@ def header(drawer_reference=None):
             @ui.refreshable
             def render_navbar_avatar():
                 avatar_url = app.storage.user.get('avatar_url')
-                with ui.button().props('flat round dense no-caps size=md aria-label="Open account menu"').classes('p-0.5 ml-0.5 sm:ml-1 relative group min-w-[44px] min-h-[44px] active:scale-[0.96] transition-transform duration-100'):
+                with ui.button().props('flat round dense no-caps size=md aria-label="Open account menu" data-testid="header-account-btn"').classes('p-0.5 ml-0.5 sm:ml-1 relative group min-w-[44px] min-h-[44px] active:scale-[0.96] transition-transform duration-100'):
                     # 1. Profile Photo Wrapper with fallback initials
                     with ui.element('div').classes(
                         'relative w-8 h-8 rounded-full border border-slate-200 shadow-xs '
@@ -267,11 +214,43 @@ def header(drawer_reference=None):
                                 ui.label(user_role.upper()).classes('text-xs font-bold text-indigo-600 uppercase tracking-wider')
 
                         with ui.menu_item(on_click=lambda: ui.navigate.to('/profile')).props('data-libre-nav="/profile"').classes(
-                            'rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100'
+                            'rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100 min-h-[44px]'
                         ):
                             with ui.row().classes('items-center gap-2.5'):
                                 ui.icon('person', size='18px').classes('text-indigo-600')
                                 ui.label('Account Profile').classes('text-xs font-semibold text-slate-800')
+
+                        with ui.menu_item(on_click=open_account_center_dialog).props('data-testid="account-menu-security"').classes(
+                            'rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100 min-h-[44px]'
+                        ):
+                            with ui.row().classes('items-center gap-2.5'):
+                                ui.icon('security', size='18px').classes('text-indigo-600')
+                                ui.label('Account Security & Sessions').classes('text-xs font-semibold text-slate-800')
+
+                        # Handheld-consolidated controls (Theme & Notifications inside Account below 768px)
+                        with ui.menu_item(on_click=_on_toggle_theme).props('data-testid="account-menu-theme"').classes(
+                            'libre-md-down rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100 min-h-[44px]'
+                        ):
+                            with ui.row().classes('items-center gap-2.5'):
+                                ui.icon('dark_mode' if get_theme_mode() != 'dark' else 'light_mode', size='18px').classes('text-slate-600')
+                                ui.label('Switch Light / Dark Theme').classes('text-xs font-semibold text-slate-800')
+
+                        def _open_mobile_notifications():
+                            msg = (
+                                f"You have {notif_state['count']} loan alert(s). Opening your catalog..."
+                                if notif_state['count']
+                                else 'All caught up — no urgent loans or alerts.'
+                            )
+                            ui.notify(msg, type='info')
+                            if notif_state['count']:
+                                ui.navigate.to('/books')
+
+                        with ui.menu_item(on_click=_open_mobile_notifications).props('data-testid="account-menu-notifs"').classes(
+                            'libre-md-down rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100 min-h-[44px]'
+                        ):
+                            with ui.row().classes('items-center gap-2.5'):
+                                ui.icon('notifications', size='18px').classes('text-slate-600')
+                                ui.label('Notifications').classes('text-xs font-semibold text-slate-800')
 
                         ui.separator().classes('my-1')
                         def sign_out():

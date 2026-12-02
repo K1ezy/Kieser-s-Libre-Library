@@ -428,31 +428,15 @@ class BookReader:
                     frame.contentWindow.postMessage({ type: 'READER_NAVIGATE', action: action }, '*');
                     return true;
                 }
-                const btn = document.getElementById(delta > 0 ? 'reader-next-btn' : 'reader-prev-btn');
-                if (btn) {
-                    btn.click();
-                    return true;
-                }
                 return false;
             };
 
             if (window.__libreReaderBridgeInstalled) return;
             window.__libreReaderBridgeInstalled = true;
 
-            // Listen for authoritative reader progress & theme events from iframe (EPUB or PDF)
+            // Listen for authoritative reader theme events from iframe (EPUB or PDF)
             window.addEventListener('message', function(event) {
                 if (!event.data) return;
-                if (event.data.type === 'LIBRE_READER_PROGRESS' || event.data.type === 'READER_PROGRESS_UPDATE') {
-                    const page = event.data.current_page;
-                    const total = event.data.total_pages;
-                    const pct = Math.round(Number(event.data.percentage) || 0);
-                    const hud = document.getElementById('reader-hud-text');
-                    if (hud && page && total) {
-                        hud.innerText = window.innerWidth < 640
-                            ? `${page} / ${total}`
-                            : `Page ${page} of ${total} (${pct}%)`;
-                    }
-                }
                 if (event.data.type === 'LIBRE_READER_THEME_CHANGE') {
                     const theme = event.data.theme;
                     const container = document.getElementById('reader-content-container');
@@ -654,28 +638,6 @@ class BookReader:
                         .props('flat round dense color=indigo size=md data-libre-nav="/books" aria-label="Back to Library"') \
                         .tooltip('Back to Library').classes('min-w-[44px] min-h-[44px] shrink-0')
                     ui.label(self.file_name or 'Reading Mode').classes('hidden sm:inline font-bold text-xs sm:text-sm text-slate-900 truncate sm:max-w-xs md:max-w-md min-w-0')
-
-                # Center: Live Reading Position HUD & Stepper Controls
-                with ui.row().classes('items-center justify-center gap-0.5 sm:gap-1.5 bg-slate-50 border border-slate-200 px-1 sm:px-2.5 py-0.5 sm:py-1 rounded-xl shadow-2xs shrink-0 flex-nowrap'):
-                    prev_btn = ui.button(
-                        icon='chevron_left',
-                        on_click=(None if self.file_type in ('pdf', 'epub') else (lambda: self.step_page(-1))),
-                    ).props('id=reader-prev-btn flat round dense size=sm color=indigo aria-label="Previous Page"').tooltip('Previous Page').classes('shrink-0')
-                    if self.file_type in ('pdf', 'epub'):
-                        prev_btn.on('click', js_handler='(e) => { e.stopPropagation(); window.__libreReaderStep && window.__libreReaderStep(-1); window.__libreFocusReader && window.__libreFocusReader(); }')
-
-                    self.hud_label = ui.label(
-                        f"{self.current_page} / {self.total_pages}"
-                    ).props('id=reader-hud-text').classes(
-                        'text-xs font-bold text-slate-700 whitespace-nowrap sm:min-w-[120px] text-center font-mono inline-block px-1'
-                    )
-
-                    next_btn = ui.button(
-                        icon='chevron_right',
-                        on_click=(None if self.file_type in ('pdf', 'epub') else (lambda: self.step_page(1))),
-                    ).props('id=reader-next-btn flat round dense size=sm color=indigo aria-label="Next Page"').tooltip('Next Page').classes('shrink-0')
-                    if self.file_type in ('pdf', 'epub'):
-                        next_btn.on('click', js_handler='(e) => { e.stopPropagation(); window.__libreReaderStep && window.__libreReaderStep(1); window.__libreFocusReader && window.__libreFocusReader(); }')
 
                 # Right: Actions grouped (compact overflow menu on <md to guarantee zero overlap on 320px+ phones)
                 with ui.row().classes('items-center gap-1 sm:gap-1.5 shrink-0 flex-nowrap'):

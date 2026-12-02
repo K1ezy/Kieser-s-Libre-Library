@@ -169,10 +169,10 @@ class SummarizerTool:
             ui.notify(f"Error saving: {ex}", type='negative')
 
     def open_in_planner(self):
-        """Opens study planner with pre-selected document."""
+        """Opens the Flashcard study page with the selected document preselected."""
         if self.selected_book_id:
             app.storage.user['planner_book_id'] = self.selected_book_id
-        ui.navigate.to('/planner')
+        ui.navigate.to('/planner/flashcards')
 
     def open_in_chat(self):
         """Opens TARS chat scoped to current book."""

@@ -58,8 +58,8 @@ AUTH_NAVIGATION_SCRIPT = r'''<script>
     })();
 </script>'''
 _PAGE_PATHS = {
-    '/', '/books', '/profile', '/planner', '/upload', '/chat',
-    '/summarizer', '/attendance', '/requisitions', '/analytics',
+    '/', '/books', '/profile', '/planner', '/planner/multiple-choice', '/planner/flashcards',
+    '/upload', '/chat', '/summarizer', '/attendance', '/requisitions', '/analytics',
     '/librarian', '/admin',
 }
 

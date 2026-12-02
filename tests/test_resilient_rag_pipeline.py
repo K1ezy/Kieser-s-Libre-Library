@@ -20,7 +20,7 @@ class TestResilientRAGPipeline(unittest.TestCase):
     def test_smart_ocr_blank_page_skip(self):
         """Pages with <20 chars and no images should never call OCR."""
         mock_page = MagicMock()
-        mock_page.get_text.return_value = ""  # blank page
+        mock_page.get_text.return_value = []  # blank page
         mock_page.get_images.return_value = []  # no images!
 
         mock_doc = MagicMock()
@@ -46,7 +46,7 @@ class TestResilientRAGPipeline(unittest.TestCase):
         mock_pages = []
         for _i in range(10):
             p = MagicMock()
-            p.get_text.return_value = ""  # low text
+            p.get_text.return_value = []  # low text
             p.get_images.return_value = ["img_ref"]  # has image
             mock_pages.append(p)
 
@@ -74,7 +74,7 @@ class TestResilientRAGPipeline(unittest.TestCase):
         mock_pages = []
         for i in range(25):
             p = MagicMock()
-            p.get_text.return_value = f"This is digital text for page number {i+1} with sufficient length."
+            p.get_text.return_value = [(0, 0, 100, 20, f"This is digital text for page {i+1}.", 0, 0)]
             p.get_images.return_value = []
             mock_pages.append(p)
 

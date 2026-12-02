@@ -210,10 +210,11 @@ graph TD
 * **High-Contrast Terminal Action**: Accessible `Open Gate Terminal` action button adhering to WCAG AA color contrast standards.
 * **OPDS 1.2 Syndication Control**: Inline catalog feed URL display (`/opds/v1.2/catalog.xml`) with 1-click copy action and toast confirmation.
 
-### 9.  Study Planner & 3D Interactive Flashcards ([`/planner`](ui/pages/planner.py))
-* **Automated Deck Synthesis**: LLM analyzes uploaded lecture notes or textbooks to generate active recall decks in 15 seconds.
-* **3D Perspective Flip**: Responsive cards with 3D animation (`perspective: 1000px`), question front-face, and answer back-face.
-* **Keyboard & Touch Ergonomics**: Full navigation with Left/Right arrows and Spacebar flip.
+### 9.  Study Planner, Multiple Choice Q&A & 3D Flashcards ([`/planner`](ui/pages/planner.py))
+* **Two Dedicated Study Pages**: `/planner` displays prominent **Multiple Choice Q&A** (`/planner/multiple-choice`) and **Flashcard** (`/planner/flashcards`) entry cards above the topic list, even with zero topics. Students can start by choosing a library book or uploading a file, then choose or create a topic when saving; existing topic cards link directly to each mode via `?topic=<id>` with ownership checks.
+* **Offline Multiple Choice Q&A**: Generates 1 to 30 deterministic multiple-choice questions (default 10, three choices with one correct answer) from the full document candidate pool using shared structured extraction and same-lesson distractors. Saves quizzes atomically alongside flashcards on each topic, shuffles choices per attempt, grades server-side with immediate source-backed feedback (excerpt and page/slide/section location), and supports missed-question review and clean retries.
+* **Offline Flashcard Generation**: Builds definition and fill-in-the-blank cards from across a textbook or upload without an LLM, with 3D perspective flip (`perspective: 1200px`), source location, coverage reporting, and Summarizer document handoff directly to `/planner/flashcards`.
+* **Keyboard & Touch Ergonomics**: Scoped keyboard navigation (Left/Right arrows and Spacebar flip for flashcards; radio-group arrow/Space selection, focus management, and live status announcements for quizzes).
 
 ### 10. 📑 AI Document Summarizer ([`/summarizer`](ui/pages/summarizer.py))
 * **4 Pedagogical Modes**:
@@ -473,7 +474,7 @@ Libre-Library/
 │   ├── test_enhanced_rag.py         # Hybrid BM25, RRF score blending & CrossEncoder reranker tests
 │   ├── test_fast_chunker_and_indexer.py # Fast signature O(1), parallel PyMuPDF & background indexer tests
 │   ├── test_keyboard_accessibility.py # HCI accessibility & navigation shortcut tests
-│   ├── test_planner_optimization.py # Planner deck generation & multi-format flashcard parser tests
+│   ├── test_planner_optimization.py # Offline planner deck generation tests
 │   ├── test_profile_media_rbac.py   # Media upload validation, sanitization & RBAC tests
 │   ├── test_rag.py                  # ChromaDB vector indexing & scoped retrieval tests
 │   ├── test_rbac_and_operations.py  # Centralized RBAC circulation policy & institutional form tests
