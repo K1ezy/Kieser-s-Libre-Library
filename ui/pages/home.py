@@ -3,6 +3,8 @@ from components.sidebar import sidebar
 from components.header import header
 from components.pull_to_refresh import pull_to_refresh
 from components.book_card import book_card, has_disk_cover, get_format_color
+from components.book_details import open_cover_dialog
+from core.auth.jwt_handler import get_current_user_role
 from core.database.mongo_manager import mongo_db
 from datetime import datetime
 from typing import Any, Dict
@@ -53,9 +55,6 @@ def continue_reading_card(book_prog: Dict[str, Any]):
     b_id = str(book_prog.get('id') or book_prog.get('book_id') or book_prog.get('_id') or '')
     b_title = book_prog.get('title', 'Untitled')
     b_author = book_prog.get('display_author') or 'Unknown'
-    b_pct = min(100, max(0, round(float(book_prog.get('progress_percent', 0)))))
-    b_cur = book_prog.get('current_page', 1)
-    b_tot = max(1, book_prog.get('total_pages', 1))
     cover_url = get_reading_cover_url(book_prog)
     file_type = str(book_prog.get('file_type', 'EPUB')).upper()
     txt_col, bg_col = get_format_color(file_type)
@@ -65,33 +64,30 @@ def continue_reading_card(book_prog: Dict[str, Any]):
         'hover:shadow-md hover:border-indigo-300 transition-all flex flex-col justify-between gap-3 sm:gap-4'
     ):
         with ui.row().classes('items-stretch gap-4 sm:gap-5 w-full'):
-            # Book Cover Thumbnail (Enlarged 2:3 aspect ratio with format tag and hover zoom)
+            # Book Cover Thumbnail (Click to preview full-size cover image only)
             with ui.element('div').classes(
                 'w-24 sm:w-28 md:w-32 lg:w-36 xl:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-slate-100 '
                 'relative shrink-0 border border-slate-200/70 shadow-xs cursor-pointer group'
-            ).style('aspect-ratio: 2/3;').on('click', lambda id=b_id: ui.navigate.to(f"/read/{id}")):
+            ).style('aspect-ratio: 2/3;').on(
+                'click', lambda t=b_title, c=cover_url: open_cover_dialog(t, c, image_only=True)
+            ):
                 ui.image(cover_url).classes('w-full h-full object-cover group-hover:scale-105 transition-transform duration-300')
+                with ui.element('div').classes(
+                    'absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 '
+                    'flex flex-col items-center justify-center gap-1 text-white backdrop-blur-[2px]'
+                ):
+                    ui.icon('zoom_in', size='1.75rem')
+                    ui.label('Preview Cover').classes('text-xs font-bold tracking-wider uppercase drop-shadow')
                 with ui.element('div').classes(
                     f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded text-xs font-black border shadow-xs {txt_col} {bg_col}'
                 ):
                     ui.label(file_type)
+                ui.tooltip('Click to preview full-size cover')
 
-            # Metadata & Location Tracking
-            with ui.column().classes('gap-2 flex-1 min-w-0 justify-between self-stretch py-0.5'):
-                with ui.column().classes('gap-1 w-full'):
-                    ui.label(b_title).classes('font-bold text-sm sm:text-base md:text-lg text-slate-900 leading-snug line-clamp-2')
-                    ui.label(f"by {b_author}").classes('text-xs sm:text-sm text-slate-500 truncate')
-
-                with ui.column().classes('gap-2 w-full mt-auto'):
-                    # Progress indicator & Page count
-                    with ui.row().classes('items-center justify-between gap-2 w-full'):
-                        with ui.element('span').classes('text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 sm:px-2.5 py-0.5 rounded-md'):
-                            ui.label(f"{b_pct}% read")
-                        ui.label(f"Page {b_cur} of {b_tot}").classes('text-xs text-slate-500 font-medium')
-
-                    # Linear progress bar
-                    with ui.element('div').classes('w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200/60'):
-                        ui.element('div').classes('bg-gradient-to-r from-indigo-500 to-indigo-600 h-full rounded-full transition-all duration-300').style(f'width: {b_pct}%')
+            # Book Title & Author
+            with ui.column().classes('gap-1 flex-1 min-w-0 justify-center self-stretch py-0.5'):
+                ui.label(b_title).classes('font-bold text-sm sm:text-base md:text-lg text-slate-900 leading-snug line-clamp-2')
+                ui.label(f"by {b_author}").classes('text-xs sm:text-sm text-slate-500 truncate')
 
         # Action Buttons
         with ui.row().classes('w-full justify-end items-center gap-2 pt-2.5 border-t border-slate-100'):
@@ -111,6 +107,7 @@ async def home_page():
     import asyncio
     uid = app.storage.user.get('user_id') or app.storage.user.get('token')
     user_name = app.storage.user.get('username') or app.storage.user.get('name') or ''
+    is_admin = get_current_user_role() == 'admin'
     total_books, recent_books = 0, []
     active_reading_items = []
 
@@ -163,11 +160,12 @@ async def home_page():
                     ui.label(f"{greeting_str}!").classes('text-lg sm:text-2xl md:text-3xl font-black text-white tracking-tight leading-tight break-words')
                     ui.label('Welcome to your personal learning & reading workspace.').classes('text-xs sm:text-sm text-slate-300 font-medium')
 
-            # Catalog Stats
-            with ui.element('div').classes('flex items-center gap-2 shrink-0'):
-                ui.link(f"{total_books} Books Cataloged", '/books').classes(
-                    'no-underline text-xs font-bold px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors'
-                )
+            # Catalog Stats (Admin-only)
+            if is_admin:
+                with ui.element('div').classes('flex items-center gap-2 shrink-0'):
+                    ui.link(f"{total_books} Books Cataloged", '/books').classes(
+                        'no-underline text-xs font-bold px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors'
+                    )
 
         # 2. Continue Reading (Primary Hero Focus)
         with ui.column().classes('w-full mb-6 sm:mb-8'):

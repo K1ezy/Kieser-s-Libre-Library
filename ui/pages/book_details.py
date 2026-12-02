@@ -143,6 +143,9 @@ class BookDetailsPage:
         self.refresh_ui()
 
     async def generate_ai_synopsis(self, title: str, author_name: str, file_type: str):
+        if get_current_user_role() not in ('admin', 'librarian'):
+            ui.notify("Librarian or Administrator privileges required to generate AI synopses.", type='warning')
+            return
         spinner_dialog = ui.dialog()
         with spinner_dialog, ui.card().classes('p-6 items-center gap-3 bg-white rounded-3xl shadow-2xl border border-slate-200 text-center'):
             ui.spinner('dots', size='3rem', color='indigo')
@@ -332,11 +335,12 @@ class BookDetailsPage:
                                         ui.icon('unfold_more', size='12px')
                                         ui.label('Scrollable')
 
-                            ui.button(
-                                'Regenerate with AI' if has_real_synopsis else '✨ Generate with AI',
-                                icon='auto_awesome',
-                                on_click=lambda: self.generate_ai_synopsis(title, author_name, file_type)
-                            ).props('flat dense size=sm color=indigo').classes('font-bold hover:bg-indigo-50 rounded-lg px-2')
+                            if can_manage_catalog:
+                                ui.button(
+                                    'Regenerate with AI' if has_real_synopsis else '✨ Generate with AI',
+                                    icon='auto_awesome',
+                                    on_click=lambda: self.generate_ai_synopsis(title, author_name, file_type)
+                                ).props('flat dense size=sm color=indigo').classes('font-bold hover:bg-indigo-50 rounded-lg px-2')
 
                         if has_real_synopsis:
                             with ui.card().classes('w-full p-4 sm:p-6 bg-slate-50/70 rounded-2xl border border-slate-200 shadow-xs relative overflow-hidden'):
@@ -346,12 +350,17 @@ class BookDetailsPage:
                             with ui.card().classes('w-full p-5 sm:p-6 bg-gradient-to-r from-indigo-50/60 to-purple-50/40 rounded-2xl border border-dashed border-indigo-200 flex flex-col sm:flex-row items-center justify-between gap-4'):
                                 with ui.row().classes('items-center gap-3.5'):
                                     with ui.element('div').classes('p-3 rounded-2xl bg-indigo-100 text-indigo-700 shadow-sm shrink-0'):
-                                        ui.icon('auto_awesome', size='24px')
+                                        ui.icon('auto_awesome' if can_manage_catalog else 'subject', size='24px')
                                     with ui.column().classes('gap-0.5'):
                                         ui.label('No synopsis available for this document').classes('font-bold text-slate-800 text-sm')
-                                        ui.label('Libre-Library can extract content and generate a comprehensive overview.').classes('text-xs text-slate-500')
-                                ui.button('✨ Generate Synopsis with AI', on_click=lambda: self.generate_ai_synopsis(title, author_name, file_type))\
-                                    .props('unelevated rounded-xl size=sm color=indigo font-bold').classes('shadow-md shadow-indigo-100 shrink-0')
+                                        ui.label(
+                                            'Libre-Library can extract content and generate a comprehensive overview.'
+                                            if can_manage_catalog
+                                            else 'A librarian has not added a synopsis for this document yet.'
+                                        ).classes('text-xs text-slate-500')
+                                if can_manage_catalog:
+                                    ui.button('✨ Generate Synopsis with AI', on_click=lambda: self.generate_ai_synopsis(title, author_name, file_type))\
+                                        .props('unelevated rounded-xl size=sm color=indigo font-bold').classes('shadow-md shadow-indigo-100 shrink-0')
 
                     ui.separator().classes('opacity-40 my-1')
 

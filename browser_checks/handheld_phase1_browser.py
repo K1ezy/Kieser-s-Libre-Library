@@ -93,27 +93,29 @@ def check_viewport(browser, url: str, width: int, height: int) -> None:
         else:
             assert metrics['themeVisible'] and metrics['notifVisible'], (width, height, metrics)
 
-        # On 360x800 phone, verify drawer sizing + focus restoration, Account menu items, Account Center dialog, and bounded confirmation dialog
+        # On 360x800 phone, verify drawer sizing + focus restoration, Account menu items, Accessibility modal, and bounded confirmation dialog
         if width == 360 and height == 800:
-            # 1. Account menu contains consolidated Theme, Notifications, and Security link
+            # 1. No extra standalone accessibility/security icons in the top bar
+            assert page.locator('[data-testid="header-account-center-btn"]').count() == 0
+            assert page.locator('[data-testid="header-accessibility-btn"]').count() == 0
+
+            # 1b. Account menu contains Accessibility (below Account Profile), Theme, Notifications — no duplicate Security item
             page.locator('[data-testid="header-account-btn"]').click()
             page.locator('[data-testid="account-menu-theme"]').wait_for(state='visible', timeout=3000)
             page.locator('[data-testid="account-menu-notifs"]').wait_for(state='visible', timeout=3000)
-            page.locator('[data-testid="account-menu-security"]').wait_for(state='visible', timeout=3000)
-            page.keyboard.press('Escape')
+            page.locator('[data-testid="account-menu-accessibility"]').wait_for(state='visible', timeout=3000)
+            assert page.locator('[data-testid="account-menu-security"]').count() == 0
 
-            # 1b. Dedicated Account & Security Center button opens dialog with Change Password & Sign out of all devices
-            center_btn = page.locator('[data-testid="header-account-center-btn"]')
-            center_box = center_btn.bounding_box()
-            assert center_box and center_box['width'] >= 44 and center_box['height'] >= 44, center_box
-            center_btn.click()
+            # 1c. Clicking Accessibility opens unified dialog with Keyboard Shortcuts, Theme, Change Password, Sign out of all devices
+            page.locator('[data-testid="account-menu-accessibility"]').click()
             center_dlg = page.locator('[data-testid="account-center-dialog"]')
             center_dlg.wait_for(state='visible', timeout=5000)
+            assert center_dlg.locator('[data-testid="a11y-dialog-shortcuts-btn"]').is_visible()
+            assert center_dlg.locator('[data-testid="a11y-dialog-theme-btn"]').is_visible()
             assert center_dlg.get_by_text('Change Password', exact=True).is_visible()
             assert center_dlg.locator('[data-testid="account-update-password-btn"]').is_visible()
             assert center_dlg.locator('[data-testid="account-signout-all-btn"]').is_visible()
-            assert center_dlg.locator('[data-testid="account-center-profile-btn"]').is_visible()
-            center_dlg.get_by_role('button', name='Close Account and Security dialog').click()
+            center_dlg.get_by_role('button', name='Close Accessibility dialog').click()
             center_dlg.wait_for(state='hidden', timeout=5000)
 
             # 2. Short dialog stays bounded & centered (not 100dvh full-screen!)

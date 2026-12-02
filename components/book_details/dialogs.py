@@ -6,20 +6,29 @@ from core.services.book_details_service import book_details_service
 from core.database.mongo_manager import mongo_db
 
 
-def open_cover_dialog(title: str, cover_url: str):
-    """Cover zoom lightbox preview modal."""
-    with ui.dialog() as cover_dialog, ui.card().classes(
-        'p-4 sm:p-5 bg-white/95 backdrop-blur-md rounded-3xl max-w-lg w-full items-center shadow-2xl border border-slate-200'
-    ):
-        with ui.row().classes('w-full justify-between items-center px-1 pb-3 border-b border-slate-100'):
-            with ui.column().classes('gap-0 max-w-[80%]'):
-                ui.label(title).classes('font-bold text-slate-800 text-sm sm:text-base truncate')
-                ui.label('Front Page Cover Preview').classes('text-xs text-indigo-600 font-semibold')
-            ui.button(icon='close', on_click=cover_dialog.close).props('flat round dense size=sm color=grey aria-label="Close"')
-        with ui.element('div').classes('w-full max-h-[72vh] flex items-center justify-center overflow-hidden rounded-2xl my-3 bg-slate-50 border border-slate-100 shadow-inner'):
-            ui.image(cover_url).classes('max-h-[70vh] object-contain rounded-xl shadow-md')
-        with ui.row().classes('w-full justify-end pt-1'):
-            ui.button('Close', on_click=cover_dialog.close).props('unelevated rounded-xl size=sm color=indigo font-bold')
+def open_cover_dialog(title: str, cover_url: str, *, image_only: bool = False):
+    """Cover zoom lightbox preview modal (click outside backdrop or press Esc to close)."""
+    with ui.dialog() as cover_dialog:
+        if image_only:
+            with ui.element('div').classes(
+                'p-0 bg-transparent shadow-none flex items-center justify-center'
+            ):
+                img = ui.element('img').classes(
+                    'block max-h-[85dvh] max-w-[88vw] w-auto h-auto object-contain rounded-2xl shadow-2xl select-none'
+                )
+                img._props['src'] = cover_url
+                img._props['alt'] = title
+        else:
+            with ui.card().classes(
+                'p-4 sm:p-5 bg-white/95 backdrop-blur-md rounded-3xl max-w-lg w-full items-center shadow-2xl border border-slate-200'
+            ):
+                with ui.column().classes('w-full gap-0 px-1 pb-3 border-b border-slate-100'):
+                    ui.label(title).classes('font-bold text-slate-800 text-sm sm:text-base truncate w-full')
+                    ui.label('Front Page Cover Preview').classes('text-xs text-indigo-600 font-semibold')
+                with ui.element('div').classes('w-full max-h-[76vh] flex items-center justify-center overflow-hidden rounded-2xl mt-3 bg-slate-50 border border-slate-100 shadow-inner'):
+                    ui.image(cover_url).props(f'fit=contain no-native-menu alt="{title}"').classes(
+                        'max-h-[74vh] object-contain rounded-xl shadow-md'
+                    )
     cover_dialog.open()
 
 

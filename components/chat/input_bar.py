@@ -77,11 +77,6 @@ class ChatInputBar:
                             .props('round color=red size=md shadow-md aria-label="Stop generating"')
                         self.stop_btn.set_visibility(False)
 
-                with ui.row().classes('w-full justify-center items-center pt-0.5 px-2'):
-                    ui.label("🔒 100% Local & Private • Scoped ChromaDB Vector RAG • Multi-Engine AI").classes(
-                        'text-xs sm:text-xs text-slate-600 font-medium text-center truncate max-w-full'
-                    )
-
         return container
 
     def set_generating_state(self, is_generating: bool):

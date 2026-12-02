@@ -50,7 +50,7 @@ def header(drawer_reference=None):
 
         ui.space()
 
-        # 2. RIGHT: HANDHELD = ACCOUNT; DESKTOP (md+) = TARS, THEME, NOTIFICATIONS, SHORTCUTS, ACCOUNT
+        # 2. RIGHT: HANDHELD = ACCOUNT; DESKTOP (md+) = TARS, THEME, NOTIFICATIONS, ACCOUNT
         with ui.row().classes('items-center gap-0.5 sm:gap-1.5 shrink-0 flex-nowrap'):
             with ui.button(on_click=lambda: ui.navigate.to('/chat')) \
                 .props('flat round dense color=grey-7 size=md data-libre-nav="/chat" aria-label="Ask TARS AI Librarian"') \
@@ -129,17 +129,6 @@ def header(drawer_reference=None):
                     logger.debug("Notification loader skipped: %s", exc)
 
             ui.timer(0.3, _load_notifications, once=True)
-
-            ui.button(icon='keyboard', on_click=lambda: ui.run_javascript('window.LibreAccessibility && window.LibreAccessibility.showHelp()')) \
-                .props('flat round dense color=grey-7 size=md aria-label="Keyboard shortcuts"') \
-                .tooltip('Keyboard Shortcuts (?)') \
-                .classes('libre-md-up inline-flex min-w-[44px] min-h-[44px]')
-
-            # Quick-access Account & Security Center button (accessible on all screen sizes)
-            ui.button(icon='manage_accounts', on_click=open_account_center_dialog) \
-                .props('flat round dense color=grey-7 size=md aria-label="Account and security settings" data-testid="header-account-center-btn"') \
-                .tooltip('Account & Security') \
-                .classes('inline-flex min-w-[44px] min-h-[44px] hover:bg-slate-100 rounded-full transition-colors')
 
             user_name = app.storage.user.get('username') or 'Account'
             full_name = app.storage.user.get('name') or user_name
@@ -220,12 +209,12 @@ def header(drawer_reference=None):
                                 ui.icon('person', size='18px').classes('text-indigo-600')
                                 ui.label('Account Profile').classes('text-xs font-semibold text-slate-800')
 
-                        with ui.menu_item(on_click=open_account_center_dialog).props('data-testid="account-menu-security"').classes(
+                        with ui.menu_item(on_click=open_account_center_dialog).props('data-testid="account-menu-accessibility"').classes(
                             'rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100 min-h-[44px]'
                         ):
                             with ui.row().classes('items-center gap-2.5'):
-                                ui.icon('security', size='18px').classes('text-indigo-600')
-                                ui.label('Account Security & Sessions').classes('text-xs font-semibold text-slate-800')
+                                ui.icon('accessibility_new', size='18px').classes('text-indigo-600')
+                                ui.label('Accessibility').classes('text-xs font-semibold text-slate-800')
 
                         # Handheld-consolidated controls (Theme & Notifications inside Account below 768px)
                         with ui.menu_item(on_click=_on_toggle_theme).props('data-testid="account-menu-theme"').classes(
