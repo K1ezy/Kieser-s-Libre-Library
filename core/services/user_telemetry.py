@@ -1,10 +1,21 @@
+import base64
 import datetime
+import json
 import math
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Optional, List, Dict
 from nicegui import ui
+
+from core.services.telemetry_store import (
+    configure_connection,
+    ensure_daily_backup,
+    ensure_durable_schema,
+    export_user_history_dict,
+    normalize_account_key,
+)
 
 # -------------------------------------------------------------------------
 # 1. HIGH-PERFORMANCE SCOPED CSS (Zero-Overhead Tooltips & Exact Grid)
@@ -198,8 +209,12 @@ class UserTelemetryEngine:
 
     def __init__(self, db_path: Optional[str | Path] = None):
         if db_path is None:
-            base_dir = Path(__file__).resolve().parent.parent.parent
-            self.db_path = str(base_dir / 'libre_library.db')
+            env_db = os.environ.get('LIBRE_TELEMETRY_DB', '').strip()
+            if env_db:
+                self.db_path = env_db
+            else:
+                base_dir = Path(__file__).resolve().parent.parent.parent
+                self.db_path = str(base_dir / 'libre_library.db')
         else:
             self.db_path = str(db_path)
         self._ensure_schema()
@@ -208,6 +223,7 @@ class UserTelemetryEngine:
     def _connect(self):
         conn = sqlite3.connect(self.db_path, timeout=5.0)
         conn.row_factory = sqlite3.Row
+        configure_connection(conn)
         try:
             with conn:
                 yield conn
@@ -216,46 +232,8 @@ class UserTelemetryEngine:
 
     def _ensure_schema(self) -> None:
         with self._connect() as conn:
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS user_daily_telemetry (
-                    user_id TEXT NOT NULL,
-                    activity_date TEXT NOT NULL,
-                    login_count INTEGER NOT NULL DEFAULT 0,
-                    pages_read INTEGER NOT NULL DEFAULT 0,
-                    books_touched INTEGER NOT NULL DEFAULT 0,
-                    last_seen_at TEXT,
-                    PRIMARY KEY (user_id, activity_date)
-                )
-            """)
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS user_book_progress (
-                    user_id TEXT NOT NULL,
-                    book_id TEXT NOT NULL,
-                    current_page INTEGER NOT NULL DEFAULT 1,
-                    total_pages INTEGER NOT NULL DEFAULT 100,
-                    is_finished INTEGER NOT NULL DEFAULT 0,
-                    updated_at TEXT NOT NULL,
-                    PRIMARY KEY (user_id, book_id)
-                )
-            """)
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS idx_telemetry_user_date
-                ON user_daily_telemetry (user_id, activity_date)
-            """)
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS user_viewed_pages (
-                    user_id TEXT NOT NULL,
-                    book_id TEXT NOT NULL,
-                    activity_year INTEGER NOT NULL,
-                    page_number INTEGER NOT NULL,
-                    first_viewed_date TEXT NOT NULL,
-                    PRIMARY KEY (user_id, book_id, activity_year, page_number)
-                )
-            """)
-            conn.execute("""
-                CREATE INDEX IF NOT EXISTS idx_viewed_pages_user_date
-                ON user_viewed_pages (user_id, first_viewed_date)
-            """)
+            ensure_durable_schema(conn)
+        ensure_daily_backup(self.db_path)
 
     @staticmethod
     def _local_today() -> datetime.date:
@@ -263,13 +241,20 @@ class UserTelemetryEngine:
         tz_ph = datetime.timezone(datetime.timedelta(hours=8))
         return datetime.datetime.now(tz_ph).date()
 
-    def record_session_login(self, user_id: str, debounce_minutes: int = 15) -> None:
+    def record_session_login(
+        self,
+        user_id: str,
+        debounce_minutes: int = 15,
+        account_key: str = "",
+        source: str = "web",
+    ) -> None:
         """
-        Records a real web app session for `user_id` today.
-        Uses a debounce window so rapid F5 page refreshes don't artificially inflate login counts.
+        Records a real web app session for `user_id` today into both `user_daily_telemetry`
+        and the immutable `user_session_events` ledger.
         """
         if not user_id:
             return
+        acct = normalize_account_key(account_key)
         tz_ph = datetime.timezone(datetime.timedelta(hours=8))
         now = datetime.datetime.now(tz_ph)
         today_str = now.date().isoformat()
@@ -278,7 +263,7 @@ class UserTelemetryEngine:
         with self._connect() as conn:
             row = conn.execute(
                 """
-                SELECT login_count, last_seen_at
+                SELECT login_count, last_seen_at, account_key
                 FROM user_daily_telemetry
                 WHERE user_id = ? AND activity_date = ?
                 """,
@@ -288,10 +273,17 @@ class UserTelemetryEngine:
             if row is None:
                 conn.execute(
                     """
-                    INSERT INTO user_daily_telemetry (user_id, activity_date, login_count, last_seen_at)
-                    VALUES (?, ?, 1, ?)
+                    INSERT INTO user_daily_telemetry (user_id, activity_date, login_count, last_seen_at, account_key)
+                    VALUES (?, ?, 1, ?, ?)
                     """,
-                    (str(user_id), today_str, now_iso),
+                    (str(user_id), today_str, now_iso, acct),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO user_session_events (user_id, account_key, activity_date, started_at, source)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (str(user_id), acct, today_str, now_iso, source),
                 )
             else:
                 should_increment = True
@@ -303,14 +295,31 @@ class UserTelemetryEngine:
                     except ValueError:
                         pass
 
+                resolved_acct = acct or (row['account_key'] or '')
                 if should_increment:
                     conn.execute(
                         """
                         UPDATE user_daily_telemetry
-                        SET login_count = login_count + 1, last_seen_at = ?
+                        SET login_count = login_count + 1, last_seen_at = ?, account_key = ?
                         WHERE user_id = ? AND activity_date = ?
                         """,
-                        (now_iso, str(user_id), today_str),
+                        (now_iso, resolved_acct, str(user_id), today_str),
+                    )
+                    conn.execute(
+                        """
+                        INSERT INTO user_session_events (user_id, account_key, activity_date, started_at, source)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (str(user_id), resolved_acct, today_str, now_iso, source),
+                    )
+                elif acct and not row['account_key']:
+                    conn.execute(
+                        """
+                        UPDATE user_daily_telemetry
+                        SET account_key = ?
+                        WHERE user_id = ? AND activity_date = ?
+                        """,
+                        (acct, str(user_id), today_str),
                     )
 
     def record_reading_activity(
@@ -320,13 +329,15 @@ class UserTelemetryEngine:
         current_page: int,
         total_pages: int,
         viewed_pages: Optional[List[int]] = None,
+        account_key: str = "",
     ) -> None:
         """Records book progress and any reader-confirmed locations shown on screen."""
         if not user_id or not book_id:
             return
+        acct = normalize_account_key(account_key)
         tz_ph = datetime.timezone(datetime.timedelta(hours=8))
         now = datetime.datetime.now(tz_ph)
-        today = self._local_today()  # same clock as record_viewed_pages, so both paths date views alike
+        today = self._local_today()
         today_str = today.isoformat()
         total_pages = max(1, int(total_pages))
         current_page = max(0, min(int(current_page), total_pages))
@@ -347,15 +358,16 @@ class UserTelemetryEngine:
             )
             conn.execute(
                 """
-                INSERT INTO user_daily_telemetry (user_id, activity_date, login_count, pages_read, books_touched, last_seen_at)
-                VALUES (?, ?, 1, 0, 1, ?)
+                INSERT INTO user_daily_telemetry (user_id, activity_date, login_count, pages_read, books_touched, last_seen_at, account_key)
+                VALUES (?, ?, 1, 0, 1, ?, ?)
                 ON CONFLICT(user_id, activity_date) DO UPDATE SET
                     books_touched = user_daily_telemetry.books_touched + 1,
-                    last_seen_at = excluded.last_seen_at
+                    last_seen_at = excluded.last_seen_at,
+                    account_key = CASE WHEN excluded.account_key != '' THEN excluded.account_key ELSE user_daily_telemetry.account_key END
                 """,
-                (str(user_id), today_str, now.isoformat()),
+                (str(user_id), today_str, now.isoformat(), acct),
             )
-            self._insert_viewed_pages(conn, str(user_id), str(book_id), total_pages, viewed_pages, today)
+            self._insert_viewed_pages(conn, str(user_id), str(book_id), total_pages, viewed_pages, today, acct)
 
     @staticmethod
     def _insert_viewed_pages(
@@ -365,25 +377,177 @@ class UserTelemetryEngine:
         total_pages: int,
         viewed_pages: Optional[List[int]],
         viewed_date: datetime.date,
+        account_key: str = "",
     ) -> None:
         if not viewed_pages:
             return
+        acct = normalize_account_key(account_key)
         pages = {int(page) for page in viewed_pages if 1 <= int(page) <= total_pages}
         conn.executemany(
             """
             INSERT OR IGNORE INTO user_viewed_pages
-                (user_id, book_id, activity_year, page_number, first_viewed_date)
-            VALUES (?, ?, ?, ?, ?)
+                (user_id, book_id, activity_year, page_number, first_viewed_date, account_key)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            ((user_id, book_id, viewed_date.year, page, viewed_date.isoformat()) for page in pages),
+            ((user_id, book_id, viewed_date.year, page, viewed_date.isoformat(), acct) for page in pages),
         )
 
-    def record_viewed_pages(self, user_id: str, book_id: str, total_pages: int, pages: List[int]) -> None:
+    def record_viewed_pages(
+        self,
+        user_id: str,
+        book_id: str,
+        total_pages: int,
+        pages: List[int],
+        account_key: str = "",
+    ) -> None:
         """Record visible native-document locations without changing saved progress."""
         if not user_id or not book_id or not pages:
             return
         with self._connect() as conn:
-            self._insert_viewed_pages(conn, str(user_id), str(book_id), max(1, int(total_pages)), pages, self._local_today())
+            self._insert_viewed_pages(conn, str(user_id), str(book_id), max(1, int(total_pages)), pages, self._local_today(), account_key)
+
+    def attach_account_key(self, user_ids: List[str], account_key: str) -> int:
+        """Non-destructively stamps `account_key` onto rows for one or more user_ids (recovers orphaned history)."""
+        acct = normalize_account_key(account_key)
+        clean_ids = [str(u).strip() for u in user_ids if str(u).strip()]
+        if not acct or not clean_ids:
+            return 0
+        updated = 0
+        with self._connect() as conn:
+            for uid in clean_ids:
+                cur1 = conn.execute(
+                    "UPDATE user_daily_telemetry SET account_key = ? WHERE user_id = ? AND account_key = ''",
+                    (acct, uid),
+                )
+                cur2 = conn.execute(
+                    "UPDATE user_viewed_pages SET account_key = ? WHERE user_id = ? AND account_key = ''",
+                    (acct, uid),
+                )
+                updated += (cur1.rowcount or 0) + (cur2.rowcount or 0)
+        return updated
+
+    def build_mirror_payload(self, user_id: str, account_key: str = "") -> List[Dict[str, Any]]:
+        """Collects daily telemetry + exact viewed page refs for durable MongoDB mirroring."""
+        acct = normalize_account_key(account_key)
+        with self._connect() as conn:
+            if acct:
+                daily = conn.execute(
+                    """
+                    SELECT activity_date, SUM(login_count) AS login_count,
+                           MAX(books_touched) AS books_touched, MAX(last_seen_at) AS last_seen_at
+                    FROM user_daily_telemetry
+                    WHERE user_id = ? OR (account_key != '' AND account_key = ?)
+                    GROUP BY activity_date
+                    """,
+                    (str(user_id), acct),
+                ).fetchall()
+                views = conn.execute(
+                    """
+                    SELECT first_viewed_date, book_id, activity_year, page_number
+                    FROM user_viewed_pages
+                    WHERE user_id = ? OR (account_key != '' AND account_key = ?)
+                    """,
+                    (str(user_id), acct),
+                ).fetchall()
+            else:
+                daily = conn.execute(
+                    """
+                    SELECT activity_date, login_count, books_touched, last_seen_at
+                    FROM user_daily_telemetry
+                    WHERE user_id = ?
+                    """,
+                    (str(user_id),),
+                ).fetchall()
+                views = conn.execute(
+                    """
+                    SELECT first_viewed_date, book_id, activity_year, page_number
+                    FROM user_viewed_pages
+                    WHERE user_id = ?
+                    """,
+                    (str(user_id),),
+                ).fetchall()
+
+        refs_by_date: Dict[str, List[str]] = {}
+        for v in views:
+            d = v["first_viewed_date"]
+            refs_by_date.setdefault(d, []).append(f"{v['book_id']}|{v['activity_year']}|{v['page_number']}")
+
+        by_date: Dict[str, Dict[str, Any]] = {}
+        for r in daily:
+            d = r["activity_date"]
+            refs = refs_by_date.get(d, [])
+            by_date[d] = {
+                "date": d,
+                "sessions": int(r["login_count"] or 0),
+                "unique_pages_viewed": len(refs),
+                "books_touched": int(r["books_touched"] or 0),
+                "last_seen_at": r["last_seen_at"] or "",
+                "viewed_page_refs": refs,
+            }
+        for d, refs in refs_by_date.items():
+            if d not in by_date:
+                by_date[d] = {
+                    "date": d,
+                    "sessions": 0,
+                    "unique_pages_viewed": len(refs),
+                    "books_touched": 0,
+                    "last_seen_at": "",
+                    "viewed_page_refs": refs,
+                }
+        return list(by_date.values())
+
+    def hydrate_from_mongo_records(
+        self,
+        user_id: str,
+        account_key: str,
+        mongo_rows: List[Dict[str, Any]],
+    ) -> int:
+        """Restores missing or higher-watermark daily sessions & viewed pages from MongoDB into SQLite."""
+        if not user_id or not mongo_rows:
+            return 0
+        acct = normalize_account_key(account_key)
+        restored = 0
+        with self._connect() as conn:
+            for row in mongo_rows:
+                date_str = str(row.get("activity_date") or "").strip()
+                if not date_str:
+                    continue
+                logins = max(0, int(row.get("login_count", 0) or 0))
+                books = max(0, int(row.get("books_touched", 0) or 0))
+                last_seen = str(row.get("last_seen_at") or "")
+                conn.execute(
+                    """
+                    INSERT INTO user_daily_telemetry (user_id, activity_date, login_count, pages_read, books_touched, last_seen_at, account_key)
+                    VALUES (?, ?, ?, 0, ?, ?, ?)
+                    ON CONFLICT(user_id, activity_date) DO UPDATE SET
+                        login_count = MAX(user_daily_telemetry.login_count, excluded.login_count),
+                        books_touched = MAX(user_daily_telemetry.books_touched, excluded.books_touched),
+                        account_key = CASE WHEN excluded.account_key != '' THEN excluded.account_key ELSE user_daily_telemetry.account_key END
+                    """,
+                    (str(user_id), date_str, logins, books, last_seen, acct),
+                )
+                for ref in (row.get("viewed_page_refs") or []):
+                    parts = str(ref).rsplit("|", 2)
+                    if len(parts) == 3:
+                        bid, yr_s, pg_s = parts
+                        try:
+                            conn.execute(
+                                """
+                                INSERT OR IGNORE INTO user_viewed_pages
+                                    (user_id, book_id, activity_year, page_number, first_viewed_date, account_key)
+                                VALUES (?, ?, ?, ?, ?, ?)
+                                """,
+                                (str(user_id), bid, int(yr_s), int(pg_s), date_str, acct),
+                            )
+                        except ValueError:
+                            pass
+                restored += 1
+        return restored
+
+    def export_user_history(self, user_id: str, account_key: str = "") -> Dict[str, Any]:
+        """Exports the user's complete session & unique-page history as a portable dict."""
+        with self._connect() as conn:
+            return export_user_history_dict(conn, user_id, account_key=account_key)
 
     def sync_from_mongo_progress(self, user_id: str, progress_docs: List[Dict[str, Any]]) -> None:
         """
@@ -469,28 +633,45 @@ class UserTelemetryEngine:
         year: int | None = None,
         override_books_read: int | None = None,
         override_books_finished: int | None = None,
+        account_key: str = "",
     ) -> dict[str, Any]:
         """
-        Computes 100% accurate, database-backed reading and login analytics for `user_id`.
+        Computes 100% accurate, database-backed reading and login analytics for `user_id`
+        (and any prior UUID rows sharing the same stable `account_key`).
         """
         today = self._local_today()
         target_year = year or today.year
+        acct = normalize_account_key(account_key)
 
         # 1. Fetch daily activity rows for target year + trailing days for streak calculation
         daily_map: dict[datetime.date, dict[str, int]] = {}
         books_read_db = 0
         books_finished_db = 0
+        date_lo = f'{target_year - 1}-01-01'
+        date_hi = f'{target_year}-12-31'
 
         with self._connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT activity_date, login_count, books_touched
-                FROM user_daily_telemetry
-                WHERE user_id = ?
-                  AND activity_date BETWEEN ? AND ?
-                """,
-                (str(user_id), f'{target_year - 1}-01-01', f'{target_year}-12-31'),
-            ).fetchall()
+            if acct:
+                rows = conn.execute(
+                    """
+                    SELECT activity_date, SUM(login_count) AS login_count, MAX(books_touched) AS books_touched
+                    FROM user_daily_telemetry
+                    WHERE (user_id = ? OR (account_key != '' AND account_key = ?))
+                      AND activity_date BETWEEN ? AND ?
+                    GROUP BY activity_date
+                    """,
+                    (str(user_id), acct, date_lo, date_hi),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT activity_date, login_count, books_touched
+                    FROM user_daily_telemetry
+                    WHERE user_id = ?
+                      AND activity_date BETWEEN ? AND ?
+                    """,
+                    (str(user_id), date_lo, date_hi),
+                ).fetchall()
 
             for r in rows:
                 try:
@@ -503,15 +684,27 @@ class UserTelemetryEngine:
                 except ValueError:
                     continue
 
-            view_rows = conn.execute(
-                """
-                SELECT first_viewed_date, COUNT(*) AS page_count
-                FROM user_viewed_pages
-                WHERE user_id = ? AND first_viewed_date BETWEEN ? AND ?
-                GROUP BY first_viewed_date
-                """,
-                (str(user_id), f'{target_year - 1}-01-01', f'{target_year}-12-31'),
-            ).fetchall()
+            if acct:
+                view_rows = conn.execute(
+                    """
+                    SELECT first_viewed_date, COUNT(DISTINCT book_id || ':' || page_number) AS page_count
+                    FROM user_viewed_pages
+                    WHERE (user_id = ? OR (account_key != '' AND account_key = ?))
+                      AND first_viewed_date BETWEEN ? AND ?
+                    GROUP BY first_viewed_date
+                    """,
+                    (str(user_id), acct, date_lo, date_hi),
+                ).fetchall()
+            else:
+                view_rows = conn.execute(
+                    """
+                    SELECT first_viewed_date, COUNT(*) AS page_count
+                    FROM user_viewed_pages
+                    WHERE user_id = ? AND first_viewed_date BETWEEN ? AND ?
+                    GROUP BY first_viewed_date
+                    """,
+                    (str(user_id), date_lo, date_hi),
+                ).fetchall()
             for view in view_rows:
                 dt = datetime.date.fromisoformat(view['first_viewed_date'])
                 daily_map.setdefault(dt, {'logins': 0, 'pages': 0, 'books': 0})['pages'] = int(view['page_count'])
@@ -704,6 +897,7 @@ def render_readership_and_activity_section(
     user_id: str,
     books_read: int | None = None,
     books_finished: int | None = None,
+    account_key: str = "",
 ) -> None:
     """
     Renders the complete Readership KPI Cards + Precision 53-Week Heatmap.
@@ -721,6 +915,7 @@ def render_readership_and_activity_section(
             year=state['selected_year'],
             override_books_read=books_read,
             override_books_finished=books_finished,
+            account_key=account_key,
         )
         q1, q2, q3 = data['quartiles']
 
@@ -855,7 +1050,7 @@ def render_readership_and_activity_section(
                             f"{data['total_logins_year']} web app {session_word} across {data['active_days_year']} active {day_word} in {data['year']}"
                         ).classes('text-sm font-bold text-slate-800')
 
-                    with ui.row().classes('items-center gap-1.5'):
+                    with ui.row().classes('items-center gap-1.5 flex-wrap'):
                         for yr in [today_year, today_year - 1]:
                             is_active = yr == state['selected_year']
                             cls = (
@@ -870,6 +1065,24 @@ def render_readership_and_activity_section(
                             ).props('unelevated dense no-caps').classes(
                                 f'px-3 py-1 rounded-lg text-xs font-bold transition-all {cls}'
                             )
+
+                        def _export_history_json():
+                            payload = engine.export_user_history(user_id, account_key=account_key)
+                            raw = json.dumps(payload, indent=2).encode('utf-8')
+                            b64 = base64.b64encode(raw).decode('ascii')
+                            fn = f"libre_library_activity_{today_year}.json"
+                            ui.run_javascript(
+                                f"const a=document.createElement('a');a.href='data:application/json;base64,{b64}';a.download='{fn}';a.click();"
+                            )
+                            ui.notify('Activity history exported (JSON).', type='positive')
+
+                        ui.button(
+                            icon='download',
+                            on_click=_export_history_json,
+                            color=None,
+                        ).props('flat dense round aria-label="Export activity history JSON" data-testid="export-telemetry-btn"').classes(
+                            'text-slate-600 hover:bg-slate-100 rounded-lg px-1.5'
+                        ).tooltip('Export Activity History (JSON)')
 
                 # Column-Locked CSS Grid (Month labels share the exact column as their week!)
                 with ui.element('div').classes('w-full overflow-x-auto heatmap-scroll px-1 py-1'):

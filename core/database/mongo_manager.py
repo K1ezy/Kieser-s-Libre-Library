@@ -20,6 +20,7 @@ from core.database.repositories import (
     CirculationRepository,
     LibraryOperationsRepository,
     SyllabusRepository,
+    TelemetryRepository,
 )
 
 logger = logging.getLogger("TARS_DB")
@@ -59,6 +60,7 @@ class MongoManager:
         self.circulation = CirculationRepository()
         self.operations = LibraryOperationsRepository(None)
         self.syllabus = SyllabusRepository(None)
+        self.telemetry = TelemetryRepository()
 
     async def initialize(self):
         """Connects to MongoDB, configures optimized query indexes, and binds repositories."""
@@ -89,6 +91,7 @@ class MongoManager:
             self.operations = LibraryOperationsRepository(self.db)
             await self.operations.ensure_indexes()
             self.syllabus.set_db(self.db)
+            self.telemetry.set_db(self.db)
 
             # Confirm connection
             await self.client.admin.command('ping')
@@ -175,6 +178,10 @@ class MongoManager:
                 await self.db['annotations'].create_index("id", unique=True)
                 await self.db['annotations'].create_index([("user_id", 1), ("book_id", 1), ("created_at", -1)])
                 await self.db['user_favorites'].create_index([("user_id", 1), ("book_id", 1)], unique=True)
+                await self.db['user_activity_history'].create_index(
+                    [("account_key", 1), ("activity_date", 1)], unique=True
+                )
+                await self.db['user_activity_history'].create_index("user_ids")
                 await self.db['book_loans'].create_index("id", unique=True, sparse=True)
                 await self.db['book_loans'].create_index("loan_id", unique=True, sparse=True)
                 await self.db['book_loans'].create_index([("user_id", 1), ("status", 1)])
@@ -723,6 +730,16 @@ class MongoManager:
 
     async def get_department_requisition_counts(self) -> Dict[str, int]:
         return await self.requisitions.get_department_requisition_counts()
+
+    async def mirror_telemetry_history(
+        self, user_id: str, account_key: str, daily_rows: List[Dict[str, Any]]
+    ) -> int:
+        return await self.telemetry.mirror_daily_rows(
+            user_id=user_id, account_key=account_key, daily_rows=daily_rows
+        )
+
+    async def fetch_telemetry_history(self, user_id: str, account_key: str = "") -> List[Dict[str, Any]]:
+        return await self.telemetry.fetch_history(user_id=user_id, account_key=account_key)
 
     # =========================================================================
     # 🖍️ INTERACTIVE ANNOTATIONS & HIGHLIGHTS DELEGATE METHODS

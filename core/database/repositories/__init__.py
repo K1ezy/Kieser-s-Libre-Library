@@ -11,6 +11,7 @@ from core.database.repositories.circulation_repository import CirculationReposit
 from core.database.repositories.operations_repository import LibraryOperationsRepository
 
 from core.database.repositories.syllabus_repository import SyllabusRepository, get_course_syllabus_map
+from core.database.repositories.telemetry_repository import TelemetryRepository
 
 __all__ = [
     "BaseRepository",
@@ -25,5 +26,6 @@ __all__ = [
     "CirculationRepository",
     "LibraryOperationsRepository",
     "SyllabusRepository",
+    "TelemetryRepository",
     "get_course_syllabus_map",
 ]

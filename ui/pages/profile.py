@@ -56,9 +56,25 @@ class UserProfile:
         if user_id:
             try:
                 from core.services.user_telemetry import telemetry_engine
-                telemetry_engine.record_session_login(user_id)
+                acct_key = str(
+                    (self.profile_data or {}).get('email')
+                    or (self.profile_data or {}).get('username')
+                    or app.storage.user.get('username')
+                    or ''
+                ).strip().lower()
+                if acct_key:
+                    app.storage.user['email'] = (self.profile_data or {}).get('email') or app.storage.user.get('email') or ''
+                # Auto-heal SQLite from durable MongoDB mirror if any historical dates are missing locally
+                mongo_hist = await mongo_db.fetch_telemetry_history(user_id=str(user_id), account_key=acct_key)
+                if mongo_hist:
+                    telemetry_engine.hydrate_from_mongo_records(str(user_id), acct_key, mongo_hist)
+                telemetry_engine.record_session_login(str(user_id), account_key=acct_key)
                 if reading_history:
-                    telemetry_engine.sync_from_mongo_progress(user_id, reading_history)
+                    telemetry_engine.sync_from_mongo_progress(str(user_id), reading_history)
+                # Mirror latest durable SQLite history back to MongoDB (append-only, monotonic)
+                mirror_rows = telemetry_engine.build_mirror_payload(str(user_id), account_key=acct_key)
+                if mirror_rows:
+                    await mongo_db.mirror_telemetry_history(str(user_id), acct_key, mirror_rows)
             except Exception:
                 pass
         if self.profile_data:
@@ -288,7 +304,8 @@ class UserProfile:
 
                 # 5. Activity & Subsystem Stats
                 ui.separator().classes('my-6 opacity-60')
-                render_profile_stats(self.stats)
+                acct_key = str(self.profile_data.get('email') or username or '').strip().lower()
+                render_profile_stats(self.stats, account_key=acct_key)
 
                 # 6. Physical Book Circulation Loans
                 ui.separator().classes('my-6 opacity-60')

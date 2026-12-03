@@ -1,8 +1,12 @@
 """Isolated production profile page for layout checks without MongoDB."""
 
+import os
 import sys
 import tempfile
 from pathlib import Path
+
+_temp_dir = tempfile.TemporaryDirectory()
+os.environ['LIBRE_TELEMETRY_DB'] = str(Path(_temp_dir.name) / 'profile.db')
 
 from nicegui import app, ui
 
@@ -10,14 +14,13 @@ from browser_checks.auth_entry_fixture import login  # noqa: F401
 from components.profile import stats_badges
 from core.auth.entry_gate import require_page_auth
 from core.database.mongo_manager import mongo_db
-from core.services.user_telemetry import TELEMETRY_CSS, UserTelemetryEngine
+from core.services.user_telemetry import TELEMETRY_CSS, telemetry_engine
 from ui.pages.profile import profile_page
 from ui.theme import apply_theme
 
 
-_temp_dir = tempfile.TemporaryDirectory()
-stats_badges.telemetry_engine = UserTelemetryEngine(Path(_temp_dir.name) / 'profile.db')
-stats_badges.telemetry_engine.record_viewed_pages('fixture-user', 'fixture-book', 100, [1, 2])
+stats_badges.telemetry_engine = telemetry_engine
+telemetry_engine.record_viewed_pages('fixture-user', 'fixture-book', 100, [1, 2])
 
 
 async def _profile(**_kwargs):

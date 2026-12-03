@@ -1,10 +1,15 @@
 """Isolated production Study Planner & dedicated study routes for browser checks without MongoDB."""
 
+import os
 import sys
 import tempfile
 import uuid
 from pathlib import Path
 from typing import Optional
+
+_temp_dir = tempfile.TemporaryDirectory()
+_root = Path(_temp_dir.name)
+os.environ['LIBRE_TELEMETRY_DB'] = str(_root / 'telemetry.db')
 
 from nicegui import app, ui
 
@@ -17,8 +22,6 @@ from ui.theme import apply_theme
 
 
 app.add_static_files('/static', str(Path(__file__).resolve().parents[1] / 'static'))
-_temp_dir = tempfile.TemporaryDirectory()
-_root = Path(_temp_dir.name)
 
 _lesson_path = _root / 'networks_lesson.txt'
 _lesson_path.write_text(
