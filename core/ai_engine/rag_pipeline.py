@@ -12,8 +12,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-import chromadb
 from rank_bm25 import BM25Okapi
+
+
+def _import_chromadb():
+    """Lazy-import chromadb on first vector-store access so app startup skips ~900ms cold load."""
+    os.environ.setdefault("ANONYMIZED_TELEMETRY", "False")
+    import chromadb
+    return chromadb
 
 from core.utils.text_extractor import extract_document_structure, extract_text_from_file
 from core.config import (
@@ -277,7 +283,7 @@ class ResilientRAGPipeline:
         self.collection: Any = None
         with CHROMA_LOCK:
             try:
-                self.client = chromadb.PersistentClient(path=self.persist_directory)
+                self.client = _import_chromadb().PersistentClient(path=self.persist_directory)
                 self.collection = self.client.get_or_create_collection(
                     name=self.collection_name,
                     metadata={"hnsw:space": "cosine"},
@@ -357,7 +363,7 @@ class ResilientRAGPipeline:
                 logger.warning("Notice deleting collection during reset: %s", del_err)
                 shutil.rmtree(self.persist_directory, ignore_errors=True)
                 os.makedirs(self.persist_directory, exist_ok=True)
-                self.client = chromadb.PersistentClient(path=self.persist_directory)
+                self.client = _import_chromadb().PersistentClient(path=self.persist_directory)
 
             self.collection = self.client.get_or_create_collection(
                 name=self.collection_name,
@@ -454,7 +460,7 @@ class ResilientRAGPipeline:
         """Verifies or initializes ChromaDB collection and resources cleanly."""
         with CHROMA_LOCK:
             if self.client is None:
-                self.client = chromadb.PersistentClient(path=self.persist_directory)
+                self.client = _import_chromadb().PersistentClient(path=self.persist_directory)
             if self.collection is None:
                 self.collection = self.client.get_or_create_collection(
                     name=self.collection_name,

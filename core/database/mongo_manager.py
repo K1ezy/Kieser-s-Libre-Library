@@ -645,7 +645,7 @@ class MongoManager:
         return await self.attendance.get_live_metrics(date_str=date_str)
 
     # =========================================================================
-    # 📑 REQUISITION DELEGATE METHODS (Faculty Curriculum Requests)
+    # 📑 REQUISITION DELEGATE METHODS (Student Book Requests & Faculty FM-LIBS-002)
     # =========================================================================
     async def create_requisition(
         self,
@@ -655,8 +655,8 @@ class MongoManager:
         department: str,
         book_title: str,
         author: str,
-        course_code: str,
-        course_title: str,
+        course_code: str = "",
+        course_title: str = "",
         edition_year: str = "",
         isbn: str = "",
         urgency: str = "Normal",
@@ -665,12 +665,15 @@ class MongoManager:
         copyright_date: str = "",
         price: float = 0.0,
         copies: int = 1,
-        college: str = ""
+        college: str = "",
+        requester_role: str = "faculty",
+        requested_format: str = "Either",
     ) -> Dict[str, Any]:
         return await self.requisitions.create_requisition(
             faculty_id, faculty_name, email, department, book_title,
             author, course_code, course_title, edition_year, isbn, urgency, justification,
-            publisher=publisher, copyright_date=copyright_date, price=price, copies=copies, college=college
+            publisher=publisher, copyright_date=copyright_date, price=price, copies=copies,
+            college=college, requester_role=requester_role, requested_format=requested_format,
         )
 
     def export_fmlibs002_csv(self, requisitions: List[Dict[str, Any]]) -> str:
@@ -680,16 +683,38 @@ class MongoManager:
         self,
         faculty_id: Optional[str] = None,
         status: Optional[str] = None,
-        limit: int = 150
+        requester_role: Optional[str] = None,
+        requested_format: Optional[str] = None,
+        sort_by: str = "newest",
+        limit: int = 150,
     ) -> List[Dict[str, Any]]:
-        return await self.requisitions.get_requisitions(faculty_id=faculty_id, status=status, limit=limit)
+        return await self.requisitions.get_requisitions(
+            faculty_id=faculty_id,
+            status=status,
+            requester_role=requester_role,
+            requested_format=requested_format,
+            sort_by=sort_by,
+            limit=limit,
+        )
+
+    async def count_user_pending_requisitions(self, user_id: str) -> int:
+        return await self.requisitions.count_user_pending(user_id)
+
+    async def toggle_requisition_upvote(self, req_id: str, user_id: str) -> Dict[str, Any]:
+        return await self.requisitions.toggle_upvote(req_id, user_id)
+
+    async def cancel_requisition(self, req_id: str, user_id: str) -> Dict[str, Any]:
+        return await self.requisitions.cancel_requisition(req_id, user_id)
+
+    async def find_requisition_duplicates(self, title: str, limit: int = 3) -> Dict[str, List[Dict[str, Any]]]:
+        return await self.requisitions.find_duplicate_matches(title, limit=limit)
 
     async def update_requisition_status(
         self,
         req_id: str,
         new_status: str,
         admin_notes: str = "",
-        catalog_book_id: Optional[str] = None
+        catalog_book_id: Optional[str] = None,
     ) -> bool:
         return await self.requisitions.update_status(req_id, new_status, admin_notes, catalog_book_id)
 

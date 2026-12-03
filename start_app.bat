@@ -1,66 +1,99 @@
 @echo off
+setlocal EnableExtensions
 title Libre Library Launcher
 
-:: Always run from this script's own folder, so relative paths (.venv, main.py,
-:: ngrok.exe) resolve correctly no matter how the launcher is invoked.
+:: Always run from this script's own folder so relative paths resolve reliably.
 cd /d "%~dp0"
+
+:: Runtime performance & offline-first env vars
+set "PYTHONUTF8=1"
+set "ANONYMIZED_TELEMETRY=False"
+set "TOKENIZERS_PARALLELISM=false"
+set "USE_NGROK=1"
+if /I "%~1"=="--local" set "USE_NGROK=0"
+if /I "%~1"=="--no-ngrok" set "USE_NGROK=0"
 
 echo ===================================================
 echo             Starting Libre-Library
 echo ===================================================
 
-:: 1. Check Python Virtual Environment
-if not exist ".venv\Scripts\python.exe" (
+:: 1. Verify Python Virtual Environment
+set "PY=.venv\Scripts\python.exe"
+if not exist "%PY%" (
     echo [ERROR] Virtual environment not found in "%CD%\.venv"!
     echo         Create it with:  python -m venv .venv
-    echo         then install deps: .venv\Scripts\python.exe -m pip install -r requirements.txt
+    echo         Then install:    .venv\Scripts\python.exe -m pip install -r requirements.txt
     pause
-    exit /b
+    exit /b 1
 )
 
-:: 2. Terminate stale processes holding port 8080 or ngrok tunnel
-echo [*] Cleaning stale port 8080 and existing ngrok tunnel...
-taskkill /F /IM ngrok.exe >nul 2>&1
-for /f "tokens=5" %%a in ('netstat -aon ^| findstr :8080 ^| findstr LISTENING') do taskkill /F /PID %%a >nul 2>&1
+:: 2. Fast stale-process cleanup (skip slow netstat scan if port 8080 is already free)
+tasklist /FI "IMAGENAME eq ngrok.exe" 2>nul | find /I "ngrok.exe" >nul && (
+    echo [*] Stopping existing Ngrok tunnel...
+    taskkill /F /IM ngrok.exe >nul 2>&1
+)
+curl.exe -s --max-time 0.3 http://127.0.0.1:8080/healthz >nul 2>&1
+if %errorlevel%==0 (
+    echo [*] Clearing stale process on port 8080...
+    for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":8080 " ^| findstr "LISTENING"') do (
+        taskkill /F /PID %%a >nul 2>&1
+    )
+)
 
-:: 3. Launch Libre-Library in a new window
+:: 3. Launch Libre-Library Server (and Ngrok in parallel when enabled)
 echo [1/2] Launching Libre-Library Web App on port 8080...
-start "Libre Library Server" cmd /k ".venv\Scripts\python.exe main.py"
+start "Libre Library Server" cmd /k "%PY% main.py"
 
-:: 3. Wait until Libre-Library is listening on port 8080 (up to 20s)
-echo [*] Waiting for server on port 8080...
-set /a WAIT_TRIES=0
+if "%USE_NGROK%"=="1" (
+    if exist "ngrok.exe" (
+        echo [2/2] Launching Ngrok Tunnel in parallel...
+        start "Ngrok Tunnel" cmd /k "ngrok.exe http 8080"
+    ) else (
+        echo [INFO] ngrok.exe not found — running in local-only mode.
+        set "USE_NGROK=0"
+    )
+) else (
+    echo [2/2] Local-only mode (--local). Skipping Ngrok.
+)
+
+:: 4. Fast readiness poll via native curl.exe against /healthz (every ~300ms, up to ~20s)
+echo [*] Waiting for http://127.0.0.1:8080/healthz ...
+set /a TRIES=0
 :wait_server
-netstat -ano | findstr ":8080 " | findstr "LISTENING" >nul 2>&1
+curl.exe -sf --max-time 1 http://127.0.0.1:8080/healthz >nul 2>&1
 if %errorlevel%==0 goto server_ready
-set /a WAIT_TRIES+=1
-if %WAIT_TRIES% geq 20 (
-    echo [WARNING] Server took longer than 20s to bind port 8080. Starting Ngrok anyway...
+set /a TRIES+=1
+if %TRIES% geq 60 (
+    echo [WARNING] Server is still warming up on port 8080 — check the server window.
     goto server_ready
 )
-timeout /t 1 /nobreak >nul
+ping -n 1 -w 300 192.0.2.1 >nul 2>&1
 goto wait_server
 
 :server_ready
-:: 4. Launch Ngrok Tunnel (preserve real Host header so NiceGUI/CORS stay same-origin)
-echo [2/2] Launching Ngrok Tunnel for public web access...
-if exist "ngrok.exe" (
-    start "Ngrok Tunnel" cmd /k "ngrok.exe http 8080"
-) else (
-    echo [WARNING] ngrok.exe not found in root directory!
+set "NGROK_URL="
+if "%USE_NGROK%"=="1" (
+    set /a NTRIES=0
+    :wait_ngrok
+    for /f "usebackq delims=" %%u in (`"%PY%" -c "import urllib.request,json; d=json.loads(urllib.request.urlopen('http://127.0.0.1:4040/api/tunnels',timeout=1).read()); print(d['tunnels'][0]['public_url'] if d.get('tunnels') else '')" 2^>nul`) do set "NGROK_URL=%%u"
+    if defined NGROK_URL goto show_status
+    set /a NTRIES+=1
+    if %NTRIES% geq 12 goto show_status
+    ping -n 1 -w 300 192.0.2.1 >nul 2>&1
+    goto wait_ngrok
 )
 
-:: 5. Fetch and display the live public Ngrok URL once ready
-timeout /t 3 /nobreak >nul
-for /f "usebackq delims=" %%u in (`powershell -NoProfile -Command "try { (Invoke-RestMethod 'http://127.0.0.1:4040/api/tunnels' -TimeoutSec 3).tunnels[0].public_url } catch { '' }"`) do set "NGROK_URL=%%u"
-
+:show_status
 echo.
 echo ===================================================
 echo [ONLINE] Local access:  http://localhost:8080
-if defined NGROK_URL (
-    echo [ONLINE] Public access: %NGROK_URL%
-) else (
-    echo [ONLINE] Public access: Check the Ngrok window URL!
+if "%USE_NGROK%"=="1" (
+    if defined NGROK_URL (
+        echo [ONLINE] Public access: %NGROK_URL%
+    ) else (
+        echo [ONLINE] Public access: Check the Ngrok window URL!
+    )
 )
 echo ===================================================
-timeout /t 5
+timeout /t 2 /nobreak >nul
+endlocal

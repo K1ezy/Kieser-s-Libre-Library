@@ -7,7 +7,6 @@ from core.auth.entry_gate import require_page_auth, safe_next_path
 from core.security.rbac_policy import Permission, has_permission
 from core.services.user_telemetry import TELEMETRY_CSS
 from core.auth.jwt_handler import clear_user_session
-from components.chat_floating import FloatingChat 
 from core.external_api.opds_router import opds_router, check_opds_auth
 from core.utils.security_utils import is_valid_book_id
 from pathlib import Path
@@ -111,22 +110,14 @@ app.include_router(progress_router)
 from core.external_api.annotations_router import annotations_router
 app.include_router(annotations_router)
 
-# --- PAGE IMPORTS ---
-import ui.pages.home as home
-import ui.pages.auth as auth
-import ui.pages.planner as planner
-import ui.pages.admin as admin
-import ui.pages.summarizer as summarizer 
-import ui.pages.reader_interface as reader
-import ui.pages.upload as upload
-import ui.pages.chat as chat  
-import ui.pages.book_details as book_details
-import ui.pages.book_collection as books_collection
-import ui.pages.profile as profile
-import ui.pages.attendance as attendance
-import ui.pages.requisitions as requisitions
-import ui.pages.analytics as analytics
-import ui.pages.librarian as librarian
+# --- LAZY PAGE LOADER (avoids importing all 15 page modules before port 8080 binds) ---
+import importlib
+from functools import lru_cache
+
+
+@lru_cache(maxsize=None)
+def _page(name: str):
+    return importlib.import_module(f'ui.pages.{name}')
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -252,6 +243,7 @@ def protected_page(
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             logger.debug("Rendered %s in %.1fms", resolved_page_path, elapsed_ms)
             if floating_chat:
+                from components.chat_floating import FloatingChat
                 FloatingChat()
 
         return wrapper
@@ -266,18 +258,18 @@ async def login_route(next: str = '/'):
     apply_theme()
     await ui.context.client.connected(timeout=10)
     clear_user_session()
-    await auth.login_page(next_path=safe_next_path(next))
+    await _page('auth').login_page(next_path=safe_next_path(next))
 
 @ui.page('/signup')
 async def signup_route(next: str = '/'):
     apply_theme()
     await ui.context.client.connected(timeout=10)
     clear_user_session()
-    await auth.signup_page(next_path=safe_next_path(next))
+    await _page('auth').signup_page(next_path=safe_next_path(next))
 
 @protected_page('/')
 async def index_page():
-    await home.home_page()
+    await _page('home').home_page()
 
 @protected_page('/books')
 async def books_route(
@@ -287,7 +279,7 @@ async def books_route(
     sort: str = 'Newest',
     tab: str = 'all',
 ):
-    await books_collection.books_page(q=q, fmt=fmt, shelf=shelf, sort=sort, tab=tab)
+    await _page('book_collection').books_page(q=q, fmt=fmt, shelf=shelf, sort=sort, tab=tab)
 
 @protected_page('/read/{book_id}', page_path='/read', floating_chat=False)
 async def reader_route(
@@ -296,27 +288,27 @@ async def reader_route(
     cfi: Optional[str] = None,
     highlight: Optional[str] = None,
 ):
-    await reader.reader_page(book_id, page=page, cfi=cfi, highlight=highlight)
+    await _page('reader_interface').reader_page(book_id, page=page, cfi=cfi, highlight=highlight)
 
 @protected_page('/profile', initial_css=TELEMETRY_CSS)
 async def profile_route():
-    await profile.profile_page()
+    await _page('profile').profile_page()
 
 @protected_page('/book/{book_id}', page_path='/book')
 async def book_detail_route(book_id: str):
-    await book_details.book_page(book_id)
+    await _page('book_details').book_page(book_id)
 
 @protected_page('/planner')
 async def planner_route():
-    await planner.planner_page()
+    await _page('planner').planner_page()
 
 @protected_page('/planner/multiple-choice')
 async def planner_multiple_choice_route(topic: Optional[str] = None):
-    await planner.planner_multiple_choice_page(topic_id=topic)
+    await _page('planner').planner_multiple_choice_page(topic_id=topic)
 
 @protected_page('/planner/flashcards')
 async def planner_flashcards_route(topic: Optional[str] = None):
-    await planner.planner_flashcards_page(topic_id=topic)
+    await _page('planner').planner_flashcards_page(topic_id=topic)
 
 @protected_page(
     '/upload',
@@ -324,23 +316,23 @@ async def planner_flashcards_route(topic: Optional[str] = None):
     deny_message='Document Ingestion is restricted to Librarians and Administrators.',
 )
 async def upload_page():
-    await upload.upload_page()
+    await _page('upload').upload_page()
 
 @protected_page('/chat', floating_chat=False)
 async def chat_route():
-    await chat.chat_page()
+    await _page('chat').chat_page()
 
 @protected_page('/summarizer')
 async def summarizer_route():
-    await summarizer.summarizer_page()
+    await _page('summarizer').summarizer_page()
 
 @protected_page('/attendance')
 async def attendance_route():
-    await attendance.attendance_page()
+    await _page('attendance').attendance_page()
 
 @protected_page('/requisitions')
 async def requisitions_route():
-    await requisitions.requisitions_page()
+    await _page('requisitions').requisitions_page()
 
 @protected_page(
     '/analytics',
@@ -348,7 +340,7 @@ async def requisitions_route():
     deny_message='Institutional Analytics is restricted to Faculty, Librarians, and Administrators.',
 )
 async def analytics_route(period: str = '30'):
-    await analytics.analytics_page(period=period)
+    await _page('analytics').analytics_page(period=period)
 
 @protected_page(
     '/librarian',
@@ -357,7 +349,7 @@ async def analytics_route(period: str = '30'):
     deny_message='The Librarian Operations Console is restricted to Librarians and Administrators.',
 )
 async def librarian_route():
-    await librarian.librarian_dashboard()
+    await _page('librarian').librarian_dashboard()
 
 @protected_page(
     '/admin',
@@ -366,7 +358,7 @@ async def librarian_route():
     librarian_redirect='/librarian',
 )
 async def admin_route():
-    await admin.admin_dashboard()
+    await _page('admin').admin_dashboard()
 
 # --- STARTUP & SHUTDOWN LIFECYCLE ---
 from app_startup import init_app_startup, shutdown_app

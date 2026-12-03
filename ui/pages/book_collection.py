@@ -381,6 +381,21 @@ class BookCollection:
                         on_action=self.reset_filters,
                         classes="col-span-full my-6",
                     )
+
+                    def _request_missing_book():
+                        app.storage.user['request_book_title'] = (self.search_query or '').strip()
+                        ui.navigate.to('/requisitions')
+
+                    with ui.row().classes('col-span-full justify-center -mt-3 mb-4'):
+                        ui.button(
+                            f'Request "{self.search_query.strip()}" for the Library'
+                            if (self.search_query or '').strip()
+                            else "Can't find it? Request a Book",
+                            icon='post_add',
+                            on_click=_request_missing_book,
+                        ).props('outline rounded-xl color=indigo no-caps data-testid="catalog-request-missing-btn"').classes(
+                            'min-h-[44px] font-bold px-5 text-xs sm:text-sm'
+                        )
                 return
 
             can_delete = get_current_user_role() in ('admin', 'librarian')

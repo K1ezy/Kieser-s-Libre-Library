@@ -87,6 +87,7 @@ def sidebar(chat_interface=None) -> ui.left_drawer:
             nav_link('Home', 'dashboard', '/')
             nav_link('Catalog', 'library_books', '/books')
             if user_role == 'student':
+                nav_link('Request a Book', 'post_add', '/requisitions')
                 nav_link('Library Pass', 'badge', '/attendance')
 
             # -------------------------------------------------------------

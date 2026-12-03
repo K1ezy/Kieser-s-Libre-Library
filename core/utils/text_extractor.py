@@ -21,6 +21,7 @@ _MAX_CACHE_SIZE = 32
 
 _OCR_ENGINE = None
 _OCR_LOCK = threading.Lock()
+IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.webp', '.bmp', '.tif', '.tiff'}
 
 
 def _get_ocr_engine():
@@ -36,6 +37,47 @@ def _get_ocr_engine():
                     logger.debug(f"RapidOCR engine initialization note: {e}")
                     _OCR_ENGINE = False
     return _OCR_ENGINE if _OCR_ENGINE is not False else None
+
+
+def extract_text_from_image_bytes(img_bytes: bytes, max_dim: int = 2200) -> str:
+    """Runs offline RapidOCR on raw image bytes (PNG, JPG, WebP, etc.) with smart downscaling."""
+    if not img_bytes:
+        return ""
+    try:
+        engine = _get_ocr_engine()
+        if not engine:
+            return ""
+        payload = img_bytes
+        try:
+            import io
+            from PIL import Image, ImageOps
+            with Image.open(io.BytesIO(img_bytes)) as im:
+                im = ImageOps.exif_transpose(im)
+                if im.mode not in ('RGB', 'L'):
+                    im = im.convert('RGB')
+                if max(im.size) > max_dim:
+                    im.thumbnail((max_dim, max_dim))
+                buf = io.BytesIO()
+                im.save(buf, format='PNG')
+                payload = buf.getvalue()
+        except Exception:
+            pass
+        res, _ = engine(payload)
+        if res:
+            lines = [line[1].strip() for line in res if line and len(line) > 1 and isinstance(line[1], str) and line[1].strip()]
+            return "\n".join(lines).strip()
+    except Exception as err:
+        logger.debug(f"Image OCR extraction error: {err}")
+    return ""
+
+
+def _run_image_ocr(filepath: str) -> str:
+    """Reads an image file from disk and extracts text via offline RapidOCR."""
+    try:
+        return extract_text_from_image_bytes(Path(filepath).read_bytes())
+    except Exception as err:
+        logger.debug(f"Image file OCR error for {filepath}: {err}")
+        return ""
 
 
 def _run_page_ocr(page: fitz.Page, dpi: int = 150) -> str:
@@ -159,6 +201,9 @@ def extract_text_from_file(filepath: str) -> str:
         elif ext in ('.txt', '.md', '.csv', '.json', '.log'):
             with open(path, 'r', encoding='utf-8', errors='ignore') as f:
                 text = f.read()
+
+        elif ext in IMAGE_EXTENSIONS:
+            text = _run_image_ocr(str(path))
 
         else:
             logger.warning(f"Unsupported file extension for extraction: {ext}")
@@ -406,6 +451,19 @@ def extract_document_structure(
                     "type": "section",
                     "text": "\n".join(current_section),
                     "source": "digital",
+                })
+
+        elif ext in IMAGE_EXTENSIONS:
+            if progress_callback:
+                progress_callback(1, 1, f"Running offline OCR on {path.name}...")
+            ocr_txt = _run_image_ocr(str(path)) if enable_ocr else ""
+            if ocr_txt:
+                sections.append({
+                    "page": 1,
+                    "page_number": 1,
+                    "type": "image",
+                    "text": ocr_txt,
+                    "source": "ocr",
                 })
 
         else:
