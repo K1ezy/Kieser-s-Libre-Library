@@ -28,10 +28,12 @@ if not exist "%PY%" (
 )
 
 :: 2. Fast stale-process cleanup (skip slow netstat scan if port 8080 is already free)
-tasklist /FI "IMAGENAME eq ngrok.exe" 2>nul | find /I "ngrok.exe" >nul && (
+tasklist /FI "IMAGENAME eq ngrok.exe" 2>nul | find /I "ngrok.exe" >nul
+if %errorlevel%==0 (
     echo [*] Stopping existing Ngrok tunnel...
     taskkill /F /IM ngrok.exe >nul 2>&1
 )
+
 curl.exe -s --max-time 0.3 http://127.0.0.1:8080/healthz >nul 2>&1
 if %errorlevel%==0 (
     echo [*] Clearing stale process on port 8080...
@@ -40,22 +42,25 @@ if %errorlevel%==0 (
     )
 )
 
-:: 3. Launch Libre-Library Server (and Ngrok in parallel when enabled)
+:: 3. Launch Libre-Library Server and Ngrok Tunnel in parallel
 echo [1/2] Launching Libre-Library Web App on port 8080...
 start "Libre Library Server" cmd /k "%PY% main.py"
 
-if "%USE_NGROK%"=="1" (
-    if exist "ngrok.exe" (
-        echo [2/2] Launching Ngrok Tunnel in parallel...
-        start "Ngrok Tunnel" cmd /k "ngrok.exe http 8080"
-    ) else (
-        echo [INFO] ngrok.exe not found — running in local-only mode.
-        set "USE_NGROK=0"
-    )
-) else (
-    echo [2/2] Local-only mode (--local). Skipping Ngrok.
-)
+if not "%USE_NGROK%"=="1" goto skip_ngrok
+if not exist "ngrok.exe" goto missing_ngrok
+echo [2/2] Launching Ngrok Tunnel in parallel...
+start "Ngrok Tunnel" cmd /k "ngrok.exe http 8080"
+goto wait_server_init
 
+:missing_ngrok
+echo [INFO] ngrok.exe not found - running in local-only mode.
+set "USE_NGROK=0"
+goto wait_server_init
+
+:skip_ngrok
+echo [2/2] Local-only mode. Skipping Ngrok.
+
+:wait_server_init
 :: 4. Fast readiness poll via native curl.exe against /healthz (every ~300ms, up to ~20s)
 echo [*] Waiting for http://127.0.0.1:8080/healthz ...
 set /a TRIES=0
@@ -64,7 +69,7 @@ curl.exe -sf --max-time 1 http://127.0.0.1:8080/healthz >nul 2>&1
 if %errorlevel%==0 goto server_ready
 set /a TRIES+=1
 if %TRIES% geq 60 (
-    echo [WARNING] Server is still warming up on port 8080 — check the server window.
+    echo [WARNING] Server is still warming up on port 8080 - check the server window.
     goto server_ready
 )
 ping -n 1 -w 300 192.0.2.1 >nul 2>&1
@@ -72,16 +77,16 @@ goto wait_server
 
 :server_ready
 set "NGROK_URL="
-if "%USE_NGROK%"=="1" (
-    set /a NTRIES=0
-    :wait_ngrok
-    for /f "usebackq delims=" %%u in (`"%PY%" -c "import urllib.request,json; d=json.loads(urllib.request.urlopen('http://127.0.0.1:4040/api/tunnels',timeout=1).read()); print(d['tunnels'][0]['public_url'] if d.get('tunnels') else '')" 2^>nul`) do set "NGROK_URL=%%u"
-    if defined NGROK_URL goto show_status
-    set /a NTRIES+=1
-    if %NTRIES% geq 12 goto show_status
-    ping -n 1 -w 300 192.0.2.1 >nul 2>&1
-    goto wait_ngrok
-)
+if not "%USE_NGROK%"=="1" goto show_status
+
+set /a NTRIES=0
+:wait_ngrok
+for /f "usebackq delims=" %%u in (`"%PY%" -c "import urllib.request,json; d=json.loads(urllib.request.urlopen('http://127.0.0.1:4040/api/tunnels',timeout=1).read()); print(d['tunnels'][0]['public_url'] if d.get('tunnels') else '')" 2^>nul`) do set "NGROK_URL=%%u"
+if defined NGROK_URL goto show_status
+set /a NTRIES+=1
+if %NTRIES% geq 12 goto show_status
+ping -n 1 -w 300 192.0.2.1 >nul 2>&1
+goto wait_ngrok
 
 :show_status
 echo.
