@@ -596,21 +596,22 @@ class AttendanceRepository(BaseRepository):
             "Role", "Year Level", "Program / Department", "Purpose of Visit",
             "Time-In", "Time-Out", "Duration (Mins)", "Status", "Remarks"
         ])
+        from core.utils.security_utils import sanitize_csv_cell
         for idx, l in enumerate(logs, 1):
             writer.writerow([
                 idx,
-                l.get("date_str", ""),
-                l.get("institutional_id") or l.get("student_id", ""),
-                l.get("name", "Visitor"),
-                l.get("role", "Student"),
-                l.get("year_level", "1st Year"),
-                l.get("program", "GENERAL"),
-                l.get("purpose", "Study / Review"),
-                l.get("time_in_str", "-"),
-                l.get("time_out_str", "-"),
+                sanitize_csv_cell(l.get("date_str", "")),
+                sanitize_csv_cell(l.get("institutional_id") or l.get("student_id", "")),
+                sanitize_csv_cell(l.get("name", "Visitor")),
+                sanitize_csv_cell(l.get("role", "Student")),
+                sanitize_csv_cell(l.get("year_level", "1st Year")),
+                sanitize_csv_cell(l.get("program", "GENERAL")),
+                sanitize_csv_cell(l.get("purpose", "Study / Review")),
+                sanitize_csv_cell(l.get("time_in_str", "-")),
+                sanitize_csv_cell(l.get("time_out_str", "-")),
                 l.get("duration_minutes", 0) if l.get("status") == "Checked Out" else "Active",
-                l.get("status", "Checked In"),
-                l.get("remarks", "")
+                sanitize_csv_cell(l.get("status", "Checked In")),
+                sanitize_csv_cell(l.get("remarks", "")),
             ])
         return output.getvalue()
 

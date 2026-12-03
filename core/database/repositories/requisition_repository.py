@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Optional, List, Dict, Any
 
 from core.database.repositories.base_repository import BaseRepository
+from core.utils.security_utils import sanitize_csv_cell
 
 logger = logging.getLogger("REQUISITION_REPOSITORY")
 
@@ -220,23 +221,23 @@ class RequisitionRepository(BaseRepository):
             fmt_label = r.get("requested_format") or "Physical Copy"
             upvotes = int(r.get("upvote_count", 1) or 1)
             writer.writerow([
-                r.get("id", ""),
-                r.get("book_title", ""),
-                r.get("author", ""),
-                r.get("edition_year", "-"),
-                r.get("publisher", "-"),
-                r.get("copyright_date", "-"),
+                sanitize_csv_cell(r.get("id", "")),
+                sanitize_csv_cell(r.get("book_title", "")),
+                sanitize_csv_cell(r.get("author", "")),
+                sanitize_csv_cell(r.get("edition_year", "-")),
+                sanitize_csv_cell(r.get("publisher", "-")),
+                sanitize_csv_cell(r.get("copyright_date", "-")),
                 r.get("price", 0.0),
                 r.get("copies", 1),
-                r.get("faculty_name", ""),
-                role_label,
-                fmt_label,
+                sanitize_csv_cell(r.get("faculty_name", "")),
+                sanitize_csv_cell(role_label),
+                sanitize_csv_cell(fmt_label),
                 upvotes,
-                r.get("department", ""),
-                r.get("course_code", ""),
-                r.get("course_title", ""),
-                r.get("status", "Pending Review"),
-                r.get("justification", ""),
+                sanitize_csv_cell(r.get("department", "")),
+                sanitize_csv_cell(r.get("course_code", "")),
+                sanitize_csv_cell(r.get("course_title", "")),
+                sanitize_csv_cell(r.get("status", "Pending Review")),
+                sanitize_csv_cell(r.get("justification", "")),
             ])
         return output.getvalue()
 
@@ -288,8 +289,8 @@ class RequisitionRepository(BaseRepository):
         admin_notes: str = "",
         catalog_book_id: Optional[str] = None,
     ) -> bool:
-        """Updates procurement status, administrative notes, and optional catalog link."""
-        if self.db is None or not req_id:
+        """Updates procurement status (validated against VALID_STATUSES), staff notes, and catalog link."""
+        if self.db is None or not req_id or new_status not in self.VALID_STATUSES:
             return False
         try:
             updates: Dict[str, Any] = {

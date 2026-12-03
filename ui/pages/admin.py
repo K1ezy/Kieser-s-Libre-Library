@@ -516,10 +516,20 @@ async def admin_dashboard():
                                         ui.icon(badge_ic, size='12px')
                                         ui.label(u_role)
 
-                                with ui.row().classes('w-full items-center justify-between text-xs text-slate-600 pt-2 border-t border-slate-100 mt-1'):
+                                with ui.row().classes('w-full items-center justify-between text-xs text-slate-600 pt-2 border-t border-slate-100 mt-1 gap-2 flex-wrap'):
                                     ui.label(f"Joined: {u.get('joined_at', 'N/A')}")
-                                    ui.button('Manage Role', icon='edit', on_click=lambda usr=u: open_role_dialog(usr)) \
-                                        .props('flat rounded-xl color=indigo size=xs font-bold')
+                                    with ui.row().classes('items-center gap-1'):
+                                        async def _inspect_mobile_user(target_u=u):
+                                            from components.profile.physical_id_modal import open_physical_id_modal
+                                            await open_physical_id_modal(
+                                                target_user_id=str(target_u.get('id') or ''),
+                                                owner_name=str(target_u.get('username') or 'User'),
+                                            )
+
+                                        ui.button('Inspect ID', icon='badge', on_click=_inspect_mobile_user) \
+                                            .props('flat rounded-xl color=indigo size=xs no-caps').classes('font-bold')
+                                        ui.button('Manage Role', icon='edit', on_click=lambda usr=u: open_role_dialog(usr)) \
+                                            .props('flat rounded-xl color=indigo size=xs font-bold')
 
             render_user_table()
 
@@ -545,4 +555,13 @@ async def admin_dashboard():
                                 clean_users.extend(format_users(updated_users))
                                 render_user_table()
 
+                        async def inspect_selected_user():
+                            uid = u_select.value
+                            if uid:
+                                from components.profile.physical_id_modal import open_physical_id_modal
+                                await open_physical_id_modal(target_user_id=str(uid))
+
                         ui.button('Update Role', icon='badge', on_click=apply_role).props('unelevated rounded-xl color=indigo size=sm font-bold')
+                        ui.button('Inspect ID', icon='credit_card', on_click=inspect_selected_user).props(
+                            'outline rounded-xl color=indigo size=sm no-caps data-testid="admin-inspect-id-btn"'
+                        ).classes('font-bold')

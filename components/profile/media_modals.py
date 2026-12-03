@@ -87,7 +87,8 @@ def _open_media_upload_modal(
     user_id: str,
     current_media: Optional[str],
     initials: str,
-    on_uploaded: Callable[[str], Any]
+    on_uploaded: Callable[[str], Any],
+    start_in_editor: bool = False,
 ) -> None:
     """
     DRY media modal featuring pre-confirm align, zoom, rotate, and precision cropping.
@@ -112,12 +113,13 @@ def _open_media_upload_modal(
     )
     max_bytes = 2 * 1024 * 1024 if is_avatar else 5 * 1024 * 1024
 
+    can_adjust_existing = bool(start_in_editor and current_media)
     staged = {
-        'data_url': None,
+        'data_url': current_media if can_adjust_existing else None,
         'raw_bytes': None,
-        'filename': None,
+        'filename': f'adjusted_{mode}.jpg' if can_adjust_existing else None,
         'reset': False,
-        'mode': 'dropzone'  # 'dropzone' or 'editor'
+        'mode': 'editor' if can_adjust_existing else 'dropzone'  # 'dropzone' or 'editor'
     }
 
     with ui.dialog() as dialog, ui.card().classes(
@@ -221,9 +223,11 @@ def _open_media_upload_modal(
                         'w-full max-h-[300px] sm:max-h-[340px] bg-slate-950 rounded-2xl overflow-hidden '
                         'relative shadow-inner border border-slate-800 flex items-center justify-center p-1.5'
                     ):
+                        import html as _html
+                        safe_src = _html.escape(str(staged['data_url'] or ''), quote=True)
                         ui.html(f'''
                             <div style="width: 100%; max-height: 290px; display: flex; align-items: center; justify-content: center;">
-                                <img id="libre-crop-target" src="{staged['data_url']}" style="display: block; max-width: 100%; max-height: 270px;">
+                                <img id="libre-crop-target" src="{safe_src}" style="display: block; max-width: 100%; max-height: 270px;">
                             </div>
                         ''', sanitize=False).classes('w-full')
 
@@ -443,9 +447,10 @@ def _open_media_upload_modal(
                     'px-4.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 '
                     'text-white shadow-xs transition-all'
                 )
-                ui_refs['save_btn'].disable()
+                if not can_adjust_existing:
+                    ui_refs['save_btn'].disable()
 
-        # Initial render of dropzone stage
+        # Initial render of dropzone or direct adjust editor stage
         render_stage()
 
     dialog.open()
@@ -455,7 +460,8 @@ def open_avatar_modal(
     user_id: str,
     current_avatar: Optional[str],
     initials: str,
-    on_uploaded: Callable[[str], Any]
+    on_uploaded: Callable[[str], Any],
+    start_in_editor: bool = False,
 ) -> None:
     """Interactive modal with circular alignment, zoom, rotation, and 2MB validation."""
     _open_media_upload_modal(
@@ -463,14 +469,16 @@ def open_avatar_modal(
         user_id=user_id,
         current_media=current_avatar,
         initials=initials,
-        on_uploaded=on_uploaded
+        on_uploaded=on_uploaded,
+        start_in_editor=start_in_editor,
     )
 
 
 def open_cover_modal(
     user_id: str,
     current_cover: Optional[str],
-    on_uploaded: Callable[[str], Any]
+    on_uploaded: Callable[[str], Any],
+    start_in_editor: bool = False,
 ) -> None:
     """Interactive modal with widescreen alignment, zoom, rotation, and 5MB validation."""
     _open_media_upload_modal(
@@ -478,6 +486,7 @@ def open_cover_modal(
         user_id=user_id,
         current_media=current_cover,
         initials='LIBRE',
-        on_uploaded=on_uploaded
+        on_uploaded=on_uploaded,
+        start_in_editor=start_in_editor,
     )
 

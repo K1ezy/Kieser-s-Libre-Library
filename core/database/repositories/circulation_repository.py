@@ -38,6 +38,10 @@ class CirculationRepository(BaseRepository):
     def _lock_for(self, user_key: str) -> asyncio.Lock:
         lock = self._borrower_locks.get(user_key)
         if lock is None:
+            if len(self._borrower_locks) >= 512:
+                idle_keys = [k for k, v in self._borrower_locks.items() if not v.locked()]
+                for k in idle_keys[:256]:
+                    self._borrower_locks.pop(k, None)
             lock = asyncio.Lock()
             self._borrower_locks[user_key] = lock
         return lock
@@ -199,9 +203,15 @@ class CirculationRepository(BaseRepository):
             logger.error(f"Return Book Error: {e}")
             return {"success": False, "error": f"Failed to process return: {e}"}
 
-    async def renew_loan(self, loan_id: str, extension_days: int = 15) -> Dict[str, Any]:
+    async def renew_loan(
+        self,
+        loan_id: str,
+        extension_days: int = 15,
+        user_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """
-        Extends the due date of an active loan by extension_days (max 2 renewals).
+        Extends the due date of an active, non-overdue loan by extension_days (max 2 renewals).
+        Enforces borrower ownership when `user_id` is supplied.
         """
         if self.db is None:
             return {"success": False, "error": "Database unavailable."}
@@ -213,8 +223,16 @@ class CirculationRepository(BaseRepository):
         if not loan:
             return {"success": False, "error": "Loan record not found."}
 
+        if user_id and str(loan.get("user_id") or "") != str(user_id).strip():
+            return {"success": False, "error": "Unauthorized: you can only renew your own active loans."}
+
         if loan.get("status") != "active":
             return {"success": False, "error": "Only active loans can be renewed."}
+
+        now = time.time()
+        current_due = float(loan.get("due_date", now))
+        if current_due < now:
+            return {"success": False, "error": "Overdue loans cannot be renewed online. Please return at the desk."}
 
         current_renewals = int(loan.get("renewal_count", 0))
         if current_renewals >= self.MAX_RENEWALS:
@@ -223,9 +241,8 @@ class CirculationRepository(BaseRepository):
                 "error": f"Maximum renewals ({self.MAX_RENEWALS}) reached for this loan."
             }
 
-        now = time.time()
-        current_due = float(loan.get("due_date", now))
-        new_due = current_due + (extension_days * 86400)
+        safe_days = max(1, min(30, int(extension_days or 7)))
+        new_due = current_due + (safe_days * 86400)
 
         updates = {
             "due_date": new_due,

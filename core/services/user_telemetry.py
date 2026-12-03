@@ -1067,12 +1067,13 @@ def render_readership_and_activity_section(
                             )
 
                         def _export_history_json():
+                            from core.utils.security_utils import safe_js_string
                             payload = engine.export_user_history(user_id, account_key=account_key)
                             raw = json.dumps(payload, indent=2).encode('utf-8')
                             b64 = base64.b64encode(raw).decode('ascii')
                             fn = f"libre_library_activity_{today_year}.json"
                             ui.run_javascript(
-                                f"const a=document.createElement('a');a.href='data:application/json;base64,{b64}';a.download='{fn}';a.click();"
+                                f"const a=document.createElement('a');a.href='data:application/json;base64,{b64}';a.download={safe_js_string(fn)};a.click();"
                             )
                             ui.notify('Activity history exported (JSON).', type='positive')
 

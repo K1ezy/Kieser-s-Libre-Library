@@ -16,6 +16,7 @@ from components.profile import (
     PROGRAM_OPTIONS,
     YEAR_LEVEL_OPTIONS,
 )
+from components.profile.physical_id_modal import open_physical_id_modal
 
 __all__ = [
     'ROLE_CONFIGS',
@@ -126,7 +127,7 @@ class UserProfile:
         self.is_editing = not self.is_editing
         self.render_content.refresh()
 
-    def open_avatar_modal(self):
+    def open_avatar_modal(self, start_in_editor: bool = False):
         user_id = app.storage.user.get('user_id') or self.profile_data.get('id')
         initials = get_user_initials(self.profile_data.get('name'), self.profile_data.get('username'))
 
@@ -141,10 +142,12 @@ class UserProfile:
             current_avatar=self.profile_data.get('avatar_url'),
             initials=initials,
             on_uploaded=on_uploaded,
+            start_in_editor=start_in_editor,
         )
 
-    def open_cover_modal(self):
+    def open_cover_modal(self, start_in_editor: bool = False):
         user_id = app.storage.user.get('user_id') or self.profile_data.get('id')
+        current_cover = self.profile_data.get('cover_url') or '/static/default_nemsu_cover.jpg'
 
         async def on_uploaded(url: str):
             self.profile_data['cover_url'] = url
@@ -153,8 +156,22 @@ class UserProfile:
 
         open_cover_modal(
             user_id=user_id,
-            current_cover=self.profile_data.get('cover_url'),
+            current_cover=current_cover,
             on_uploaded=on_uploaded,
+            start_in_editor=start_in_editor,
+        )
+
+    async def open_inspect_id(self):
+        user_id = str(app.storage.user.get('user_id') or self.profile_data.get('id') or '')
+        owner_name = self.profile_data.get('name') or self.profile_data.get('username') or 'Library Member'
+        inst_id = self.profile_data.get('institutional_id') or self.profile_data.get('student_id') or ''
+        await open_physical_id_modal(
+            target_user_id=user_id,
+            owner_name=owner_name,
+            inst_id=inst_id,
+            id_front_url=self.profile_data.get('id_front_url') or '',
+            id_back_url=self.profile_data.get('id_back_url') or '',
+            on_updated=self.load_data,
         )
 
     @ui.refreshable
@@ -173,7 +190,7 @@ class UserProfile:
         admin_code = self.profile_data.get('admin_code') or inst_id
         address = self.profile_data.get('address') or self.profile_data.get('branch') or 'NEMSU Tandag Campus'
         avatar_url = self.profile_data.get('avatar_url')
-        cover_url = self.profile_data.get('cover_url')
+        cover_url = self.profile_data.get('cover_url') or '/static/default_nemsu_cover.jpg'
         initials = get_user_initials(user_name, username)
 
         # 1. Single Unified Container Wrapping Cover Banner & Profile Details (Zero Overhang)
@@ -185,14 +202,24 @@ class UserProfile:
                 else:
                     ui.icon('auto_stories').classes('text-white/10 text-8xl absolute right-6 bottom-2 select-none pointer-events-none')
 
-                # Edit Cover Button
-                ui.button('EDIT COVER', icon='photo_camera', on_click=self.open_cover_modal).props(
-                    'unelevated no-caps'
-                ).classes(
-                    'absolute top-4 right-4 z-10 px-3.5 py-1.5 rounded-lg text-xs font-semibold '
-                    'bg-slate-900/60 hover:bg-slate-900/80 text-white backdrop-blur-md '
-                    'border border-white/20 transition-all duration-200 shadow-sm'
-                )
+                # Cover Photo Action Controls (Adjust + Change)
+                with ui.row().classes('absolute top-4 right-4 z-10 items-center gap-1.5'):
+                    if cover_url:
+                        ui.button(
+                            icon='tune',
+                            on_click=lambda: self.open_cover_modal(start_in_editor=True),
+                        ).props('unelevated dense size=sm aria-label="Adjust cover photo" data-testid="adjust-cover-btn"').classes(
+                            'w-8 h-8 rounded-lg bg-slate-900/60 hover:bg-slate-900/85 text-white backdrop-blur-md '
+                            'border border-white/20 transition-all duration-200 shadow-sm'
+                        ).tooltip('Adjust & reposition cover photo (drag, zoom, rotate)')
+
+                    ui.button('EDIT COVER', icon='photo_camera', on_click=lambda: self.open_cover_modal(False)).props(
+                        'unelevated no-caps'
+                    ).classes(
+                        'px-3.5 py-1.5 rounded-lg text-xs font-semibold '
+                        'bg-slate-900/60 hover:bg-slate-900/80 text-white backdrop-blur-md '
+                        'border border-white/20 transition-all duration-200 shadow-sm'
+                    )
 
             # Profile Body Content
             with ui.element('div').classes('px-5 sm:px-8 pb-8'):
@@ -212,12 +239,22 @@ class UserProfile:
                             # Floating Camera Badge outside overflow-hidden circle (NEVER CLIPPED)
                             ui.button(
                                 icon='photo_camera',
-                                on_click=self.open_avatar_modal,
-                            ).props('round unelevated dense').classes(
+                                on_click=lambda: self.open_avatar_modal(False),
+                            ).props('round unelevated dense aria-label="Change profile photo"').classes(
                                 'absolute bottom-0.5 right-0.5 z-10 w-9 h-9 rounded-full '
                                 'bg-indigo-600 hover:bg-indigo-700 text-white ring-2 ring-white '
                                 'shadow-md transition-transform duration-200 hover:scale-105'
                             ).tooltip('Change Profile Photo')
+
+                            if avatar_url:
+                                ui.button(
+                                    icon='tune',
+                                    on_click=lambda: self.open_avatar_modal(start_in_editor=True),
+                                ).props('round unelevated dense size=xs aria-label="Adjust profile photo" data-testid="adjust-avatar-btn"').classes(
+                                    'absolute bottom-0.5 left-0.5 z-10 w-7 h-7 rounded-full '
+                                    'bg-slate-800/90 hover:bg-indigo-600 text-white ring-2 ring-white '
+                                    'shadow-md transition-transform duration-200 hover:scale-105'
+                                ).tooltip('Adjust & reposition profile photo (drag, zoom, rotate)')
 
                         # Profile Core Metadata
                         with ui.column().classes('mb-1 sm:mb-2 flex-grow min-w-0 w-full sm:w-auto items-center sm:items-start'):
@@ -292,6 +329,7 @@ class UserProfile:
                         avatar_url=avatar_url,
                         initials=initials,
                         address=address,
+                        on_inspect_id=self.open_inspect_id,
                     )
 
                 # 4. Biography Section
@@ -400,7 +438,12 @@ class UserProfile:
 
                                 async def handle_renew(target_id=lid):
                                     ext_days = 15 if is_faculty else 7
-                                    res = await mongo_db.renew_loan(target_id, extension_days=ext_days)
+                                    uid = app.storage.user.get('user_id')
+                                    res = await mongo_db.renew_loan(
+                                        target_id,
+                                        extension_days=ext_days,
+                                        user_id=str(uid) if uid else None,
+                                    )
                                     if res.get("success"):
                                         ui.notify(f"Loan extended by {ext_days} days!", type='positive')
                                         await self.load_data()

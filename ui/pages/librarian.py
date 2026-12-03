@@ -165,7 +165,27 @@ async def librarian_dashboard():
                                                 elif days_rem <= 3:
                                                     status_badge(f"Due in {days_rem}d", 'amber')
 
-                                        with ui.row().classes('items-center gap-1.5 shrink-0'):
+                                        with ui.row().classes('items-center gap-1.5 shrink-0 flex-wrap'):
+                                            borrower_uid = str(loan.get('user_id') or '')
+                                            if borrower_uid:
+                                                borrower_name = str(loan.get('borrower_name') or 'Patron')
+                                                borrower_inst_id = str(loan.get('institutional_id') or '')
+
+                                                async def do_inspect_borrower(
+                                                    uid=borrower_uid,
+                                                    bname=borrower_name,
+                                                    bid_no=borrower_inst_id,
+                                                ):
+                                                    from components.profile.physical_id_modal import open_physical_id_modal
+                                                    await open_physical_id_modal(
+                                                        target_user_id=uid,
+                                                        owner_name=bname,
+                                                        inst_id=bid_no,
+                                                    )
+
+                                                ui.button('Inspect ID', icon='badge', on_click=do_inspect_borrower) \
+                                                    .props('outline rounded-xl color=indigo size=xs no-caps').classes('font-bold')
+
                                             async def do_return(loan_id=lid, title=l_title):
                                                 res = await mongo_db.return_book(loan_id)
                                                 if res.get('success'):

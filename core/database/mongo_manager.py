@@ -175,6 +175,8 @@ class MongoManager:
                 await self.db['faculty_requisitions'].create_index([("faculty_id", 1), ("created_at", -1)])
                 await self.db['faculty_requisitions'].create_index("status")
                 await self.db['faculty_requisitions'].create_index([("status", 1), ("created_at", -1)])
+                await self.db['faculty_requisitions'].create_index([("upvote_count", -1), ("created_at", -1)])
+                await self.db['faculty_requisitions'].create_index([("requester_role", 1), ("created_at", -1)])
                 await self.db['annotations'].create_index("id", unique=True)
                 await self.db['annotations'].create_index([("user_id", 1), ("book_id", 1), ("created_at", -1)])
                 await self.db['user_favorites'].create_index([("user_id", 1), ("book_id", 1)], unique=True)
@@ -185,6 +187,8 @@ class MongoManager:
                 await self.db['book_loans'].create_index("id", unique=True, sparse=True)
                 await self.db['book_loans'].create_index("loan_id", unique=True, sparse=True)
                 await self.db['book_loans'].create_index([("user_id", 1), ("status", 1)])
+                await self.db['book_loans'].create_index([("user_id", 1), ("status", 1), ("due_date", 1)])
+                await self.db['book_loans'].create_index([("status", 1), ("created_at", -1)])
                 await self.db['book_loans'].create_index([("book_id", 1), ("status", 1)])
                 await self.db['book_loans'].create_index([("due_date", 1)])
                 await self.db['book_loans'].create_index([("borrower_role", 1), ("status", 1)])
@@ -310,8 +314,8 @@ class MongoManager:
     async def get_session_message_count(self, session_id: str) -> int:
         return await self.chats.get_session_message_count(session_id)
 
-    async def delete_chat_session(self, session_id: str) -> bool:
-        return await self.chats.delete_chat_session(session_id)
+    async def delete_chat_session(self, session_id: str, user_id: Optional[str] = None) -> bool:
+        return await self.chats.delete_chat_session(session_id, user_id=user_id)
 
     async def get_full_session_messages(self, session_id: str) -> List[Dict[str, Any]]:
         return await self.chats.get_full_session_messages(session_id)
@@ -465,9 +469,17 @@ class MongoManager:
         self,
         user_id: str,
         avatar_url: Optional[str] = None,
-        cover_url: Optional[str] = None
+        cover_url: Optional[str] = None,
+        id_front_url: Optional[str] = None,
+        id_back_url: Optional[str] = None,
     ) -> bool:
-        return await self.users.update_user_media(user_id, avatar_url=avatar_url, cover_url=cover_url)
+        return await self.users.update_user_media(
+            user_id,
+            avatar_url=avatar_url,
+            cover_url=cover_url,
+            id_front_url=id_front_url,
+            id_back_url=id_back_url,
+        )
 
     async def get_total_user_count(self) -> int:
         return await self.users.get_total_user_count()
@@ -807,8 +819,15 @@ class MongoManager:
     async def return_book(self, loan_id: str, notes: str = "") -> Dict[str, Any]:
         return await self.circulation.return_book(loan_id=loan_id, notes=notes)
 
-    async def renew_loan(self, loan_id: str, extension_days: int = 15) -> Dict[str, Any]:
-        return await self.circulation.renew_loan(loan_id=loan_id, extension_days=extension_days)
+    async def renew_loan(
+        self,
+        loan_id: str,
+        extension_days: int = 15,
+        user_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        return await self.circulation.renew_loan(
+            loan_id=loan_id, extension_days=extension_days, user_id=user_id
+        )
 
     async def get_user_active_loans(self, user_id: str) -> List[Dict[str, Any]]:
         return await self.circulation.get_user_active_loans(user_id=user_id)

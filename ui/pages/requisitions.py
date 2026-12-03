@@ -185,11 +185,12 @@ async def requisitions_page():
                             if not data:
                                 ui.notify('No requisitions to export', type='warning')
                                 return
+                            from core.utils.security_utils import safe_js_string
                             csv_text = mongo_db.export_fmlibs002_csv(data)
                             b64 = base64.b64encode(csv_text.encode('utf-8')).decode('utf-8')
                             fn = f"NEMSU_FM-LIBS-002_Book_Requests_{filters['status']}.csv"
                             ui.run_javascript(
-                                f"const a=document.createElement('a');a.href='data:text/csv;base64,{b64}';a.download='{fn}';a.click();"
+                                f"const a=document.createElement('a');a.href='data:text/csv;base64,{b64}';a.download={safe_js_string(fn)};a.click();"
                             )
                             ui.notify('FM-LIBS-002 Book Requests exported!', type='positive')
 

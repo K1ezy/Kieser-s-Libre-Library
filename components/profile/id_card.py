@@ -1,4 +1,4 @@
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Callable
 from nicegui import ui
 from components.attendance.qr_pass import generate_qr_base64
 
@@ -72,7 +72,8 @@ def render_pvc_id_card(
     admin_code: str,
     avatar_url: Optional[str],
     initials: str,
-    address: str = "NEMSU Tandag Campus"
+    address: str = "NEMSU Tandag Campus",
+    on_inspect_id: Optional[Callable[[], Any]] = None,
 ) -> None:
     """Renders official institutional digital PVC ID badge with QR attendance pass."""
     qr_code_b64 = generate_qr_base64(inst_id)
@@ -129,8 +130,14 @@ def render_pvc_id_card(
             with ui.row().classes('items-center gap-3 shrink-0 self-center md:self-auto'):
                 with ui.element('div').classes('p-2 bg-white rounded-xl shadow-md border border-white/20 shrink-0'):
                     ui.image(qr_code_b64).classes('w-16 h-16 sm:w-20 sm:h-20 rounded-lg')
-                with ui.column().classes('gap-1'):
+                with ui.column().classes('gap-1.5'):
                     ui.label('DOOR ACCESS').classes('text-xs font-black text-indigo-300 uppercase tracking-widest')
                     ui.button('Attendance Pass', icon='qr_code_scanner', on_click=lambda: ui.navigate.to('/attendance')).props(
-                        'unelevated rounded-xl color=indigo size=sm font-bold'
-                    ).classes('shadow-md text-xs')
+                        'unelevated rounded-xl color=indigo size=sm no-caps'
+                    ).classes('w-full shadow-md text-xs font-bold')
+                    if on_inspect_id is not None:
+                        ui.button('Inspect ID', icon='badge', on_click=on_inspect_id).props(
+                            'outline rounded-xl color=white size=sm no-caps data-testid="inspect-id-btn"'
+                        ).classes(
+                            'w-full text-xs font-bold text-indigo-100 border-indigo-300/60 hover:bg-white/10'
+                        ).tooltip('Inspect front & back physical library ID')

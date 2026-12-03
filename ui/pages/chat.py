@@ -294,9 +294,10 @@ class ChatInterface:
                 ui.notify("No conversation to export.", type='warning')
                 return
 
+            from core.utils.security_utils import safe_js_string
             md_content = chat_service.export_chat_markdown(messages, self.focus_book_title, self.session_id)
             ui.download(md_content.encode('utf-8'), f"tars_chat_{self.session_id[:8]}.md")
-            ui.run_javascript(f"navigator.clipboard.writeText({repr(md_content)});")
+            ui.run_javascript(f"navigator.clipboard.writeText({safe_js_string(md_content)});")
             ui.notify("Chat exported to Markdown & copied to clipboard!", type='positive')
         except Exception as e:
             ui.notify(f"Export failed: {e}", type='negative')
@@ -307,7 +308,8 @@ class ChatInterface:
         except Exception:
             pass
         try:
-            await mongo_db.delete_chat_session(self.session_id)
+            uid = app.storage.user.get('user_id')
+            await mongo_db.delete_chat_session(self.session_id, user_id=str(uid) if uid else None)
             if self.log_container:
                 self.log_container.clear()
             self.render_welcome_state()

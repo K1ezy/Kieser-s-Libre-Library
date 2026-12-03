@@ -199,9 +199,11 @@ def setup_message_actions(content: str, copy_btn, tts_btn) -> None:
         if hasattr(copy_btn, '_client') and (copy_btn._client() is None or getattr(copy_btn._client(), '_deleted', False)):
             return
 
+        from core.utils.security_utils import safe_js_string
+
         # Clipboard action
         copy_btn.on('click', lambda c=content: (
-            ui.run_javascript(f"navigator.clipboard.writeText({repr(c)});"),
+            ui.run_javascript(f"navigator.clipboard.writeText({safe_js_string(c)});"),
             ui.notify("Response copied to clipboard!", type='positive')
         ))
 
@@ -211,7 +213,7 @@ def setup_message_actions(content: str, copy_btn, tts_btn) -> None:
             if (window.speechSynthesis.speaking) {{
                 window.speechSynthesis.cancel();
             }} else {{
-                const u = new SpeechSynthesisUtterance({repr(c[:1500])});
+                const u = new SpeechSynthesisUtterance({safe_js_string(c[:1500])});
                 u.rate = 1.0;
                 window.speechSynthesis.speak(u);
             }}

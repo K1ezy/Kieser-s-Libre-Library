@@ -147,6 +147,47 @@ async def protected_book_file(book_id: str, file_path: str, request: Request):
         return Response(status_code=404)
     return FileResponse(candidate, headers={'Cache-Control': 'private, no-store'})
 
+
+@app.get('/protected_ids/{target_user_id}/{side}', include_in_schema=False)
+async def protected_physical_id_file(
+    target_user_id: str,
+    side: str,
+    request: Request,
+    exp: Optional[int] = None,
+    sig: Optional[str] = None,
+):
+    """Serve physical ID images strictly to owner/staff via short-lived signed same-origin request."""
+    current_uid = await session_user_id()
+    if current_uid is None:
+        return Response('Sign in required.', status_code=401, headers={'Cache-Control': 'no-store'})
+    role = get_current_user_role()
+    if str(current_uid) != str(target_user_id) and role not in ('admin', 'librarian'):
+        return Response('Forbidden.', status_code=403, headers={'Cache-Control': 'no-store'})
+
+    # Block cross-site hotlinking and direct top-level browser address-bar downloads
+    sec_fetch_site = (request.headers.get('sec-fetch-site') or '').lower()
+    sec_fetch_dest = (request.headers.get('sec-fetch-dest') or '').lower()
+    if sec_fetch_site == 'cross-site' or sec_fetch_dest == 'document':
+        return Response('Direct download not permitted.', status_code=403, headers={'Cache-Control': 'no-store'})
+
+    from core.utils.media_handler import resolve_user_physical_id_path, verify_physical_id_signature
+    if not exp or not sig or not verify_physical_id_signature(target_user_id, side, str(current_uid), exp, sig):
+        return Response('Expired or invalid view token.', status_code=403, headers={'Cache-Control': 'no-store'})
+
+    candidate = resolve_user_physical_id_path(target_user_id, side)
+    if candidate is None:
+        return Response(status_code=404)
+    return FileResponse(
+        candidate,
+        headers={
+            'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+            'Pragma': 'no-cache',
+            'Content-Disposition': 'inline',
+            'Cross-Origin-Resource-Policy': 'same-origin',
+            'X-Robots-Tag': 'noindex, nofollow',
+        },
+    )
+
 STATIC_DIR = BASE_DIR / 'static'
 if not STATIC_DIR.exists():
     STATIC_DIR.mkdir(parents=True, exist_ok=True)

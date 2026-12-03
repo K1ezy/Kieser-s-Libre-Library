@@ -424,33 +424,39 @@ class ResilientRAGPipeline:
             return 0
 
     def _save_bm25_cache_unlocked(self) -> bool:
-        """Serializes the BM25 in-memory index to disk cache in data/cache/bm25_cache.pkl."""
+        """Serializes BM25 documents safely to JSON (never pickle) in data/cache/bm25_cache.json."""
         try:
-            import pickle
-            cache_path = os.path.join("data", "cache", "bm25_cache.pkl")
+            import json
+            cache_path = os.path.join("data", "cache", "bm25_cache.json")
             os.makedirs(os.path.dirname(cache_path), exist_ok=True)
-            data = {"docs": self._bm25_docs, "index": self._bm25_index}
-            with open(cache_path, "wb") as f:
-                pickle.dump(data, f)
-            logger.info("BM25 index serialized to %s.", cache_path)
+            tmp_path = cache_path + ".tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump({"docs": self._bm25_docs}, f, ensure_ascii=False)
+            os.replace(tmp_path, cache_path)
+            logger.info("BM25 document cache serialized safely to %s.", cache_path)
             return True
         except Exception as exc:
             logger.debug("Notice saving BM25 cache: %s", exc)
             return False
 
     def load_bm25_cache_if_available(self) -> bool:
-        """Loads BM25 index from disk cache in under 50ms without querying ChromaDB."""
-        cache_path = os.path.join("data", "cache", "bm25_cache.pkl")
+        """Loads BM25 corpus from safe JSON disk cache without unsafe pickle deserialization."""
+        cache_path = os.path.join("data", "cache", "bm25_cache.json")
         if not os.path.isfile(cache_path) or not self.enable_hybrid_bm25:
             return False
         try:
-            import pickle
-            with open(cache_path, "rb") as f:
-                data = pickle.load(f)
+            import json
+            with open(cache_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            docs = data.get("docs") if isinstance(data, dict) else None
+            if not isinstance(docs, list) or not docs:
+                return False
+            tokenized = [re.findall(r"[a-z0-9]+", str(d.get("text", "")).lower()) for d in docs]
+            index = BM25Okapi(tokenized) if tokenized else None
             with self._bm25_lock:
-                self._bm25_docs = data.get("docs", [])
-                self._bm25_index = data.get("index")
-            logger.info("BM25 index loaded from disk cache in <50ms (%d chunks).", len(self._bm25_docs))
+                self._bm25_docs = docs
+                self._bm25_index = index
+            logger.info("BM25 index loaded safely from JSON cache (%d chunks).", len(self._bm25_docs))
             return True
         except Exception as exc:
             logger.debug("Notice loading BM25 cache: %s", exc)

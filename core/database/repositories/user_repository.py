@@ -16,6 +16,8 @@ from core.database.repositories.base_repository import BaseRepository
 
 logger = logging.getLogger("USER_REPOSITORY")
 
+DEFAULT_COVER_URL = "/static/default_nemsu_cover.jpg"
+
 USER_ID_PATTERN = re.compile(r"^\d{2}-\d{5}$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -137,7 +139,9 @@ class UserRepository(BaseRepository):
                         "headline": user.get("headline", "Student / Researcher"),
                         "bio": user.get("bio", "Exploring knowledge with Libre-Library."),
                         "avatar_url": user.get("avatar_url") or "",
-                        "cover_url": user.get("cover_url") or "",
+                        "cover_url": user.get("cover_url") or DEFAULT_COVER_URL,
+                        "id_front_url": user.get("id_front_url") or "",
+                        "id_back_url": user.get("id_back_url") or "",
                         "joined_at": user.get("created_at", time.time())
                     }
             return {
@@ -156,7 +160,9 @@ class UserRepository(BaseRepository):
                 "headline": "Student / Researcher",
                 "bio": "Exploring knowledge with Libre-Library.",
                 "avatar_url": "",
-                "cover_url": "",
+                "cover_url": DEFAULT_COVER_URL,
+                "id_front_url": "",
+                "id_back_url": "",
                 "joined_at": time.time()
             }
         except Exception: return {}
@@ -222,24 +228,32 @@ class UserRepository(BaseRepository):
         self,
         user_id: str,
         avatar_url: Optional[str] = None,
-        cover_url: Optional[str] = None
+        cover_url: Optional[str] = None,
+        id_front_url: Optional[str] = None,
+        id_back_url: Optional[str] = None,
     ) -> bool:
-        """Updates avatar_url or cover_url for user profile."""
-        if self.db is None or not user_id: return False
+        """Updates avatar_url, cover_url, or physical ID front/back URLs for a user profile."""
+        if self.db is None or not user_id:
+            return False
         try:
-            updates = {}
+            updates: Dict[str, Any] = {}
             if avatar_url is not None:
                 updates["avatar_url"] = avatar_url
             if cover_url is not None:
                 updates["cover_url"] = cover_url
-            if not updates: return False
+            if id_front_url is not None:
+                updates["id_front_url"] = id_front_url
+            if id_back_url is not None:
+                updates["id_back_url"] = id_back_url
+            if not updates:
+                return False
             result = await self.db['users'].update_one(
-                {"id": user_id, "type": "account"},
-                {"$set": updates}
+                {"id": user_id, "$or": [{"type": "account"}, {"type": {"$exists": False}}]},
+                {"$set": updates},
             )
             return result.modified_count > 0 or result.matched_count > 0
         except Exception as e:
-            logger.error(f"Update User Media Error: {e}")
+            logger.error("Update User Media Error: %s", e)
             return False
 
     async def get_total_user_count(self) -> int:
@@ -330,15 +344,37 @@ class UserRepository(BaseRepository):
                 "ai_conversations": 0
             }
 
+    VALID_ROLES = frozenset({"student", "faculty", "librarian", "admin"})
+
+    async def _is_last_active_admin(self, user_id: str) -> bool:
+        if self.db is None:
+            return False
+        target = await self.db['users'].find_one({"id": user_id}, {"role": 1, "is_active": 1})
+        if not target or str(target.get("role", "")).lower() != "admin" or target.get("is_active") is False:
+            return False
+        active_admins = await self.db['users'].count_documents({
+            "role": "admin",
+            "is_active": {"$ne": False},
+        })
+        return active_admins <= 1
+
     async def update_user_role(self, user_id: str, new_role: str) -> bool:
-        """Promotes or demotes user role and invalidates active sessions."""
-        if self.db is None: return False
+        """Promotes or demotes user role (validating role & protecting last active admin) and invalidates sessions."""
+        if self.db is None or not user_id:
+            return False
+        norm_role = str(new_role or "").strip().lower()
+        if norm_role not in self.VALID_ROLES:
+            logger.warning("Rejected invalid role assignment: %r", new_role)
+            return False
         try:
-            await self.db['users'].update_one(
+            if norm_role != "admin" and await self._is_last_active_admin(user_id):
+                logger.warning("Blocked demoting the last remaining active admin account (%s).", user_id)
+                return False
+            result = await self.db['users'].update_one(
                 {"id": user_id},
-                {"$set": {"role": new_role}, "$inc": {"session_version": 1}},
+                {"$set": {"role": norm_role}, "$inc": {"session_version": 1}},
             )
-            return True
+            return bool(getattr(result, "matched_count", 0))
         except Exception as e:
             logger.error(f"Update User Role Error: {e}")
             return False
@@ -358,10 +394,13 @@ class UserRepository(BaseRepository):
             return False
 
     async def set_user_active(self, user_id: str, is_active: bool) -> bool:
-        """Enable or deactivate an account; deactivation invalidates active sessions."""
+        """Enable or deactivate an account; blocks deactivating the last active admin."""
         if self.db is None or not user_id:
             return False
         try:
+            if not is_active and await self._is_last_active_admin(user_id):
+                logger.warning("Blocked deactivating the last remaining active admin account (%s).", user_id)
+                return False
             update: Dict[str, Any] = {"$set": {"is_active": bool(is_active)}}
             if not is_active:
                 update["$inc"] = {"session_version": 1}
@@ -372,12 +411,19 @@ class UserRepository(BaseRepository):
             return False
 
     async def delete_user_by_id(self, user_id: str) -> bool:
-        """Deletes user account and associated personal study data."""
-        if self.db is None: return False
+        """Deletes user account and personal study data; blocks deleting the last active admin."""
+        if self.db is None or not user_id:
+            return False
         try:
+            if await self._is_last_active_admin(user_id):
+                logger.warning("Blocked deleting the last remaining active admin account (%s).", user_id)
+                return False
             await self.db['users'].delete_one({"id": user_id})
             await self.db['tasks'].delete_many({"user_id": user_id})
             await self.db['reading_progress'].delete_many({"user_id": user_id})
+            await self.db['user_favorites'].delete_many({"user_id": user_id})
+            await self.db['annotations'].delete_many({"user_id": user_id})
+            await self.db['chats'].delete_many({"user_id": user_id})
             return True
         except Exception as e:
             logger.error(f"Delete User Error: {e}")
@@ -551,7 +597,7 @@ class UserRepository(BaseRepository):
             "branch": branch_val,
             "admin_code": (admin_code or "").strip(),
             "avatar_url": (avatar_url or "").strip(),
-            "cover_url": (cover_url or "").strip(),
+            "cover_url": (cover_url or "").strip() or DEFAULT_COVER_URL,
             "is_active": True,
             "session_version": 0,
             "created_at": time.time(),

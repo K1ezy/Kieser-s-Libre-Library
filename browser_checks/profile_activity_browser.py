@@ -101,6 +101,42 @@ def check_visual_regressions(desktop):
     }''')
     assert dark_bg == 'rgb(30, 41, 59)', dark_bg
 
+    # Inspect ID button below Attendance Pass opens compact 3D flip modal and genuinely rotates Front <-> Back
+    inspect_btn = desktop.locator('[data-testid="inspect-id-btn"]')
+    assert inspect_btn.is_visible()
+    inspect_btn.click()
+    modal = desktop.locator('[data-testid="physical-id-modal"]')
+    modal.wait_for(state='visible', timeout=5000)
+    scene_box = desktop.locator('[data-testid="physical-id-scene"]').bounding_box()
+    assert scene_box and 300 <= scene_box['width'] <= 490 and 180 <= scene_box['height'] <= 320, scene_box
+    card = desktop.locator('[data-testid="physical-id-flip-card"]')
+    scene = desktop.locator('[data-testid="physical-id-scene"]')
+    assert card.evaluate("el => getComputedStyle(el).transformStyle") == 'preserve-3d'
+    assert not card.evaluate("el => el.classList.contains('is-flipped')")
+    # Click 1: 0deg -> 180deg (clockwise to Back)
+    card.click()
+    assert card.evaluate("el => el.classList.contains('is-flipped')")
+    assert scene.evaluate("el => el.style.getPropertyValue('--flip-y').trim()") == '180deg'
+    desktop.wait_for_timeout(240)
+    mid1_m31 = card.evaluate("""el => {
+        const m = getComputedStyle(el).transform.match(/matrix3d\\(([^)]+)\\)/);
+        return m ? parseFloat(m[1].split(',')[8]) : 0;
+    }""")
+    desktop.wait_for_timeout(560)
+    # Click 2: 180deg -> 360deg (continues clockwise full 360° back to Front instead of reversing)
+    card.click()
+    assert not card.evaluate("el => el.classList.contains('is-flipped')")
+    assert scene.evaluate("el => el.style.getPropertyValue('--flip-y').trim()") == '360deg'
+    desktop.wait_for_timeout(240)
+    mid2_m31 = card.evaluate("""el => {
+        const m = getComputedStyle(el).transform.match(/matrix3d\\(([^)]+)\\)/);
+        return m ? parseFloat(m[1].split(',')[8]) : 0;
+    }""")
+    # Mid-turn 1 (~90deg -> sin > 0) and mid-turn 2 (~270deg -> sin < 0) prove continuous clockwise 360° motion
+    assert mid1_m31 != 0 and mid2_m31 != 0 and (mid1_m31 * mid2_m31) < 0, (mid1_m31, mid2_m31)
+    desktop.keyboard.press('Escape')
+    modal.wait_for(state='hidden', timeout=5000)
+
 
 def main():
     port = free_port()
@@ -137,6 +173,31 @@ def main():
                 mobile_metrics = check_layout(mobile, url)
                 assert mobile_metrics['scrollerContentWidth'] > mobile_metrics['scrollerWidth'], mobile_metrics
                 assert mobile.evaluate('document.documentElement.scrollWidth') <= 376
+                # Verify smooth compositor-thread 360° clockwise flip & mobile GPU optimizations on handheld viewport
+                mobile.locator('[data-testid="inspect-id-btn"]').click()
+                m_modal = mobile.locator('[data-testid="physical-id-modal"]')
+                m_modal.wait_for(state='visible', timeout=5000)
+                m_card = mobile.locator('[data-testid="physical-id-flip-card"]')
+                m_scene = mobile.locator('[data-testid="physical-id-scene"]')
+                assert m_card.evaluate("el => getComputedStyle(el).willChange") == 'transform'
+                assert m_card.evaluate("el => getComputedStyle(el).touchAction") == 'manipulation'
+                assert m_modal.evaluate("el => getComputedStyle(el.querySelector('.libre-id-glare')).display") == 'none'
+                m_card.click()
+                assert m_scene.evaluate("el => el.style.getPropertyValue('--flip-y').trim()") == '180deg'
+                mobile.wait_for_timeout(180)
+                m_mid1 = m_card.evaluate("""el => {
+                    const m = getComputedStyle(el).transform.match(/matrix3d\\(([^)]+)\\)/);
+                    return m ? parseFloat(m[1].split(',')[8]) : 0;
+                }""")
+                mobile.wait_for_timeout(500)
+                m_card.click()
+                assert m_scene.evaluate("el => el.style.getPropertyValue('--flip-y').trim()") == '360deg'
+                mobile.wait_for_timeout(180)
+                m_mid2 = m_card.evaluate("""el => {
+                    const m = getComputedStyle(el).transform.match(/matrix3d\\(([^)]+)\\)/);
+                    return m ? parseFloat(m[1].split(',')[8]) : 0;
+                }""")
+                assert m_mid1 != 0 and m_mid2 != 0 and (m_mid1 * m_mid2) < 0, (m_mid1, m_mid2)
                 mobile.close()
             finally:
                 browser.close()

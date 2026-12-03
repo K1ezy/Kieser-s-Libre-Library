@@ -111,10 +111,20 @@ class ChatRepository(BaseRepository):
         except Exception:
             return 0
 
-    async def delete_chat_session(self, session_id: str) -> bool:
-        if self.db is None: return False
+    async def delete_chat_session(self, session_id: str, user_id: Optional[str] = None) -> bool:
+        """Deletes a chat session and its messages; enforces owner match when user_id is provided."""
+        if self.db is None or not session_id:
+            return False
         try:
-            tasks = [self.db['chats'].delete_one({'id': session_id})]
+            chat_filter: Dict[str, Any] = {'id': session_id}
+            if user_id:
+                existing = await self.db['chats'].find_one({'id': session_id}, {'user_id': 1})
+                if existing and existing.get('user_id') and str(existing.get('user_id')) != str(user_id):
+                    logger.warning("Blocked unauthorized chat delete for session %s by user %s", session_id, user_id)
+                    return False
+                chat_filter['$or'] = [{'user_id': str(user_id)}, {'user_id': {'$exists': False}}]
+
+            tasks = [self.db['chats'].delete_one(chat_filter)]
             if self.collection is not None:
                 tasks.append(self.collection.delete_many({'session_id': session_id}))
             await asyncio.gather(*tasks)
