@@ -1263,8 +1263,8 @@ class ResilientRAGPipeline:
 
                 if top_score is None:
                     top_score = score
-                    # Require meaningful lexical signal on unscoped global queries
-                    if not is_scoped and top_score < 1.5 and len(tokens) >= 2:
+                    # Require meaningful lexical signal on large unscoped global corpora
+                    if not is_scoped and n_docs >= 20 and top_score < 1.5 and len(tokens) >= 2:
                         break
                 elif score < top_score * 0.35:
                     break

@@ -7,7 +7,7 @@
     'use strict';
 
     if (typeof pdfjsLib !== 'undefined') {
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/pdf.worker.min.js';
     }
 
     // 1. Initialization Parameters
@@ -647,7 +647,7 @@
         dismissAllPopovers
     });
 
-    pdfjsLib.getDocument({ url: fileUrl, cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/', cMapPacked: true })
+    pdfjsLib.getDocument({ url: fileUrl, cMapUrl: '/static/vendor/pdfjs/cmaps/', cMapPacked: true })
         .promise
         .then(async doc => {
             pdfDoc = doc;

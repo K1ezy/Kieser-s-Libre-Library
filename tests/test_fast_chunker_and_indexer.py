@@ -94,6 +94,91 @@ class TestFastChunkerAndIndexer(unittest.IsolatedAsyncioTestCase):
             indexer._worker_thread.join(timeout=1.0)
         self.assertFalse(indexer.is_running)
 
+    def test_interrupted_indexing_is_retryable_and_resumes_all_batches(self):
+        """Stopping after batch 1 of 2 must NOT mark the book indexed; a resume run persists all batches."""
+        from unittest.mock import patch
+
+        class FakeVectors:
+            def __init__(self, n):
+                self._n = n
+
+            def tolist(self):
+                return [[0.1, 0.2] for _ in range(self._n)]
+
+        class FakeCollection:
+            def __init__(self):
+                self.upserted_ids = set()
+                self.upsert_calls = 0
+
+            def upsert(self, ids, documents, embeddings, metadatas):
+                self.upsert_calls += 1
+                self.upserted_ids.update(ids)
+
+        class FakeEmbedder:
+            def __init__(self, on_batch):
+                self._on_batch = on_batch
+
+            def encode(self, texts, **kwargs):
+                self._on_batch()
+                return FakeVectors(len(texts))
+
+        class FakeBooksCol:
+            def __init__(self, docs):
+                self.docs = docs
+
+            def find(self, query, projection=None):
+                # Honor $or: is_indexed != True filter so an already-indexed doc would be skipped
+                return [d for d in self.docs if d.get("is_indexed") is not True]
+
+            def update_one(self, q, update):
+                for d in self.docs:
+                    if d.get("id") == q.get("id") or d.get("_id") == q.get("_id"):
+                        d.update(update.get("$set", {}))
+
+        book_doc = {"id": "book-retry-1", "title": "Two Batch Book", "is_indexed": False}
+        fake_col = FakeBooksCol([book_doc])
+        fake_chroma = FakeCollection()
+        fake_chunks = [
+            {"text": f"Chunk {i}", "page_number": i + 1, "source": "digital"}
+            for i in range(6)
+        ]
+
+        rag = MockRAGPipeline()
+        rag.collection = fake_chroma
+        rag.refresh_bm25_index = lambda: None
+        indexer = BackgroundRAGIndexer(rag, books_collection=fake_col)
+
+        # Run 1: stop right after the first batch of 3 chunks (out of 6)
+        batch_counter = {"n": 0}
+        def stop_after_first_batch():
+            batch_counter["n"] += 1
+            if batch_counter["n"] == 1:
+                indexer.request_stop()
+
+        rag.embedder = FakeEmbedder(stop_after_first_batch)
+        with patch("core.services.background_indexer.fast_chunk_book", return_value=fake_chunks), \
+             patch("core.services.background_indexer.compute_fast_file_signature", return_value="sig-abc"):
+            indexer._run_worker(embed_batch_size=3)
+
+        self.assertFalse(book_doc.get("is_indexed"), "Interrupted book must NOT be marked is_indexed=True")
+        self.assertEqual(book_doc.get("indexing_status"), "pending")
+        self.assertEqual(len(fake_chroma.upserted_ids), 3)
+        self.assertEqual(indexer.completed_books, 0)
+
+        # Run 2: resume cleanly without stopping — must persist all 6 chunks and mark indexed
+        indexer.stop_requested = False
+        rag.embedder = FakeEmbedder(lambda: None)
+        with patch("core.services.background_indexer.fast_chunk_book", return_value=fake_chunks), \
+             patch("core.services.background_indexer.compute_fast_file_signature", return_value="sig-abc"):
+            indexer._run_worker(embed_batch_size=3)
+
+        self.assertTrue(book_doc.get("is_indexed"), "Resumed book must be marked is_indexed=True after all batches")
+        self.assertEqual(book_doc.get("indexing_status"), "indexed")
+        self.assertEqual(book_doc.get("chunk_count"), 6)
+        self.assertEqual(book_doc.get("file_signature"), "sig-abc")
+        self.assertEqual(len(fake_chroma.upserted_ids), 6)
+        self.assertEqual(indexer.completed_books, 1)
+
     async def test_instant_app_startup_under_one_second(self):
         """Verifies app_startup boots database and registers background tasks in < 1.0 second."""
         elapsed = await init_app_startup()

@@ -13,7 +13,7 @@ class TestMediaHandler(unittest.IsolatedAsyncioTestCase):
     """Tests file size, extension, and mime-type validation for avatar and cover uploads."""
 
     def test_validate_image_success(self):
-        valid_bytes = b"fake-png-data" * 10
+        valid_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
         valid, err, ext = validate_image("avatar.png", valid_bytes, MAX_AVATAR_SIZE, "image/png")
         self.assertTrue(valid)
         self.assertEqual(err, "")

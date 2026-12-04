@@ -112,6 +112,33 @@ class BookRepository(BaseRepository):
             logger.error(f"Search Books Error: {e}")
             return []
 
+    async def get_catalog_facets(self) -> Dict[str, List[str]]:
+        """Returns sorted distinct shelves, authors, and campuses across the entire catalog."""
+        if self.db is None:
+            return {"shelves": [], "authors": [], "campuses": []}
+        try:
+            raw_shelves, raw_authors, raw_campuses = await asyncio.gather(
+                self.db["books"].distinct("custom_shelf"),
+                self.db["books"].distinct("display_author"),
+                self.db["books"].distinct("source_campus"),
+            )
+            shelves = sorted({str(s).strip() for s in raw_shelves if isinstance(s, str) and s.strip()})
+            authors = sorted({
+                str(a).strip() for a in raw_authors
+                if isinstance(a, str) and a.strip() and a.strip().lower() != "unknown"
+            })
+            campuses_set = {
+                str(c).strip() if isinstance(c, str) and c.strip() else "Campus not specified"
+                for c in raw_campuses
+            }
+            # Ensure unspecified campus facet appears when any book lacks source_campus
+            if await self.db["books"].count_documents({"$or": [{"source_campus": {"$exists": False}}, {"source_campus": None}, {"source_campus": ""}]}) > 0:
+                campuses_set.add("Campus not specified")
+            return {"shelves": shelves, "authors": authors, "campuses": sorted(campuses_set)}
+        except Exception as e:
+            logger.error(f"Catalog Facets Error: {e}")
+            return {"shelves": [], "authors": [], "campuses": []}
+
     async def get_books_page(
         self,
         *,
@@ -119,65 +146,116 @@ class BookRepository(BaseRepository):
         page_size: int = 24,
         sort_by: str = "newest",
         format_filter: str = "All",
+        shelf_filter: str = "All",
         author_filter: str = "All",
+        campus_filter: str = "All",
+        book_ids: Optional[List[str]] = None,
         search_query: str = "",
         projection: Optional[Dict[str, int]] = None,
     ) -> Dict[str, Any]:
-        """Server-side paginated catalog query using $text search when available (DB6)."""
+        """Server-side filtered & paginated catalog query across the entire MongoDB collection."""
         safe_page = max(1, int(page))
         safe_size = min(max(1, int(page_size)), 100)
         skip = (safe_page - 1) * safe_size
         if self.db is None:
             return {"items": [], "total": 0, "page": safe_page, "page_size": safe_size}
 
-        filter_doc: Dict[str, Any] = {}
-        clean_q = (search_query or "").strip()
+        # Explicit empty book_ids (e.g. Favorites tab with 0 favorites) yields 0 matches immediately
+        if book_ids is not None and len(book_ids) == 0:
+            return {"items": [], "total": 0, "page": safe_page, "page_size": safe_size}
+
+        clauses: List[Dict[str, Any]] = []
+        if book_ids is not None:
+            clauses.append({"id": {"$in": list(book_ids)}})
+
         if format_filter and format_filter != "All":
-            filter_doc["file_type"] = {"$regex": f"^{re.escape(format_filter)}$", "$options": "i"}
+            fmt_lower = format_filter.strip().lower()
+            clauses.append({
+                "$or": [
+                    {f"formats.{fmt_lower}": {"$exists": True}},
+                    {"file_type": {"$regex": f"^{re.escape(format_filter.strip())}$", "$options": "i"}},
+                ]
+            })
+
+        if shelf_filter and shelf_filter != "All":
+            clauses.append({"custom_shelf": shelf_filter.strip()})
+
         if author_filter and author_filter != "All":
-            filter_doc["display_author"] = author_filter
+            esc_author = re.escape(author_filter.strip())
+            clauses.append({
+                "$or": [
+                    {"display_author": {"$regex": esc_author, "$options": "i"}},
+                    {"authors": {"$regex": esc_author, "$options": "i"}},
+                ]
+            })
 
-        sort_spec: List[tuple] = [("added_at", -1)]
-        if sort_by == "title_asc":
-            sort_spec = [("title", 1)]
-        elif sort_by == "title_desc":
-            sort_spec = [("title", -1)]
-        elif sort_by == "oldest":
-            sort_spec = [("added_at", 1)]
+        if campus_filter and campus_filter != "All":
+            if campus_filter == "Campus not specified":
+                clauses.append({
+                    "$or": [
+                        {"source_campus": {"$exists": False}},
+                        {"source_campus": None},
+                        {"source_campus": ""},
+                    ]
+                })
+            else:
+                clauses.append({"source_campus": campus_filter})
 
+        sort_key = (sort_by or "newest").strip().lower()
+        sort_spec: List[tuple] = [("added_at", -1), ("_id", -1)]
+        if sort_key in ("title_asc", "a-z"):
+            sort_spec = [("title", 1), ("_id", 1)]
+        elif sort_key == "title_desc":
+            sort_spec = [("title", -1), ("_id", -1)]
+        elif sort_key == "oldest":
+            sort_spec = [("added_at", 1), ("_id", 1)]
+        elif sort_key == "author":
+            sort_spec = [("display_author", 1), ("title", 1), ("_id", 1)]
+
+        def _combine(extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+            all_clauses = list(clauses)
+            if extra:
+                all_clauses.append(extra)
+            if not all_clauses:
+                return {}
+            if len(all_clauses) == 1:
+                return all_clauses[0]
+            return {"$and": all_clauses}
+
+        clean_q = (search_query or "").strip()
         try:
             if clean_q:
-                text_filter = {**filter_doc, "$text": {"$search": clean_q}}
-                total = await self.db["books"].count_documents(text_filter)
-                if total > 0:
-                    cursor = self.db["books"].find(text_filter, projection).sort(sort_spec).skip(skip).limit(safe_size)
-                    items = await cursor.to_list(length=safe_size)
-                    return {"items": items, "total": total, "page": safe_page, "page_size": safe_size}
+                try:
+                    text_filter = _combine({"$text": {"$search": clean_q}})
+                    total = await self.db["books"].count_documents(text_filter)
+                    if total > 0:
+                        cursor = self.db["books"].find(text_filter, projection).sort(sort_spec).skip(skip).limit(safe_size)
+                        items = await cursor.to_list(length=safe_size)
+                        return {"items": items, "total": total, "page": safe_page, "page_size": safe_size}
+                except Exception:
+                    pass
                 # Fallback for partial/substring or ID queries that $text stemming misses
                 escaped = re.escape(clean_q)
                 regex = {"$regex": escaped, "$options": "i"}
-                filter_doc["$or"] = [
-                    {"title": regex},
-                    {"authors": regex},
-                    {"display_author": regex},
-                    {"subjects": regex},
-                ]
+                regex_clause = {
+                    "$or": [
+                        {"title": regex},
+                        {"authors": regex},
+                        {"display_author": regex},
+                        {"subjects": regex},
+                    ]
+                }
+                filter_doc = _combine(regex_clause)
+            else:
+                filter_doc = _combine()
+
             total = await self.db["books"].count_documents(filter_doc)
             cursor = self.db["books"].find(filter_doc, projection).sort(sort_spec).skip(skip).limit(safe_size)
             items = await cursor.to_list(length=safe_size)
             return {"items": items, "total": total, "page": safe_page, "page_size": safe_size}
         except Exception as e:
-            logger.warning("Paginated catalog query fallback (%s)", e)
-            items = await self.get_all_books(
-                skip=skip,
-                limit=safe_size,
-                sort_by=sort_by,
-                format_filter=format_filter,
-                author_filter=author_filter,
-                search_query=clean_q,
-                projection=projection,
-            )
-            return {"items": items, "total": len(items), "page": safe_page, "page_size": safe_size}
+            logger.warning("Paginated catalog query error (%s)", e)
+            return {"items": [], "total": 0, "page": safe_page, "page_size": safe_size}
 
     async def get_all_books(
         self,

@@ -1,13 +1,19 @@
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from core.ai_engine.rag_pipeline import RAGPipeline
 
 class TestRAGPipeline(unittest.TestCase):
     """Verifies RAG text cleaning, chunking, and scoped query fallback prevention."""
 
     def setUp(self):
+        self._rerank_patcher = patch("core.ai_engine.rag_pipeline.ENABLE_RERANKER", False)
+        self._rerank_patcher.start()
+        self.addCleanup(self._rerank_patcher.stop)
         self.rag = RAGPipeline()
         self.rag._is_initialized = True
+        self.rag.enable_hybrid_bm25 = False
+        self.rag._reranker = None
+        self.rag._encode_query = MagicMock(return_value=[0.1] * 384)
         self.rag.collection = MagicMock()
 
     def test_clean_text_strips_null_bytes(self):

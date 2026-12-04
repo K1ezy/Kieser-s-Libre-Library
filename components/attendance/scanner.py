@@ -122,7 +122,7 @@ def render_scanner_station(
         )
 
         ui.add_body_html('''
-        <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+        <script src="/static/vendor/html5-qrcode/html5-qrcode.min.js"></script>
         <script>
         window.libreScannerRunning = false;
         window.html5QrCodeInstance = null;

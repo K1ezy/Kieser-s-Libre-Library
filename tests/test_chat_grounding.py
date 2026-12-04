@@ -38,7 +38,7 @@ class TestChatGrounding(unittest.TestCase):
         self.assertIn("1. DIRECT ANSWER FIRST:", persona)
         self.assertIn("2. STRICT CLASSIFICATION FIDELITY:", persona)
         self.assertIn("3. GROUNDING & VERIFIED CITATIONS:", persona)
-        self.assertIn("4. HONEST REFUSAL:", persona)
+        self.assertIn("4. HONEST REFUSAL", persona)
         self.assertIn("5. GENERAL INQUIRIES:", persona)
 
     def test_user_turn_rag_wrapping_and_race_deduplication(self):

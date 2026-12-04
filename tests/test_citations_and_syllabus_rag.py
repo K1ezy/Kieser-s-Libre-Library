@@ -103,12 +103,13 @@ class TestCitationLinkification(unittest.TestCase):
         self.assertEqual(linkified, llm_text)
 
     def test_render_citation_chips_opens_in_new_window(self):
-        from nicegui import ui
+        from nicegui import Client, ui
         citations = [
             {"book_id": "b_123", "title": "Test Book", "page": 42, "text": "Testing citations"}
         ]
-        container = ui.row()
-        render_citation_chips(citations, container)
+        with Client(ui.page('/')):
+            container = ui.row()
+            render_citation_chips(citations, container)
         anchors = [child for child in container.default_slot.children if getattr(child, 'tag', None) == 'a']
         self.assertEqual(len(anchors), 1)
         self.assertEqual(anchors[0]._props.get('target'), '_blank')
@@ -279,7 +280,6 @@ class TestChromaMultiBookScoping(unittest.TestCase):
         pipeline._query_cache = {}
         pipeline._get_cached = MagicMock(return_value=None)
         pipeline._set_cached = MagicMock()
-        pipeline._filter_results = ResilientRAGPipeline._filter_results
         pipeline._encode_query = MagicMock(return_value=[0.1] * 384)
 
         pipeline.collection.query.return_value = {
@@ -289,12 +289,14 @@ class TestChromaMultiBookScoping(unittest.TestCase):
             "distances": [[0.25, 0.35]],
         }
 
-        hits = pipeline.search_with_metadata(
-            query="concurrency deadlock",
-            candidate_book_ids=["b1", "b2"],
-            course_code_scope="CS 401",
-            top_k=5,
-        )
+        from unittest.mock import patch
+        with patch("core.ai_engine.rag_pipeline.ENABLE_RERANKER", False):
+            hits = pipeline.search_with_metadata(
+                query="concurrency deadlock",
+                candidate_book_ids=["b1", "b2"],
+                course_code_scope="CS 401",
+                top_k=5,
+            )
 
         pipeline.collection.query.assert_called_once()
         call_kwargs = pipeline.collection.query.call_args[1]

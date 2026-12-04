@@ -244,6 +244,12 @@ class MongoManager:
     async def get_all_books(self, *args, **kwargs) -> List[Dict[str, Any]]:
         return await self.books.get_all_books(*args, **kwargs)
 
+    async def get_books_page(self, *args, **kwargs) -> Dict[str, Any]:
+        return await self.books.get_books_page(*args, **kwargs)
+
+    async def get_catalog_facets(self) -> Dict[str, List[str]]:
+        return await self.books.get_catalog_facets()
+
     async def get_catalog_format_counts(self) -> Dict[str, int]:
         return await self.books.get_catalog_format_counts()
 

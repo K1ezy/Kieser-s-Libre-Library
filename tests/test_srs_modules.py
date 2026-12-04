@@ -101,6 +101,7 @@ class TestSRSModules(unittest.IsolatedAsyncioTestCase):
         mock_db = MagicMock()
         repo.set_db(mock_db)
         mock_db.__getitem__.return_value = mock_db
+        mock_db.find_one = AsyncMock(return_value={"id": "user-456", "role": "student", "is_active": True})
         mock_db.update_one = AsyncMock(return_value=MagicMock(modified_count=1))
 
         # Promote to librarian

@@ -257,7 +257,7 @@ class UserTelemetryEngine:
         acct = normalize_account_key(account_key)
         tz_ph = datetime.timezone(datetime.timedelta(hours=8))
         now = datetime.datetime.now(tz_ph)
-        today_str = now.date().isoformat()
+        today_str = self._local_today().isoformat()
         now_iso = now.isoformat(timespec='seconds')
 
         with self._connect() as conn:

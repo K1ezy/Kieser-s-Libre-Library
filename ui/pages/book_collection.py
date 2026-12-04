@@ -2,7 +2,7 @@ from nicegui import ui, app
 import json
 import logging
 import urllib.parse
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from datetime import datetime
 from components.catalog_status_tabs import render_catalog_status_tabs
 from components.sidebar import sidebar
@@ -50,10 +50,20 @@ class BookCollection:
     ):
         self.books: List[Dict[str, Any]] = []
         self.filtered_list: List[Dict[str, Any]] = []
+        self.total_catalog_books: int = 0
+        self.total_matches: int = 0
         self.user_progress: Dict[str, Dict[str, Any]] = {}
         self.user_favorites: set = set()
         self.batch_size = 28
+        self.current_page = 1
         self.current_index = 0
+        self._query_seq = 0
+        self._catalog_proj = {
+            "_id": 0, "id": 1, "title": 1, "display_author": 1, "authors": 1,
+            "file_type": 1, "formats": 1, "cover_image": 1, "custom_shelf": 1,
+            "added_at": 1, "created_at": 1, "is_favorite": 1,
+            "source_campus": 1,
+        }
 
         valid_sorts = {'Newest', 'Oldest', 'A-Z', 'Author'}
         valid_tabs = {'all', 'favorites', 'reading', 'want_to_read', 'completed'}
@@ -86,6 +96,22 @@ class BookCollection:
         self.reset_filter_btn = None
         self.status_tab_container = None
 
+    @property
+    def search_query(self) -> str:
+        return str(self.state.get('search_term') or '')
+
+    def _status_tab_book_ids(self) -> Optional[List[str]]:
+        st = self.state.get('status_tab', 'all')
+        if st == 'favorites':
+            return sorted(self.user_favorites)
+        if st == 'reading':
+            return [bid for bid, p in self.user_progress.items() if p.get('status') in ('reading', 'currently_reading')]
+        if st == 'want_to_read':
+            return [bid for bid, p in self.user_progress.items() if p.get('status') in ('want_to_read', 'to_read')]
+        if st == 'completed':
+            return [bid for bid, p in self.user_progress.items() if p.get('status') in ('completed', 'done')]
+        return None
+
     def reset_filters(self):
         """Clears all active search and filter constraints."""
         self.state['search_term'] = ''
@@ -111,57 +137,38 @@ class BookCollection:
         self.apply_filters_and_sort()
 
     async def load_books(self):
-        """Loads books and user reading statuses from database."""
+        """Loads catalog facets, total counts, user reading statuses, and page 1 from MongoDB."""
         if 'search_filter' in app.storage.client:
             self.state['search_term'] = app.storage.client.pop('search_filter')
 
         import asyncio
-        catalog_proj = {
-            "_id": 0, "id": 1, "title": 1, "display_author": 1, "authors": 1,
-            "file_type": 1, "formats": 1, "cover_image": 1, "custom_shelf": 1,
-            "added_at": 1, "created_at": 1, "is_favorite": 1,
-            "source_campus": 1,
-        }
 
         try:
             uid = app.storage.user.get('user_id') or app.storage.user.get('token')
-            tasks = [mongo_db.get_all_books(limit=2000, sort_by='newest', projection=catalog_proj)]
+            tasks = [
+                mongo_db.get_total_book_count(),
+                mongo_db.get_catalog_facets(),
+            ]
             if uid:
-                tasks.append(mongo_db.get_reading_history(uid, limit=1000))
+                tasks.append(mongo_db.get_reading_history(uid, limit=5000))
                 tasks.append(mongo_db.get_user_favorite_book_ids(uid))
 
             results = await asyncio.gather(*tasks, return_exceptions=True)
-            all_books = results[0] if isinstance(results[0], list) else []
-            self.books = all_books or []
+            self.total_catalog_books = int(results[0]) if isinstance(results[0], int) else 0
+            facets = results[1] if isinstance(results[1], dict) else {}
 
-            if uid and len(results) >= 3:
-                prog_list = results[1] if isinstance(results[1], list) else []
-                fav_ids = results[2] if isinstance(results[2], list) else []
+            if uid and len(results) >= 4:
+                prog_list = results[2] if isinstance(results[2], list) else []
+                fav_ids = results[3] if isinstance(results[3], list) else []
                 self.user_progress = {p.get('book_id'): p for p in prog_list if p.get('book_id')}
                 self.user_favorites = set(fav_ids)
             else:
                 self.user_progress = {}
                 self.user_favorites = set()
 
-            # Extract distinct shelves
-            shelves = set()
-            authors = set()
-            campuses = set()
-            for b in self.books:
-                campuses.add(b.get('source_campus') or 'Campus not specified')
-                s = b.get('custom_shelf')
-                if s and isinstance(s, str) and s.strip():
-                    shelves.add(s.strip())
-
-                auth = b.get('display_author') or b.get('authors', 'Unknown')
-                if isinstance(auth, list) and auth:
-                    auth = auth[0].get('name', str(auth[0])) if isinstance(auth[0], dict) else str(auth[0])
-                if auth and str(auth).lower() != 'unknown':
-                    authors.add(str(auth).strip())
-
-            self.unique_shelves = ['All'] + sorted(list(shelves))
-            self.unique_authors = ['All'] + sorted(list(authors))
-            self.unique_campuses = ['All'] + sorted(campuses)
+            self.unique_shelves = ['All'] + list(facets.get('shelves') or [])
+            self.unique_authors = ['All'] + list(facets.get('authors') or [])
+            self.unique_campuses = ['All'] + list(facets.get('campuses') or [])
 
             if self.shelf_select:
                 self.shelf_select.options = self.unique_shelves
@@ -182,13 +189,15 @@ class BookCollection:
                 self.campus_select.update()
 
             self.render_status_tabs()
-            self.apply_filters_and_sort()
+            await self.fetch_catalog_page(reset=True)
 
         except Exception as e:
             logger.error(f"Error loading books: {e}", exc_info=True)
             ui.notify(f"Error loading library: {e}", type='negative')
             self.books = []
             self.filtered_list = []
+            self.total_catalog_books = 0
+            self.total_matches = 0
             # Clear shimmer placeholders so a failed load never leaves them spinning
             if self.grid_container:
                 self.grid_container.clear()
@@ -203,11 +212,11 @@ class BookCollection:
         if not self.status_tab_container:
             return
         counts = {
-            'all': len(self.books),
-            'favorites': sum(1 for b in self.books if b.get('id') in self.user_favorites),
-            'reading': sum(1 for b in self.books if self.user_progress.get(b.get('id'), {}).get('status') in ('reading', 'currently_reading')),
-            'want_to_read': sum(1 for b in self.books if self.user_progress.get(b.get('id'), {}).get('status') in ('want_to_read', 'to_read')),
-            'completed': sum(1 for b in self.books if self.user_progress.get(b.get('id'), {}).get('status') in ('completed', 'done')),
+            'all': self.total_catalog_books,
+            'favorites': len(self.user_favorites),
+            'reading': sum(1 for p in self.user_progress.values() if p.get('status') in ('reading', 'currently_reading')),
+            'want_to_read': sum(1 for p in self.user_progress.values() if p.get('status') in ('want_to_read', 'to_read')),
+            'completed': sum(1 for p in self.user_progress.values() if p.get('status') in ('completed', 'done')),
         }
 
         def on_select_tab(tid: str):
@@ -223,77 +232,55 @@ class BookCollection:
         )
 
     def apply_filters_and_sort(self):
-        """Filters and sorts the book list safely without type comparison crashes."""
-        temp_list = self.books.copy()
+        """Schedules a fresh server-side MongoDB filtered query (page 1)."""
+        import asyncio
+        try:
+            loop = asyncio.get_running_loop()
+            loop.create_task(self.fetch_catalog_page(reset=True))
+        except RuntimeError:
+            pass
 
-        # 1. Reading Status Filter
-        st = self.state['status_tab']
-        if st == 'favorites':
-            temp_list = [b for b in temp_list if b.get('id') in self.user_favorites]
-        elif st == 'reading':
-            temp_list = [b for b in temp_list if self.user_progress.get(b.get('id'), {}).get('status') in ('reading', 'currently_reading')]
-        elif st == 'want_to_read':
-            temp_list = [b for b in temp_list if self.user_progress.get(b.get('id'), {}).get('status') in ('want_to_read', 'to_read')]
-        elif st == 'completed':
-            temp_list = [b for b in temp_list if self.user_progress.get(b.get('id'), {}).get('status') in ('completed', 'done')]
+    async def fetch_catalog_page(self, *, reset: bool = True):
+        """Executes server-side filtered & paginated query directly in MongoDB."""
+        self._query_seq += 1
+        seq = self._query_seq
 
-        # 2. Text Search
-        query = self.state['search_term'].lower().strip()
-        if query:
-            temp_list = [
-                b for b in temp_list
-                if query in str(b.get('title', '')).lower() or
-                   query in str(b.get('display_author', '')).lower() or
-                   query in str(b.get('authors', '')).lower()
-            ]
+        if reset:
+            self.current_page = 1
+            self.current_index = 0
+            self.filtered_list = []
 
-        # 3. Format Filter
-        fmt = self.state['format_filter']
-        if fmt != 'All':
-            temp_list = [
-                b for b in temp_list
-                if fmt.lower() in [k.lower() for k in b.get('formats', {}).keys()] or
-                   fmt.lower() == str(b.get('file_type', '')).lower()
-            ]
+        res = await mongo_db.get_books_page(
+            page=self.current_page,
+            page_size=self.batch_size,
+            sort_by=self.state['sort_by'],
+            format_filter=self.state['format_filter'],
+            shelf_filter=self.state['shelf_filter'],
+            author_filter=self.state['author_filter'],
+            campus_filter=self.state['campus_filter'],
+            book_ids=self._status_tab_book_ids(),
+            search_query=self.state['search_term'],
+            projection=self._catalog_proj,
+        )
+        # Drop stale response if a newer filter/search was triggered while awaiting MongoDB
+        if seq != self._query_seq:
+            return
 
-        # 4. Custom Shelf Filter
-        shelf = self.state['shelf_filter']
-        if shelf != 'All':
-            temp_list = [b for b in temp_list if str(b.get('custom_shelf', '')).strip() == shelf]
-
-        # 5. Author Filter
-        author = self.state['author_filter']
-        if author != 'All':
-            temp_list = [
-                b for b in temp_list
-                if author in str(b.get('display_author', '')) or author in str(b.get('authors', ''))
-            ]
-
-        campus = self.state['campus_filter']
-        if campus != 'All':
-            temp_list = [
-                b for b in temp_list
-                if (b.get('source_campus') or 'Campus not specified') == campus
-            ]
-
-        # 6. Safe Sorting (Guaranteed no datetime vs float TypeErrors)
-        sort_mode = self.state['sort_by']
-        if sort_mode == 'Newest':
-            temp_list.sort(key=lambda x: to_timestamp(x.get('added_at') or x.get('created_at')), reverse=True)
-        elif sort_mode == 'Oldest':
-            temp_list.sort(key=lambda x: to_timestamp(x.get('added_at') or x.get('created_at')))
-        elif sort_mode == 'A-Z':
-            temp_list.sort(key=lambda x: str(x.get('title') or '').lower())
-        elif sort_mode == 'Author':
-            temp_list.sort(key=lambda x: str(x.get('display_author') or x.get('authors') or '').lower())
-
-        self.filtered_list = temp_list
+        batch = list(res.get('items') or [])
+        self.total_matches = int(res.get('total') or 0)
+        if reset:
+            self.filtered_list = batch
+            self.books = batch
+            if self.grid_container:
+                self.grid_container.clear()
+        else:
+            self.filtered_list.extend(batch)
 
         if self.hero_count_label:
-            if len(self.filtered_list) == len(self.books):
-                self.hero_count_label.text = f"{len(self.filtered_list)} books available"
+            if self.total_matches == self.total_catalog_books:
+                self.hero_count_label.text = f"{self.total_catalog_books} books available"
             else:
-                self.hero_count_label.text = f"Showing {len(self.filtered_list)} of {len(self.books)} books"
+                self.hero_count_label.text = f"Showing {self.total_matches} of {self.total_catalog_books} books"
 
         if self.active_filter_summary:
             is_filtered = (
@@ -306,23 +293,21 @@ class BookCollection:
                 self.state['status_tab'] != 'all'
             )
             if is_filtered:
-                self.active_filter_summary.text = f"{len(self.filtered_list)} matches"
+                self.active_filter_summary.text = f"{self.total_matches} matches"
                 if self.reset_filter_btn:
                     self.reset_filter_btn.set_visibility(True)
             else:
-                self.active_filter_summary.text = f"{len(self.books)} books total"
+                self.active_filter_summary.text = f"{self.total_catalog_books} books total"
                 if self.reset_filter_btn:
                     self.reset_filter_btn.set_visibility(False)
 
-        self.current_index = 0
-        self._sync_url_query()
-        if self.grid_container:
-            self.grid_container.clear()
+        if reset:
+            self._sync_url_query()
 
-        self.load_more_batch()
+        self._render_batch(batch)
 
     def _sync_url_query(self):
-        """Persist active catalog filters & sort order in the browser URL (Phase 10 QoL)."""
+        """Persist active catalog filters & sort order in the browser URL."""
         params = {}
         if self.state['search_term'].strip():
             params['q'] = self.state['search_term'].strip()
@@ -344,16 +329,21 @@ class BookCollection:
         except Exception:
             pass
 
-    def load_more_batch(self):
-        """Infinite scroll: renders next batch of book cards."""
-        start = self.current_index
-        end = start + self.batch_size
-        batch = self.filtered_list[start:end]
+    async def load_more_batch(self):
+        """Fetches and appends the next page of books from MongoDB."""
+        if self.current_index >= self.total_matches:
+            return
+        self.current_page += 1
+        await self.fetch_catalog_page(reset=False)
 
+    def _render_batch(self, batch: List[Dict[str, Any]]):
+        """Renders a batch of book cards (or the empty/no-matches state with Request-a-Book handoff)."""
+        if not self.grid_container:
+            return
         with self.grid_container:
             if not self.filtered_list:
                 role = get_current_user_role()
-                if not self.books:
+                if self.total_catalog_books == 0:
                     if role in ('admin', 'librarian'):
                         EmptyState(
                             "No books in the catalog yet",
@@ -382,20 +372,25 @@ class BookCollection:
                         classes="col-span-full my-6",
                     )
 
-                    def _request_missing_book():
-                        app.storage.user['request_book_title'] = (self.search_query or '').strip()
+                    query_txt = (self.state.get('search_term') or '').strip()
+
+                    def _request_missing_book(q: str = query_txt):
+                        app.storage.user['request_book_title'] = q
                         ui.navigate.to('/requisitions')
 
                     with ui.row().classes('col-span-full justify-center -mt-3 mb-4'):
                         ui.button(
-                            f'Request "{self.search_query.strip()}" for the Library'
-                            if (self.search_query or '').strip()
+                            f'Request "{query_txt}" for the Library'
+                            if query_txt
                             else "Can't find it? Request a Book",
                             icon='post_add',
                             on_click=_request_missing_book,
                         ).props('outline rounded-xl color=indigo no-caps data-testid="catalog-request-missing-btn"').classes(
                             'min-h-[44px] font-bold px-5 text-xs sm:text-sm'
                         )
+                if self.load_more_btn:
+                    self.load_more_btn.disable()
+                    self.load_more_btn.text = 'End of Collection'
                 return
 
             can_delete = get_current_user_role() in ('admin', 'librarian')
@@ -407,10 +402,10 @@ class BookCollection:
                     book['progress_percent'] = self.user_progress[b_id].get('progress_percent')
                 book_card(book, action_target='book', on_delete=delete_cb)
 
-        self.current_index = end
+        self.current_index = len(self.filtered_list)
 
         if self.load_more_btn:
-            if self.current_index >= len(self.filtered_list):
+            if self.current_index >= self.total_matches:
                 self.load_more_btn.disable()
                 self.load_more_btn.text = 'End of Collection'
             else:

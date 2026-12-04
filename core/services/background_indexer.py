@@ -235,7 +235,23 @@ class BackgroundRAGIndexer:
                     # Yield GIL between embedding batches
                     time.sleep(0.005)
 
-                # 4. Mark book as indexed with its file signature
+                # 4. Record completion ONLY after every batch is persisted
+                if self.stop_requested or persisted < total_c:
+                    partial_fields = {
+                        "is_indexed": False,
+                        "chunk_count": persisted,
+                        "vector_chunks_count": persisted,
+                        "indexing_status": "pending",
+                    }
+                    try:
+                        q = {"_id": book_doc["_id"]} if "_id" in book_doc else {"id": book_id}
+                        if hasattr(col, "update_one"):
+                            col.update_one(q, {"$set": partial_fields})
+                    except Exception as up_err:
+                        logger.debug("Notice updating paused index status for %s: %s", book_id, up_err)
+                    self.status_message = "Indexing paused by user."
+                    break
+
                 update_fields = {
                     "is_indexed": True,
                     "chunk_count": persisted,

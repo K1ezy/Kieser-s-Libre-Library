@@ -66,6 +66,8 @@ jobs:
         run: python -m browser_checks.profile_activity_browser
       - name: Check responsive viewports and a11y landmarks in Chromium
         run: python -m browser_checks.responsive_check
+      - name: Check offline PDF, EPUB, and QR reader bundles in Chromium
+        run: python -m browser_checks.offline_readers_browser
 
   security-report:
     runs-on: ubuntu-latest
