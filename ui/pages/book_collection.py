@@ -93,7 +93,7 @@ class BookCollection:
         self.sort_select = None
         self.search_input = None
         self.active_filter_summary = None
-        self.reset_filter_btn = None
+        self.filters_summary_row = None
         self.status_tab_container = None
 
     @property
@@ -278,7 +278,8 @@ class BookCollection:
 
         if self.hero_count_label:
             if self.total_matches == self.total_catalog_books:
-                self.hero_count_label.text = f"{self.total_catalog_books} books available"
+                noun = 'book' if self.total_catalog_books == 1 else 'books'
+                self.hero_count_label.text = f"{self.total_catalog_books} {noun} available"
             else:
                 self.hero_count_label.text = f"Showing {self.total_matches} of {self.total_catalog_books} books"
 
@@ -292,14 +293,15 @@ class BookCollection:
                 self.state['sort_by'] != 'Newest' or
                 self.state['status_tab'] != 'all'
             )
-            if is_filtered:
-                self.active_filter_summary.text = f"{self.total_matches} matches"
-                if self.reset_filter_btn:
-                    self.reset_filter_btn.set_visibility(True)
-            else:
-                self.active_filter_summary.text = f"{self.total_catalog_books} books total"
-                if self.reset_filter_btn:
-                    self.reset_filter_btn.set_visibility(False)
+            facets = [
+                self.state[key] for key in ('format_filter', 'shelf_filter', 'author_filter', 'campus_filter')
+                if self.state[key] != 'All'
+            ]
+            if self.state['sort_by'] != 'Newest':
+                facets.append(f"Sort: {self.state['sort_by']}")
+            self.active_filter_summary.text = ' · '.join(facets)
+            if self.filters_summary_row:
+                self.filters_summary_row.set_visibility(is_filtered)
 
         if reset:
             self._sync_url_query()
@@ -367,8 +369,6 @@ class BookCollection:
                         "No books match your filters",
                         "Try clearing your search terms or switching to another shelf or format.",
                         icon="menu_book",
-                        action_label="Reset Filters",
-                        on_action=self.reset_filters,
                         classes="col-span-full my-6",
                     )
 
@@ -448,20 +448,20 @@ class BookCollection:
         header(drawer_reference=drawer)
         pull_to_refresh()
 
-        with ui.column().classes('w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1700px] mx-auto pb-16 safe-pb-mobile-nav'):
+        with ui.column().classes('libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1700px] mx-auto'):
 
             # --- COMPACT WORKSPACE HEADER (Streamlined Document Workspace) ---
-            with ui.row().classes('w-full justify-between items-center mb-4 sm:mb-5 gap-3 flex-wrap'):
+            with ui.row().classes('w-full justify-between items-center sm:mb-5 gap-2 sm:gap-3 flex-wrap'):
                 with ui.row().classes('items-center gap-3'):
                     with ui.element('div').classes('p-2.5 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 shadow-xs shrink-0 flex items-center justify-center'):
                         ui.icon('local_library', size='sm')
                     with ui.column().classes('gap-0.5'):
                         with ui.row().classes('items-center gap-2.5 flex-wrap'):
-                            ui.label('Library Archive').classes('text-xl sm:text-2xl font-black text-slate-900 tracking-tight')
+                            ui.label('Catalog').classes('text-xl sm:text-2xl font-black text-slate-900 tracking-tight')
                             self.hero_count_label = ui.label('Loading collection...').classes(
                                 'text-xs font-bold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full border border-indigo-200/80 shadow-xs'
                             )
-                        ui.label('Search, filter, and organize your document collection and reading catalog.').classes('text-xs sm:text-sm text-slate-500 font-medium')
+                        ui.label('Search, filter, and organize your document collection and reading catalog.').classes('hidden sm:block text-xs sm:text-sm text-slate-500 font-medium')
                 
                 # Workspace Actions: OPDS Feed & Refresh
                 with ui.row().classes('items-center gap-2'):
@@ -469,83 +469,88 @@ class BookCollection:
                         navigator.clipboard.writeText(window.location.origin + '/opds');
                         alert('OPDS Catalog Feed URL copied: ' + window.location.origin + '/opds');
                     """)).props('flat dense rounded-xl text-color=slate-700 size=sm font-bold')\
-                       .classes('bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs')\
+                       .classes('libre-touch-target bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs')\
                        .tooltip('Copy OPDS Feed URL for KOReader / Moon+ Reader')
 
                     ui.button(icon='refresh', on_click=self.load_books)\
                         .props('flat dense round text-color=slate-700 size=sm aria-label="Reload Library Catalog"')\
-                        .classes('bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs')\
+                        .classes('libre-touch-target bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs')\
                         .tooltip('Reload Library Catalog')
 
             # --- FILTER & SEARCH CONTROL CENTER WINDOW ---
-            with ui.card().classes('w-full bg-white border border-slate-200 p-4 sm:p-6 mb-6 sm:mb-8 rounded-2xl sm:rounded-3xl shadow-sm gap-4'):
+            with ui.card().classes('w-full bg-white border border-slate-200 p-2.5 sm:p-6 mb-1 sm:mb-8 rounded-2xl sm:rounded-3xl shadow-sm gap-2 sm:gap-4'):
                 
                 # 1. Search Bar & Summary
-                with ui.row().classes('w-full items-center justify-between gap-3 flex-wrap'):
-                    with ui.row().classes('items-center gap-2 flex-1 min-w-[240px]'):
-                        self.search_input = ui.input(placeholder='Search Title, Author, or Keyword... (Press /)',
-                                 on_change=lambda e: (self.state.update({'search_term': e.value}), self.apply_filters_and_sort())) \
-                            .bind_value(self.state, 'search_term') \
-                            .props('id=global-search-input outlined rounded-xl dense icon=search clearable bg-color=slate-50') \
-                            .classes('w-full text-sm')
+                self.search_input = ui.input(
+                    label='Search catalog', placeholder='Title, author, or keyword',
+                    on_change=lambda e: (self.state.update({'search_term': e.value}), self.apply_filters_and_sort()),
+                ).bind_value(self.state, 'search_term').props(
+                    'id=global-search-input outlined rounded-xl dense stack-label clearable bg-color=slate-50'
+                ).classes('w-full text-sm libre-field-target')
 
-                    with ui.row().classes('items-center gap-2 shrink-0'):
-                        self.active_filter_summary = ui.label('').classes('text-xs font-bold text-slate-500')
-                        self.reset_filter_btn = ui.button('Reset Filters', icon='restart_alt', on_click=self.reset_filters) \
-                            .props('flat rounded-xl color=indigo size=sm font-bold').classes('text-xs')
-                        self.reset_filter_btn.set_visibility(False)
+                with ui.row().classes('w-full items-center gap-2 min-w-0 flex-wrap') as active_filters:
+                    self.filters_summary_row = active_filters
+                    self.active_filter_summary = ui.label('').classes(
+                        'text-sm text-muted-ink min-w-0 break-words'
+                    ).props('role=status aria-live=polite')
+                    ui.button('Reset Filters', icon='restart_alt', on_click=self.reset_filters) \
+                        .props('flat rounded-xl color=indigo size=sm no-caps font-bold').classes('text-sm min-h-[44px]')
+                active_filters.set_visibility(False)
 
                 # 2. Reading Status Tabs
                 self.status_tab_container = ui.column().classes('w-full')
 
-                # 3. Catalog filters
-                with ui.grid().classes('w-full grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 pt-3 border-t border-slate-100'):
+                with ui.expansion('Filters', icon='filter_list').classes(
+                    'libre-disclosure w-full min-w-0 rounded-xl border border-slate-200'
+                ).props('dense data-testid="catalog-filters"'):
+                    # 3. Catalog filters
+                    with ui.grid().classes('w-full grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 pt-3 border-t border-slate-100'):
                     
-                    # Column 1: Format
-                    with ui.column().classes('gap-1 w-full'):
-                        with ui.row().classes('items-center gap-1.5 px-0.5'):
-                            ui.icon('picture_as_pdf', size='14px').classes('text-indigo-600')
-                            ui.label('Format').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
-                        self.format_select = ui.select(self.unique_formats, value='All',
-                                  on_change=lambda e: (self.state.update({'format_filter': e.value}), self.apply_filters_and_sort())) \
-                            .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
+                        # Column 1: Format
+                        with ui.column().classes('gap-1 w-full'):
+                            with ui.row().classes('items-center gap-1.5 px-0.5'):
+                                ui.icon('picture_as_pdf', size='14px').classes('text-indigo-600')
+                                ui.label('Format').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
+                            self.format_select = ui.select(self.unique_formats, value='All',
+                                      on_change=lambda e: (self.state.update({'format_filter': e.value}), self.apply_filters_and_sort())) \
+                                .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
 
-                    # Column 2: Custom Shelf
-                    with ui.column().classes('gap-1 w-full'):
-                        with ui.row().classes('items-center gap-1.5 px-0.5'):
-                            ui.icon('collections_bookmark', size='14px').classes('text-indigo-600')
-                            ui.label('Custom Shelf').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
-                        self.shelf_select = ui.select(self.unique_shelves, value='All',
-                                  on_change=lambda e: (self.state.update({'shelf_filter': e.value}), self.apply_filters_and_sort())) \
-                            .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
+                        # Column 2: Custom Shelf
+                        with ui.column().classes('gap-1 w-full'):
+                            with ui.row().classes('items-center gap-1.5 px-0.5'):
+                                ui.icon('collections_bookmark', size='14px').classes('text-indigo-600')
+                                ui.label('Custom Shelf').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
+                            self.shelf_select = ui.select(self.unique_shelves, value='All',
+                                      on_change=lambda e: (self.state.update({'shelf_filter': e.value}), self.apply_filters_and_sort())) \
+                                .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
 
-                    # Column 3: Author
-                    with ui.column().classes('gap-1 w-full'):
-                        with ui.row().classes('items-center gap-1.5 px-0.5'):
-                            ui.icon('person', size='14px').classes('text-indigo-600')
-                            ui.label('Author').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
-                        self.author_select = ui.select(self.unique_authors, value='All',
-                                  on_change=lambda e: (self.state.update({'author_filter': e.value}), self.apply_filters_and_sort())) \
-                            .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
+                        # Column 3: Author
+                        with ui.column().classes('gap-1 w-full'):
+                            with ui.row().classes('items-center gap-1.5 px-0.5'):
+                                ui.icon('person', size='14px').classes('text-indigo-600')
+                                ui.label('Author').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
+                            self.author_select = ui.select(self.unique_authors, value='All',
+                                      on_change=lambda e: (self.state.update({'author_filter': e.value}), self.apply_filters_and_sort())) \
+                                .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
 
-                    # Column 4: Source Campus
-                    with ui.column().classes('gap-1 w-full'):
-                        with ui.row().classes('items-center gap-1.5 px-0.5'):
-                            ui.icon('location_on', size='14px').classes('text-indigo-600')
-                            ui.label('Source Campus').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
-                        self.campus_select = ui.select(
-                            self.unique_campuses, value='All',
-                            on_change=lambda e: (self.state.update({'campus_filter': e.value}), self.apply_filters_and_sort()),
-                        ).props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
+                        # Column 4: Source Campus
+                        with ui.column().classes('gap-1 w-full'):
+                            with ui.row().classes('items-center gap-1.5 px-0.5'):
+                                ui.icon('location_on', size='14px').classes('text-indigo-600')
+                                ui.label('Source Campus').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
+                            self.campus_select = ui.select(
+                                self.unique_campuses, value='All',
+                                on_change=lambda e: (self.state.update({'campus_filter': e.value}), self.apply_filters_and_sort()),
+                            ).props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
 
-                    # Column 5: Sort By
-                    with ui.column().classes('gap-1 w-full'):
-                        with ui.row().classes('items-center gap-1.5 px-0.5'):
-                            ui.icon('swap_vert', size='14px').classes('text-indigo-600')
-                            ui.label('Sort By').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
-                        self.sort_select = ui.select(['Newest', 'Oldest', 'A-Z', 'Author'], value='Newest',
-                                  on_change=lambda e: (self.state.update({'sort_by': e.value}), self.apply_filters_and_sort())) \
-                            .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
+                        # Column 5: Sort By
+                        with ui.column().classes('gap-1 w-full'):
+                            with ui.row().classes('items-center gap-1.5 px-0.5'):
+                                ui.icon('swap_vert', size='14px').classes('text-indigo-600')
+                                ui.label('Sort By').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
+                            self.sort_select = ui.select(['Newest', 'Oldest', 'A-Z', 'Author'], value='Newest',
+                                      on_change=lambda e: (self.state.update({'sort_by': e.value}), self.apply_filters_and_sort())) \
+                                .props('outlined rounded-xl dense options-dense bg-color=slate-50').classes('w-full text-xs sm:text-sm font-medium')
 
             # --- BOOKS GRID (Fluid Auto-Adjusting Layout across all mobile & desktop viewports) ---
             with ui.column().classes('w-full mb-8'):

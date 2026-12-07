@@ -373,26 +373,25 @@ class SummarizerTool:
         drawer = sidebar()
         header(drawer_reference=drawer)
 
-        with ui.column().classes('libre-page-shell w-full max-w-[1600px] mx-auto pb-16 safe-pb-mobile-nav'):
-            with ui.column().classes('gap-1 mb-5 sm:mb-7'):
+        with ui.column().classes('libre-page-shell w-full max-w-[1600px] mx-auto'):
+            with ui.column().classes('gap-1 sm:mb-7'):
                 ui.label('Document Summarizer').classes('text-2xl sm:text-3xl font-black text-slate-900 tracking-tight')
                 ui.label(
                     'Instant cited summaries from library books or photographed notes — with optional grounded TARS AI polish.'
-                ).classes('text-xs sm:text-sm text-slate-600')
+                ).classes('hidden sm:block text-xs sm:text-sm text-slate-600')
 
-            with ui.row().classes('w-full gap-5 sm:gap-7 items-start flex-col lg:flex-row'):
+            with ui.row().classes('w-full gap-2 sm:gap-7 items-start flex-col lg:flex-row'):
                 # LEFT: Controls Card
                 with ui.card().classes(
-                    'w-full lg:w-88 lg:shrink-0 p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm gap-3.5'
+                    'w-full lg:w-88 lg:shrink-0 p-2.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm gap-2 sm:gap-3.5'
                 ):
                     # Source Switcher: Library Book vs Image / Notes OCR
-                    ui.label('Source').classes('font-bold text-xs text-slate-600 uppercase tracking-wider')
                     ui.toggle(
                         {'book': 'Library Book', 'images': 'Image / Notes OCR'},
                         value=self.source_type,
                         on_change=lambda e: self._switch_source(e.value),
                     ).props('unelevated spread no-caps toggle-color=indigo color=slate-100 text-color=slate-700').classes(
-                        'w-full rounded-xl border border-slate-200'
+                        'w-full rounded-xl border border-slate-200 libre-toggle-target'
                     )
 
                     # Book selector + optional page range
@@ -404,15 +403,17 @@ class SummarizerTool:
                             with_input=True,
                             value=init_val,
                             on_change=lambda e: setattr(self, 'selected_book_id', e.value),
-                        ).props('outlined rounded dense').classes('w-full text-sm')
+                        ).props('outlined rounded dense').classes('w-full text-sm libre-field-target')
 
-                        with ui.row().classes('w-full gap-2 flex-nowrap'):
+                        with ui.expansion('Page range', icon='description').classes(
+                            'libre-disclosure w-full rounded-xl border border-slate-200'
+                        ).props('dense'), ui.row().classes('w-full gap-2 px-2 pb-2'):
                             self.page_start_input = ui.number(label='From page', min=1, format='%.0f').props(
                                 'outlined dense rounded placeholder="All"'
-                            ).classes('flex-1 text-xs')
+                            ).classes('flex-1 min-w-24 text-sm')
                             self.page_end_input = ui.number(label='To page', min=1, format='%.0f').props(
                                 'outlined dense rounded placeholder="All"'
-                            ).classes('flex-1 text-xs')
+                            ).classes('flex-1 min-w-24 text-sm')
 
                     # Image OCR upload panel
                     with ui.column().classes('w-full gap-2') as self.image_controls_box:
@@ -426,29 +427,32 @@ class SummarizerTool:
                         self._refresh_uploaded_image_list()
                     self.image_controls_box.set_visibility(False)
 
-                    ui.separator().classes('opacity-50')
+                    with ui.expansion('Summary options', icon='tune').classes(
+                        'libre-disclosure w-full rounded-xl border border-slate-200'
+                    ).props('dense'), ui.column().classes('w-full p-2 sm:p-4 gap-2'):
+                        ui.separator().classes('opacity-50')
 
-                    # Study Mode + dynamic description
-                    ui.label('Study Mode').classes('font-bold text-xs text-slate-600 uppercase tracking-wider')
-                    self.mode_select = ui.select(
-                        SUMMARY_MODES,
-                        value=self.selected_mode,
-                        label='Output Style',
-                        on_change=self._on_mode_change,
-                    ).props('outlined rounded dense').classes('w-full text-sm')
-                    self.mode_desc_label = ui.label(SUMMARY_MODE_DESCRIPTIONS[self.selected_mode]).classes(
-                        'text-xs text-slate-600 leading-snug'
-                    )
+                        # Study Mode + dynamic description
+                        ui.label('Study Mode').classes('font-bold text-xs text-slate-600 uppercase tracking-wider')
+                        self.mode_select = ui.select(
+                            SUMMARY_MODES,
+                            value=self.selected_mode,
+                            label='Output Style',
+                            on_change=self._on_mode_change,
+                        ).props('outlined rounded dense').classes('w-full text-sm')
+                        self.mode_desc_label = ui.label(SUMMARY_MODE_DESCRIPTIONS[self.selected_mode]).classes(
+                            'text-xs text-slate-600 leading-snug'
+                        )
 
-                    # Summary Length control
-                    ui.label('Length').classes('font-bold text-xs text-slate-600 uppercase tracking-wider')
-                    ui.toggle(
-                        SUMMARY_LENGTHS,
-                        value=self.selected_length,
-                        on_change=lambda e: setattr(self, 'selected_length', e.value),
-                    ).props('unelevated spread no-caps toggle-color=indigo color=slate-100 text-color=slate-700').classes(
-                        'w-full rounded-xl border border-slate-200'
-                    )
+                        # Summary Length control
+                        ui.label('Length').classes('font-bold text-xs text-slate-600 uppercase tracking-wider')
+                        ui.toggle(
+                            SUMMARY_LENGTHS,
+                            value=self.selected_length,
+                            on_change=lambda e: setattr(self, 'selected_length', e.value),
+                        ).props('unelevated spread no-caps toggle-color=indigo color=slate-100 text-color=slate-700').classes(
+                            'w-full rounded-xl border border-slate-200'
+                        )
 
                     # Primary Action: Instant Quick Summary (no LLM wait)
                     self.generate_btn = ui.button(
@@ -461,7 +465,7 @@ class SummarizerTool:
 
                 # RIGHT: Output Card
                 with ui.card().classes(
-                    'w-full flex-1 min-w-0 p-4 sm:p-6 md:p-7 min-h-[420px] rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm'
+                    'w-full flex-1 min-w-0 p-3 sm:p-6 md:p-7 sm:min-h-[420px] rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm'
                 ):
                     # Top toolbar
                     with ui.row().classes('w-full justify-between items-center mb-3 pb-3 border-b border-slate-100 flex-wrap gap-2'):

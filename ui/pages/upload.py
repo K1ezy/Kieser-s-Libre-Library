@@ -40,7 +40,7 @@ class SmartFileAdapter:
         return b""
 
 # -----------------------------------------------------------------------------
-# UI Logic (Ingestion Hub)
+# UI Logic (Add books)
 # -----------------------------------------------------------------------------
 class IngestionHub:
     def __init__(self):
@@ -332,16 +332,15 @@ class IngestionHub:
                 .custom-file-drop {
                     border: 2px dashed #818cf8 !important;
                     border-radius: 1.25rem !important;
-                    background: rgba(238, 242, 255, 0.4) !important;
-                    transition: all 0.25s ease !important;
+                    background: var(--primary-soft) !important;
+                    transition: border-color var(--motion-fast), background-color var(--motion-fast);
                 }
                 .custom-file-drop:hover {
-                    border-color: #4f46e5 !important;
-                    background: rgba(238, 242, 255, 0.75) !important;
+                    border-color: var(--primary-hover) !important;
                 }
                 .custom-file-drop .q-uploader__header {
                     background: transparent !important;
-                    color: #4338ca !important;
+                    color: var(--text) !important;
                     border-bottom: 1px dashed rgba(129, 140, 248, 0.4) !important;
                 }
                 .custom-file-drop .q-uploader__subtitle {
@@ -350,30 +349,30 @@ class IngestionHub:
                 .custom-file-drop .q-uploader__title {
                     font-weight: 800 !important;
                     font-size: 0.875rem !important;
-                    color: #312e81 !important;
+                    color: var(--text) !important;
                     letter-spacing: -0.01em !important;
                 }
                 .custom-file-drop .q-uploader__list {
-                    min-height: 110px !important;
+                    min-height: 0 !important;
                 }
             </style>
         ''')
 
-        with ui.column().classes('w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] px-3 sm:px-4 md:pt-24 md:px-8 max-w-7xl mx-auto pb-16 safe-pb-mobile-nav'):
+        with ui.column().classes('libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] px-3 sm:px-4 md:pt-24 md:px-8 max-w-7xl mx-auto'):
             
             # Page Title
-            with ui.row().classes('w-full justify-between items-end mb-6 sm:mb-8'):
+            with ui.row().classes('w-full justify-between items-end sm:mb-8'):
                 with ui.column().classes('gap-0.5 sm:gap-1'):
                     ui.label('Ingestion Hub').classes('text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight')
-                    ui.label('Unified Input Stream: Library & AI Memory').classes('text-xs sm:text-base text-slate-500 font-medium')
+                    ui.label('Upload documents to the catalog.').classes('text-xs sm:text-base text-slate-500 font-medium')
                 ui.icon('cloud_upload', size='3.5em').classes('text-indigo-200 hidden md:block')
 
             # Main Grid
-            with ui.grid().classes('w-full grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-8 items-start'):
+            with ui.grid().classes('w-full grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-8 items-start'):
                 
                 # LEFT: Upload Zone & Active Progress Wheel
-                with ui.card().classes('w-full p-4 sm:p-6 md:p-8 shadow-sm border border-slate-200 rounded-2xl sm:rounded-3xl bg-white'):
-                    with ui.row().classes('items-center justify-between w-full mb-4 sm:mb-6'):
+                with ui.card().classes('w-full p-2.5 sm:p-6 md:p-8 shadow-sm border border-slate-200 rounded-2xl sm:rounded-3xl bg-white'):
+                    with ui.row().classes('items-center justify-between w-full sm:mb-6'):
                         with ui.row().classes('items-center gap-2'):
                             ui.icon('upload_file').classes('text-xl sm:text-2xl text-indigo-600')
                             ui.label('File Drop').classes('text-xs sm:text-sm font-bold text-slate-600 uppercase tracking-widest')
@@ -387,15 +386,16 @@ class IngestionHub:
                     self.source_campus_input = ui.input(
                         'Source campus', value='Tandag Campus',
                         placeholder='Campus that provided this material',
-                    ).props('outlined dense maxlength=80').classes('w-full mb-3')
+                    ).props('outlined dense maxlength=80').classes('w-full libre-field-target')
                     ui.upload(
-                        on_upload=self.handle_upload, 
+                        label='Choose files',
+                        on_upload=self.handle_upload,
                         multiple=True, 
                         auto_upload=True,
                         max_file_size=MAX_UPLOAD_BYTES
                     ).props(
                         'accept=".pdf,.epub,.docx,.pptx,.txt,.md" color=indigo flat bordered text-color=indigo-10'
-                    ).classes('w-full h-48 sm:h-56 custom-file-drop')
+                    ).classes('w-full h-24 sm:h-56 custom-file-drop libre-uploader')
                     
                     # Supported Formats Badges
                     with ui.row().classes('mt-4 sm:mt-6 gap-1.5 sm:gap-2 flex-wrap items-center justify-between'):
@@ -410,16 +410,13 @@ class IngestionHub:
                             ]:
                                 ui.chip(fmt, icon=icon).props('dense outline square').classes(f'text-{color}-600 border-{color}-200 bg-{color}-50 text-xs font-semibold')
 
-                        ui.button('Pipeline Info', icon='help_outline', on_click=self.show_pipeline_modal)\
-                            .props('flat dense size=xs color=indigo').classes('text-xs font-bold')
-
                 # RIGHT: System Ingestion Pipeline Console
                 with ui.card().classes('w-full p-0 shadow-sm border border-slate-800 rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-900'):
                     # Terminal Header with Live Status & Modal Help
                     self.refresh_pipeline_header()
                     
                     # Log Container
-                    with ui.column().classes('p-3 sm:p-4 w-full h-64 sm:h-80 overflow-y-auto custom-scrollbar font-mono') as self.log_container:
+                    with ui.column().classes('p-3 sm:p-4 w-full h-36 sm:h-80 overflow-y-auto custom-scrollbar font-mono') as self.log_container:
                         self.refresh_logs()
 
             # Dynamic Contextual Next Actions (Peak-End Rule: renders only when a file was successfully uploaded)

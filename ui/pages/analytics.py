@@ -53,11 +53,11 @@ async def analytics_page(period: str = '30'):
     top_program = sorted_programs[0][0] if sorted_programs else "No data"
 
     with ui.column().classes(
-        'w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] '
-        'px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1700px] mx-auto pb-16 safe-pb-mobile-nav'
+        'libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] '
+        'px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1700px] mx-auto'
     ):
         # Header Banner with Reporting Period Selector
-        with ui.row().classes('w-full items-center justify-between gap-4 mb-6 flex-wrap'):
+        with ui.row().classes('w-full items-center justify-between gap-2 sm:gap-4 sm:mb-6 flex-wrap'):
             with ui.column().classes('gap-1'):
                 with ui.row().classes('items-center gap-2.5'):
                     with ui.element('div').classes('p-2.5 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm'):
@@ -67,14 +67,14 @@ async def analytics_page(period: str = '30'):
                         ui.label('Program-level collection utilization metrics, hourly traffic, and accreditation audits (NEMSU Tandag Campus).').classes('text-xs sm:text-sm text-slate-500')
 
             # Reporting Period Filter Chips
-            with ui.row().classes('items-center gap-1.5 p-1 rounded-2xl bg-slate-100 border border-slate-200/80 flex-wrap'):
+            with ui.row().classes('items-center gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200/80 flex-wrap'):
                 for choice, label in [('7', '7 Days'), ('30', '30 Days'), ('all', 'All Time')]:
                     ui.button(label, on_click=lambda p=choice: ui.navigate.to(f'/analytics?period={p}'))\
                         .props(f'{"unelevated" if period == choice else "flat"} dense rounded-xl size=sm color={"indigo" if period == choice else "grey-7"}')\
-                        .classes('text-xs font-bold')
+                        .classes('text-xs font-bold libre-touch-target').props(f'aria-pressed={str(period == choice).lower()}')
 
         # KPI Metrics Grid
-        with ui.grid().classes('w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 mb-6'):
+        with ui.grid().classes('w-full grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 md:gap-5 sm:mb-6'):
             kpi_cards = [
                 ("people_alt", "Visitor Sessions", str(visitor_count), f"QR check-ins during {period_label.lower()}", "text-indigo-600", "bg-indigo-50"),
                 ("leaderboard", "Top Visiting Program", str(top_program), "Academic program with the most recorded entrance visits", "text-blue-600", "bg-blue-50"),
@@ -82,13 +82,13 @@ async def analytics_page(period: str = '30'):
                 ("pending_actions", "Curriculum Requisitions", str(sum(dept_reqs.values())), "Coursebook acquisition requests submitted by faculty", "text-purple-600", "bg-purple-50"),
             ]
             for icon_name, label_text, val_text, desc_text, text_col, bg_col in kpi_cards:
-                with ui.card().classes('p-3.5 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow'):
-                    with ui.row().classes('items-center gap-2 mb-1.5'):
+                with ui.card().classes('p-2 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow'):
+                    with ui.row().classes('items-center gap-2 sm:mb-1.5'):
                         with ui.element('div').classes(f'p-1.5 rounded-xl {bg_col} {text_col}'):
                             ui.icon(icon_name, size='18px')
                         ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider')
-                    ui.label(val_text).classes('text-2xl sm:text-3xl font-black text-slate-900 leading-tight mb-1')
-                    ui.label(desc_text).classes('text-xs text-slate-600 line-clamp-1 leading-normal')
+                    ui.label(val_text).classes('text-lg sm:text-3xl font-black text-slate-900 leading-tight break-words sm:mb-1')
+                    ui.label(desc_text).classes('hidden sm:block text-xs text-slate-600 line-clamp-1 leading-normal')
 
         # Charts Section
         with ui.grid().classes('w-full grid-cols-1 lg:grid-cols-12 gap-6 mb-6'):
@@ -128,7 +128,7 @@ async def analytics_page(period: str = '30'):
                     ui.label(f'Recorded entrance scans during {period_label.lower()}').classes('text-xs text-slate-500')
 
                 # Hourly Bars Visual
-                max_hourly = max(hourly_dist.values()) or 1
+                max_hourly = max(hourly_dist.values(), default=0) or 1
                 with ui.row().classes('w-full items-end justify-between h-44 pt-4 px-1 gap-1 border-b border-slate-200'):
                     for hour in range(8, 18):
                         val = hourly_dist.get(hour, 0)

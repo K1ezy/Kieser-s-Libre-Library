@@ -209,6 +209,28 @@ PHYSICAL_ID_FLIP_CSS = """
         visibility: hidden !important;
     }
 }
+html[data-reduce-motion="true"] .libre-id-card {
+    transition: none !important;
+    transform: none !important;
+}
+html[data-reduce-motion="true"] .libre-id-edge,
+html[data-reduce-motion="true"] .libre-id-glare {
+    display: none !important;
+}
+html[data-reduce-motion="true"] .libre-id-card .libre-id-face--back {
+    transform: none !important;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+}
+html[data-reduce-motion="true"] .libre-id-card.is-flipped .libre-id-face--front {
+    opacity: 0;
+    pointer-events: none;
+}
+html[data-reduce-motion="true"] .libre-id-card.is-flipped .libre-id-face--back {
+    opacity: 1;
+    pointer-events: auto;
+}
 @media (prefers-reduced-motion: reduce) {
     .libre-id-card {
         transition: none !important;
@@ -314,6 +336,7 @@ def _bind_solid_3d_tilt_js(scene_id: str, card_id: str) -> str:
     return f"""
     (() => {{
         if (!window.matchMedia) return;
+        if (document.documentElement.getAttribute('data-reduce-motion') === 'true') return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         const scene = document.getElementById({safe_js_string(scene_id)});
@@ -368,7 +391,7 @@ def _clockwise_flip_js(scene_id: str, card_id: str, pill_id: str, force_back: bo
         f"const isBack=(next%2)===1;"
         f"c.classList.toggle('is-flipped',isBack);"
         f"if(p)p.textContent=isBack?'BACK · Tap to flip':'FRONT · Tap to flip';"
-        f"if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;"
+        f"if(document.documentElement.getAttribute('data-reduce-motion')==='true'||(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches))return;"
         f"c.classList.remove('is-tilting','is-tilt-reset');"
         f"c.classList.add('is-flipping');"
         f"if(c._libreAnim){{try{{c._libreAnim.cancel();}}catch(_e){{}}}}"

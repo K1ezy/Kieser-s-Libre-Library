@@ -144,13 +144,15 @@ _NAV_PROGRESS_SCRIPT = r"""
 """
 
 
-def _render_theme_head_html(mode: str = "light") -> str:
+def _render_theme_head_html(mode: str = "light", text_scale: str = "100", reduce_motion: bool = False) -> str:
     app_css = static_url("/static/css/app.css")
     icon_svg = static_url("/static/Libre-Library_icon.svg")
     cropper_css = static_url("/static/js/cropper.min.css")
     cropper_js = static_url("/static/js/cropper.min.js")
     kb_js = static_url("/static/js/keyboard_navigation.js")
     is_dark_js = "true" if mode == "dark" else "false"
+    scale_val = text_scale if text_scale in VALID_TEXT_SCALES else "100"
+    rm_val = "true" if reduce_motion else "false"
     surface_bg = "#0f172a" if mode == "dark" else "#f8fafc"
     return f"""
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
@@ -167,6 +169,8 @@ def _render_theme_head_html(mode: str = "light") -> str:
                 localStorage.setItem('libre_theme_mode', isDark ? 'dark' : 'light');
             }} catch (e) {{}}
             document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-text-scale', '{scale_val}');
+            document.documentElement.setAttribute('data-reduce-motion', '{rm_val}');
             document.documentElement.classList.toggle('dark', isDark);
             document.documentElement.style.backgroundColor = isDark ? '#0f172a' : '#f8fafc';
             document.addEventListener('DOMContentLoaded', function() {{
@@ -197,8 +201,61 @@ def _render_theme_head_html(mode: str = "light") -> str:
 """
 
 
+VALID_TEXT_SCALES = ("100", "110", "120")
+
 # Kept as a compatibility constant for tests inspecting theme head markup.
 GLOBAL_THEME_STYLES = _render_theme_head_html("light")
+
+
+def get_text_scale() -> str:
+    """Return '100' (default), '110', or '120'."""
+    try:
+        val = str(app.storage.user.get("text_scale", "100") or "100").strip()
+    except Exception:
+        val = "100"
+    return val if val in VALID_TEXT_SCALES else "100"
+
+
+def set_text_scale(scale: str) -> str:
+    """Persist and apply app-wide root text scale ('100', '110', or '120')."""
+    normalized = str(scale).strip()
+    if normalized not in VALID_TEXT_SCALES:
+        normalized = "100"
+    try:
+        app.storage.user["text_scale"] = normalized
+    except Exception:
+        pass
+    ui.run_javascript(f"document.documentElement.setAttribute('data-text-scale', '{normalized}');")
+    return normalized
+
+
+def get_reduce_motion() -> bool:
+    """Return True if the user enabled app-wide reduced motion."""
+    try:
+        return bool(app.storage.user.get("reduce_motion", False))
+    except Exception:
+        return False
+
+
+def set_reduce_motion(enabled: bool) -> bool:
+    """Persist and apply app-wide reduced motion preference."""
+    flag = bool(enabled)
+    try:
+        app.storage.user["reduce_motion"] = flag
+    except Exception:
+        pass
+    val = "true" if flag else "false"
+    ui.run_javascript(f"document.documentElement.setAttribute('data-reduce-motion', '{val}');")
+    return flag
+
+
+def _a11y_sync_js(text_scale: str, reduce_motion: bool) -> str:
+    scale_val = text_scale if text_scale in VALID_TEXT_SCALES else "100"
+    rm_val = "true" if reduce_motion else "false"
+    return (
+        f"document.documentElement.setAttribute('data-text-scale', '{scale_val}');"
+        f"document.documentElement.setAttribute('data-reduce-motion', '{rm_val}');"
+    )
 
 
 def get_theme_mode() -> str:
@@ -218,7 +275,7 @@ def _theme_sync_js(mode: str) -> str:
             try {{ localStorage.setItem('libre_theme_mode', isDark ? 'dark' : 'light'); }} catch (e) {{}}
             document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
             document.documentElement.classList.toggle('dark', isDark);
-            document.documentElement.style.backgroundColor = isDark ? '#0f172a' : '#f8fafc';
+            document.documentElement.style.setProperty('background-color', isDark ? '#0f172a' : '#f8fafc', 'important');
             if (document.body) {{
                 document.body.classList.toggle('body--dark', isDark);
             }}
@@ -255,7 +312,7 @@ def apply_theme_head() -> str:
         context.client._libre_head_injected = True
     except Exception:
         pass
-    ui.add_head_html(_render_theme_head_html(mode))
+    ui.add_head_html(_render_theme_head_html(mode, get_text_scale(), get_reduce_motion()))
     return mode
 
 
@@ -282,4 +339,4 @@ def apply_theme():
         context.client.content.props('id="main-content" role="main" tabindex="-1"')
     except Exception:
         pass
-    ui.run_javascript(_theme_sync_js(mode))
+    ui.run_javascript(_theme_sync_js(mode) + _a11y_sync_js(get_text_scale(), get_reduce_motion()))

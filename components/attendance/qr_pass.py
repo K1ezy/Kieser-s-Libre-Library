@@ -277,7 +277,7 @@ def render_digital_pass_card(
     with ui.column().classes('w-full items-center justify-center py-2 px-2 sm:px-4'):
         # 1. Main PVC Card Container (Fluid max-w-md, zero pixel overhang)
         with ui.card().classes(
-            'w-full max-w-sm sm:max-w-md p-5 sm:p-7 rounded-3xl bg-white border border-slate-200 '
+            'w-full max-w-sm sm:max-w-md p-3 sm:p-7 rounded-3xl bg-white border border-slate-200 '
             'shadow-xl relative overflow-hidden text-center gap-0'
         ):
             # University Top Gradient Accent Strip
@@ -294,48 +294,19 @@ def render_digital_pass_card(
             with presence_container:
                 render_presence_badge()
 
-            # 1-Tap Intended Visit Purpose Selector (Dynamically encoded into the QR payload)
             selected_purpose = {'val': 'Study / Review'}
-            purpose_options = [
-                ("Study / Review", "menu_book"),
-                ("Research / Thesis", "science"),
-                ("Book Borrow / Return", "swap_horiz"),
-                ("E-Library / Digital OPAC", "computer"),
-                ("Group Discussion", "groups"),
-            ]
-
-            ui.label('VISIT PURPOSE (AUTO-EMBEDDED IN QR):').classes(
-                'text-xs font-black text-slate-600 tracking-wider uppercase mb-1'
-            )
-            chips_box = ui.element('div').classes('w-full flex flex-wrap items-center justify-center gap-1 mb-2.5')
             qr_img_holder = {}
 
-            def update_selected_purpose(p_name: str):
-                selected_purpose['val'] = p_name
-                render_pass_purpose_chips()
-                dynamic_payload = f"LIBRE-ID:{student_id}|PURPOSE:{p_name}"
-                if 'img' in qr_img_holder and qr_img_holder['img']:
-                    qr_img_holder['img'].set_source(generate_qr_base64(dynamic_payload))
+            def update_selected_purpose(event):
+                selected_purpose['val'] = event.value
+                payload = f"LIBRE-ID:{student_id}|PURPOSE:{event.value}"
+                qr_img_holder['img'].set_source(generate_qr_base64(payload))
 
-            def render_pass_purpose_chips():
-                chips_box.clear()
-                with chips_box:
-                    for label, icon_name in purpose_options:
-                        is_sel = (selected_purpose['val'] == label)
-                        cls = (
-                            'bg-indigo-600 text-white font-bold border-indigo-600 shadow-xs'
-                            if is_sel else
-                            'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                        )
-                        ui.button(
-                            label,
-                            icon=icon_name,
-                            on_click=lambda l=label: update_selected_purpose(l)
-                        ).props('unelevated no-caps size=xs').classes(
-                            f'px-2 py-0.5 rounded-lg text-xs border transition-all {cls}'
-                        )
-
-            render_pass_purpose_chips()
+            ui.select(
+                ['Study / Review', 'Research / Thesis', 'Book Borrow / Return',
+                 'E-Library / Digital OPAC', 'Group Discussion'],
+                label='Visit purpose', value=selected_purpose['val'], on_change=update_selected_purpose,
+            ).props('outlined dense data-testid="pass-purpose"').classes('w-full mb-2 libre-field-target')
 
             # QR Code Display Frame (Reflects Dynamic Payload)
             init_payload = f"LIBRE-ID:{student_id}|PURPOSE:{selected_purpose['val']}"
@@ -343,7 +314,9 @@ def render_digital_pass_card(
                 'p-3.5 bg-slate-50 border-2 border-dashed border-indigo-200 rounded-3xl inline-block mx-auto mb-3 shadow-xs '
                 'w-44 h-44 sm:w-52 sm:h-52 flex items-center justify-center overflow-hidden'
             ):
-                qr_img_holder['img'] = ui.image(generate_qr_base64(init_payload)).classes('w-full h-full object-contain rounded-2xl')
+                qr_img_holder['img'] = ui.image(generate_qr_base64(init_payload)).classes('w-full h-full object-contain').props(
+                    'no-transition alt="Library attendance QR code" data-testid="attendance-qr"'
+                )
 
             # Full Name & Role Badges
             ui.label(user_name).classes('text-lg sm:text-2xl font-black text-slate-900 leading-tight mb-2 break-words')
@@ -389,10 +362,10 @@ def render_digital_pass_card(
                     ui.notify(f'QR Pass downloaded ({selected_purpose["val"]})!', type='positive')
 
                 ui.button('Download PNG', icon='download', on_click=download_qr)\
-                    .props('outline rounded-xl color=indigo size=sm font-bold').classes('flex-1 min-h-[40px] text-xs')
+                    .props('outline rounded-xl color=indigo size=sm font-bold').classes('flex-1 min-h-[44px] text-xs')
 
                 ui.button('Print Pass', icon='print', on_click=lambda: ui.run_javascript('window.print();'))\
-                    .props('flat rounded-xl color=slate size=sm font-bold').classes('flex-1 min-h-[40px] text-xs')
+                    .props('flat rounded-xl color=slate size=sm font-bold').classes('flex-1 min-h-[44px] text-xs')
 
         # 2. Today's Visit Activity Timeline Card
         with ui.card().classes(

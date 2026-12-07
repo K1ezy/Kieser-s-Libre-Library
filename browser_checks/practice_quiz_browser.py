@@ -53,6 +53,7 @@ def check_empty_planner_and_full_journey(page, url):
     page.locator('[data-testid="planner-open-mc-btn"]').click()
     page.wait_for_url('**/planner/multiple-choice', timeout=8000)
     page.get_by_role('heading', name='Multiple Choice Q&A').wait_for(timeout=5000)
+    page.get_by_text('Question options', exact=True).click()
     page.locator('[data-testid="quiz-count-caution"]').wait_for(state='visible', timeout=5000)
 
     # Validate invalid counts
@@ -78,6 +79,7 @@ def check_empty_planner_and_full_journey(page, url):
     page.locator('[data-testid="choose-another-source-btn"]').click()
 
     # Now pick valid networking lesson -> topic already selected -> generate directly!
+    page.get_by_text('Question options', exact=True).click()
     page.get_by_label('Number of questions').fill('2')
     page.locator('[data-testid="study-library-select"]').click()
     page.get_by_text('Networking Metrics Lesson [TXT]').click()

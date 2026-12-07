@@ -35,7 +35,7 @@ def render_vector_store_health_panel(
         logger.warning(f"Vector store diagnostic check notice: {exc}")
 
 
-async def admin_dashboard():
+async def admin_dashboard(section: str = ''):
     """Admin Console Dashboard for Libre-Library."""
     app.storage.client['page_path'] = '/admin'
     if get_current_user_role() != 'admin':
@@ -80,26 +80,32 @@ async def admin_dashboard():
     clean_users = format_users(raw_users)
 
     with ui.column().classes(
-        'w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] '
-        'px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1600px] mx-auto pb-16 safe-pb-mobile-nav'
+        'libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] '
+        'px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1600px] mx-auto'
     ):
         # Page Title Banner
-        with ui.row().classes('w-full items-start justify-between gap-4 mb-6 sm:mb-8 flex-wrap'):
+        with ui.row().classes('w-full items-start justify-between gap-2 sm:gap-4 sm:mb-6 flex-wrap'):
             with ui.column().classes('gap-1'):
                 with ui.row().classes('items-center gap-2.5'):
                     with ui.element('div').classes('p-2.5 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 shadow-sm'):
                         ui.icon('admin_panel_settings', size='28px')
                     with ui.column().classes('gap-0'):
                         ui.label('Admin IT Governance Console').classes('text-2xl sm:text-3xl font-black text-slate-900 tracking-tight')
-                        ui.label('System security, database diagnostics, and Role-Based Access Control (RBAC) user administration.').classes('text-xs sm:text-sm text-slate-500')
+                        ui.label('System security, database diagnostics, and Role-Based Access Control (RBAC) user administration.').classes('hidden sm:block text-sm text-slate-500')
             with ui.row().classes('items-center gap-2'):
                 ui.element('span').classes('text-xs font-black uppercase tracking-wider bg-rose-50 text-rose-700 px-3 py-1 rounded-full border border-rose-200') \
                     .text = 'Root Administrator'
-                ui.button('Open Librarian Hub', icon='local_library', on_click=lambda: ui.navigate.to('/librarian')) \
-                    .props('unelevated rounded-xl color=indigo size=sm font-bold shadow-xs')
+                ui.button('Librarian desk', icon='local_library', on_click=lambda: ui.navigate.to('/librarian')) \
+                    .props('unelevated rounded-xl color=indigo size=sm no-caps font-bold shadow-xs').classes('min-h-[44px]')
+
+        with ui.element('nav').props('aria-label="Admin sections"').classes('w-full flex flex-wrap gap-2'):
+            for label, anchor in (('Manage accounts', '#manage-accounts'), ('Catalog indexing', '#catalog-indexing')):
+                ui.link(label, anchor).classes(
+                    'inline-flex items-center px-3 min-h-[44px] rounded-xl border surface-card text-primary-ink text-sm font-semibold'
+                )
 
         # Real-time IT & Infrastructure Metrics Grid
-        with ui.grid().classes('w-full grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6'):
+        with ui.grid().classes('w-full grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 sm:mb-6'):
             metric_cards = [
                 ("people", "Registered Accounts", str(stats.get("users", len(clean_users))), "Active RBAC Accounts", "text-blue-600", "bg-blue-50"),
                 ("menu_book", "Catalog Volumes", str(stats.get("books", 0)), "Synchronized Documents", "text-indigo-600", "bg-indigo-50"),
@@ -107,25 +113,13 @@ async def admin_dashboard():
                 ("dns", "Database Cluster", "Connected", "MongoDB Replicated Store", "text-purple-600", "bg-purple-50"),
             ]
             for icon_name, label_text, val_text, sub_text, text_color, bg_color in metric_cards:
-                with ui.card().classes('p-3.5 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm'):
+                with ui.card().classes('p-2 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm'):
                     with ui.row().classes('items-center gap-2 mb-1.5'):
                         with ui.element('div').classes(f'p-1.5 rounded-xl {bg_color} {text_color}'):
                             ui.icon(icon_name, size='18px')
-                        ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider truncate')
+                        ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider break-words')
                     ui.label(val_text).classes('text-xl sm:text-2xl font-black text-slate-900')
-                    ui.label(sub_text).classes('text-xs sm:text-xs text-slate-500 font-medium')
-
-        # Cross-Link Banner to Dedicated Librarian Operations Console
-        with ui.card().classes('w-full p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-indigo-50 to-slate-50 border border-indigo-100 shadow-xs mb-6'):
-            with ui.row().classes('w-full items-center justify-between gap-3 flex-wrap'):
-                with ui.row().classes('items-center gap-3 min-w-0 flex-1'):
-                    with ui.element('div').classes('p-2.5 rounded-2xl bg-indigo-600 text-white shrink-0'):
-                        ui.icon('local_library', size='22px')
-                    with ui.column().classes('gap-0.5 min-w-0 flex-1'):
-                        ui.label('Looking for Library Circulation & Collection Management?').classes('text-sm font-black text-slate-900')
-                        ui.label('Curricular requisitions (FM-LIBS-002), entrance attendance logs (FM-LIBS-009), and OPDS e-reader feeds are centralized in the Librarian Console.').classes('text-xs text-slate-500 leading-snug')
-                ui.button('Switch to Librarian Operations Console', icon='arrow_forward', on_click=lambda: ui.navigate.to('/librarian')) \
-                    .props('unelevated rounded-xl color=indigo size=sm font-bold shadow-sm')
+                    ui.label(sub_text).classes('hidden sm:block text-xs text-slate-500 font-medium')
 
         # TARS AI Knowledge Store & Vector Maintenance Card
         unindexed_books = [
@@ -138,7 +132,7 @@ async def admin_dashboard():
         total_chunks_count = rag_stats.get("total_chunks", 0)
         vector_status = rag_stats.get("status", "Online")
 
-        with ui.card().classes('w-full p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm mb-6'):
+        with ui.card().classes('w-full p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm mb-6 scroll-mt-24').props('id=catalog-indexing'):
             with ui.row().classes('w-full items-start justify-between gap-4 flex-wrap mb-4'):
                 with ui.row().classes('items-center gap-3 min-w-0 flex-1'):
                     with ui.element('div').classes('w-11 h-11 rounded-2xl bg-cyan-50 border border-cyan-100 shadow-xs shrink-0 flex items-center justify-center p-2'):
@@ -382,7 +376,7 @@ async def admin_dashboard():
                 pass
 
         # Registered Accounts Management Table (Role-Based Access Control)
-        with ui.card().classes('w-full p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm'):
+        with ui.card().classes('w-full p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm scroll-mt-24').props('id=manage-accounts'):
             with ui.row().classes('w-full items-center justify-between gap-2 flex-wrap mb-4'):
                 with ui.row().classes('items-center gap-2'):
                     ui.icon('manage_accounts', size='sm').classes('text-indigo-600')
@@ -565,3 +559,9 @@ async def admin_dashboard():
                         ui.button('Inspect ID', icon='credit_card', on_click=inspect_selected_user).props(
                             'outline rounded-xl color=indigo size=sm no-caps data-testid="admin-inspect-id-btn"'
                         ).classes('font-bold')
+
+    section_id = {'accounts': 'manage-accounts', 'indexing': 'catalog-indexing'}.get(section)
+    if section_id:
+        ui.run_javascript(
+            f"requestAnimationFrame(() => document.getElementById('{section_id}')?.scrollIntoView())"
+        )

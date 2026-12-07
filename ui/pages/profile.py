@@ -1,6 +1,10 @@
 from nicegui import ui, app
 from datetime import datetime
+from html import escape
+from core.auth.jwt_handler import get_current_user_role
 from core.database.mongo_manager import mongo_db
+from core.security.rbac_policy import UserRole
+from components.account_center_dialog import open_account_center_dialog
 from components.sidebar import sidebar
 from components.header import header, refresh_header_avatar
 import asyncio
@@ -16,6 +20,7 @@ from components.profile import (
     PROGRAM_OPTIONS,
     YEAR_LEVEL_OPTIONS,
 )
+from components.profile.overview import render_profile_overview
 from components.profile.physical_id_modal import open_physical_id_modal
 
 __all__ = [
@@ -33,6 +38,10 @@ class UserProfile:
         self.profile_data: Dict[str, Any] = {}
         self.stats: Dict[str, Any] = {}
         self.active_loans: list = []
+        self.role = UserRole.normalize(get_current_user_role())
+        self.requests: list[dict] = []
+        self.reading_book: dict = {}
+        self.course_resource: dict = {}
         self.is_editing: bool = False
 
         # Input handles for editing
@@ -55,6 +64,7 @@ class UserProfile:
             mongo_db.get_user_active_loans(user_id=user_id) if user_id else asyncio.sleep(0, result=[]),
         )
         if user_id:
+            await self.load_overview_data(str(user_id), reading_history)
             try:
                 from core.services.user_telemetry import telemetry_engine
                 acct_key = str(
@@ -86,6 +96,25 @@ class UserProfile:
             if self.profile_data.get('name'):
                 app.storage.user['name'] = self.profile_data.get('name')
         self.render_content.refresh()
+
+    async def load_overview_data(self, user_id: str, reading_history: list[dict]) -> None:
+        if self.role is UserRole.STUDENT:
+            self.requests = await mongo_db.get_requisitions(faculty_id=user_id, limit=1)
+            recent_ids = [
+                str(item['book_id']) for item in reading_history
+                if item.get('book_id') and item.get('status') in ('reading', 'currently_reading')
+            ][:8]
+            books = await mongo_db.get_books_by_ids(recent_ids) if recent_ids else {}
+            resume_id = next((book_id for book_id in recent_ids if book_id in books), None)
+            self.reading_book = {'id': resume_id, 'title': books[resume_id].get('title')} if resume_id else {}
+        elif self.role is UserRole.FACULTY:
+            self.requests, available = await asyncio.gather(
+                mongo_db.get_requisitions(faculty_id=user_id, requester_role='faculty', limit=1),
+                mongo_db.get_requisitions(
+                    faculty_id=user_id, requester_role='faculty', status='Available in Library', limit=10,
+                ),
+            )
+            self.course_resource = next((request for request in available if request.get('catalog_book_id')), {})
 
     async def save_changes(self):
         """Persists profile and institutional ID metadata changes."""
@@ -176,9 +205,8 @@ class UserProfile:
 
     @ui.refreshable
     def render_content(self):
-        raw_role = str(self.profile_data.get('role', 'student')).upper()
-        norm_role = 'STUDENT' if raw_role in ('USER', 'STUDENT') else raw_role
-        role_cfg = ROLE_CONFIGS.get(norm_role, ROLE_CONFIGS['STUDENT'])
+        norm_role = self.role.value.upper()
+        role_cfg = ROLE_CONFIGS[norm_role]
 
         user_name = self.profile_data.get('name') or self.profile_data.get('username') or 'Library Member'
         username = self.profile_data.get('username') or 'user'
@@ -196,39 +224,42 @@ class UserProfile:
         # 1. Single Unified Container Wrapping Cover Banner & Profile Details (Zero Overhang)
         with ui.element('div').classes('w-full max-w-4xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden'):
             # Cover Banner (100% flush with parent container)
-            with ui.element('div').classes('relative w-full h-44 sm:h-56 md:h-60 bg-gradient-to-r from-indigo-950 via-purple-900 to-slate-950 overflow-hidden'):
+            with ui.element('div').classes('relative w-full h-16 sm:h-36 bg-gradient-to-r from-indigo-950 via-purple-900 to-slate-950 overflow-hidden'):
                 if cover_url:
                     ui.image(cover_url).classes('w-full h-full object-cover')
                 else:
                     ui.icon('auto_stories').classes('text-white/10 text-8xl absolute right-6 bottom-2 select-none pointer-events-none')
 
                 # Cover Photo Action Controls (Adjust + Change)
-                with ui.row().classes('absolute top-4 right-4 z-10 items-center gap-1.5'):
+                with ui.row().classes('absolute top-2 right-2 sm:top-4 sm:right-4 z-10 items-center gap-2'):
                     if cover_url:
                         ui.button(
                             icon='tune',
                             on_click=lambda: self.open_cover_modal(start_in_editor=True),
                         ).props('unelevated dense size=sm aria-label="Adjust cover photo" data-testid="adjust-cover-btn"').classes(
-                            'w-8 h-8 rounded-lg bg-slate-900/60 hover:bg-slate-900/85 text-white backdrop-blur-md '
+                            'libre-touch-target rounded-lg bg-slate-900/60 hover:bg-slate-900/85 text-white backdrop-blur-md '
                             'border border-white/20 transition-all duration-200 shadow-sm'
                         ).tooltip('Adjust & reposition cover photo (drag, zoom, rotate)')
 
                     ui.button('EDIT COVER', icon='photo_camera', on_click=lambda: self.open_cover_modal(False)).props(
                         'unelevated no-caps'
                     ).classes(
-                        'px-3.5 py-1.5 rounded-lg text-xs font-semibold '
+                        'libre-touch-target px-2 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold '
                         'bg-slate-900/60 hover:bg-slate-900/80 text-white backdrop-blur-md '
                         'border border-white/20 transition-all duration-200 shadow-sm'
                     )
 
             # Profile Body Content
-            with ui.element('div').classes('px-5 sm:px-8 pb-8'):
-                with ui.element('div').classes('flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-slate-100'):
-                    with ui.element('div').classes('flex flex-col sm:flex-row sm:items-end gap-5'):
+            with ui.element('div').classes('px-3 sm:px-8 pb-5 sm:pb-8'):
+                with ui.element('div').classes('flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4 pb-2 sm:pb-6 border-b border-slate-100'):
+                    with ui.element('div').classes(
+                        'flex gap-2 sm:gap-5 min-w-0 '
+                        + ('flex-col sm:flex-row sm:items-end' if self.is_editing else 'items-start sm:items-end')
+                    ):
                         # AVATAR: Outer is relative (unclipped), Inner is overflow-hidden
-                        with ui.element('div').classes('relative w-28 h-28 sm:w-32 sm:h-32 -mt-14 sm:-mt-16 shrink-0'):
+                        with ui.element('div').classes('relative w-24 h-20 sm:h-24 -mt-3 sm:-mt-12 shrink-0'):
                             with ui.element('div').classes(
-                                'w-full h-full rounded-full overflow-hidden ring-4 ring-white shadow-md '
+                                'w-20 h-20 sm:w-full sm:h-full rounded-full overflow-hidden ring-4 ring-white shadow-md '
                                 'bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center'
                             ):
                                 if avatar_url:
@@ -241,7 +272,7 @@ class UserProfile:
                                 icon='photo_camera',
                                 on_click=lambda: self.open_avatar_modal(False),
                             ).props('round unelevated dense aria-label="Change profile photo"').classes(
-                                'absolute bottom-0.5 right-0.5 z-10 w-9 h-9 rounded-full '
+                                'absolute bottom-0.5 right-0 z-10 libre-touch-target rounded-full '
                                 'bg-indigo-600 hover:bg-indigo-700 text-white ring-2 ring-white '
                                 'shadow-md transition-transform duration-200 hover:scale-105'
                             ).tooltip('Change Profile Photo')
@@ -251,20 +282,22 @@ class UserProfile:
                                     icon='tune',
                                     on_click=lambda: self.open_avatar_modal(start_in_editor=True),
                                 ).props('round unelevated dense size=xs aria-label="Adjust profile photo" data-testid="adjust-avatar-btn"').classes(
-                                    'absolute bottom-0.5 left-0.5 z-10 w-7 h-7 rounded-full '
+                                    'absolute bottom-0.5 left-0 z-10 libre-touch-target rounded-full '
                                     'bg-slate-800/90 hover:bg-indigo-600 text-white ring-2 ring-white '
                                     'shadow-md transition-transform duration-200 hover:scale-105'
                                 ).tooltip('Adjust & reposition profile photo (drag, zoom, rotate)')
 
                         # Profile Core Metadata
-                        with ui.column().classes('mb-1 sm:mb-2 flex-grow min-w-0 w-full sm:w-auto items-center sm:items-start'):
+                        with ui.column().classes('mb-1 sm:mb-2 pt-2 sm:pt-0 gap-1 flex-grow min-w-0 w-full sm:w-auto items-start'):
                             if not self.is_editing:
-                                with ui.row().classes('items-center gap-2 flex-wrap justify-center sm:justify-start'):
-                                    ui.label(user_name).classes('text-2xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight')
+                                with ui.row().classes('items-center gap-1.5 sm:gap-2 flex-wrap'):
+                                    ui.html(escape(str(user_name)), sanitize=False, tag='h1').classes(
+                                        'min-w-0 text-2xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight break-words'
+                                    )
                                     with ui.element('div').classes(f'text-xs font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider border {role_cfg["badge_bg"]}'):
                                         ui.label(norm_role)
 
-                                with ui.row().classes('items-center gap-2 mt-1.5 flex-wrap justify-center sm:justify-start'):
+                                with ui.row().classes('items-center gap-1 sm:gap-2 sm:mt-1.5 flex-wrap'):
                                     with ui.element('span').classes('text-xs font-mono font-bold text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-lg shadow-2xs'):
                                         ui.label(f"{role_cfg['id_name']}: {inst_id}")
                                     if norm_role == 'STUDENT':
@@ -276,8 +309,8 @@ class UserProfile:
                                     elif norm_role == 'ADMIN':
                                         ui.label("System Governance").classes('text-xs font-black text-amber-700 bg-amber-50 border border-amber-100 px-2.5 py-0.5 rounded-lg')
 
-                                    ui.label(self.profile_data.get('headline', 'Academic Scholar & Researcher')).classes('text-xs text-slate-500 font-medium')
-                                    with ui.row().classes('items-center gap-1 text-xs text-slate-500'):
+                                    ui.label(self.profile_data.get('headline', 'Academic Scholar & Researcher')).classes('hidden sm:block text-xs text-slate-500 font-medium')
+                                    with ui.row().classes('hidden sm:flex items-center gap-1 text-xs text-slate-500'):
                                         ui.icon('home', size='14px').classes('text-emerald-600')
                                         ui.label(address).classes('font-medium')
                             else:
@@ -308,14 +341,23 @@ class UserProfile:
                     if not self.is_editing:
                         ui.button('EDIT PROFILE', icon='edit', on_click=self.toggle_edit).props(
                             'outline no-caps color=grey-8 size=sm font-bold'
-                        ).classes('self-center sm:self-end border border-slate-300 text-slate-700 hover:bg-slate-50 shadow-2xs rounded-lg px-4 py-1.5 transition-all')
+                        ).classes('self-start sm:self-end min-h-[44px] border border-slate-300 text-slate-700 hover:bg-slate-50 shadow-2xs rounded-lg px-4 py-1.5 transition-all')
                     else:
                         with ui.row().classes('gap-2 self-center sm:self-end mt-2'):
                             ui.button('Cancel', on_click=self.toggle_edit).props('outline rounded-lg color=grey-7 size=sm font-bold no-caps')
                             ui.button('Save Changes', icon='save', on_click=self.save_changes).props('unelevated rounded-lg color=indigo size=sm font-bold no-caps shadow-xs')
 
-                # 3. Institutional Digital PVC ID Badge
-                with ui.element('div').classes('mt-6'):
+                ui.link('Show Attendance Pass', '/attendance?view=pass').classes(
+                    'mt-2 sm:mt-4 inline-flex w-full sm:w-auto min-h-[44px] items-center justify-center '
+                    'rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-semibold text-white no-underline'
+                ).props('data-testid=profile-attendance-pass')
+
+                render_profile_overview(
+                    self.role, self.active_loans, self.requests, self.reading_book, self.course_resource,
+                )
+
+                # Institutional Digital PVC ID Badge
+                with ui.element('div').classes('mt-2'):
                     render_pvc_id_card(
                         user_name=user_name,
                         norm_role=norm_role,
@@ -349,13 +391,18 @@ class UserProfile:
                 ui.separator().classes('my-6 opacity-60')
                 self.render_borrowed_books_section(norm_role)
 
+                with ui.row().classes('mt-6'):
+                    ui.button('Account settings', icon='settings', on_click=open_account_center_dialog).props(
+                        'flat no-caps color=indigo'
+                    ).classes('min-h-[44px]')
+
     def render_borrowed_books_section(self, norm_role: str):
         is_faculty = norm_role == "FACULTY"
         quota = 10 if is_faculty else 3
         loan_term_days = 30 if is_faculty else 7
         count = len(self.active_loans)
 
-        with ui.column().classes('w-full gap-4'):
+        with ui.column().classes('w-full gap-4 scroll-mt-24').props('id=my-loans'):
             with ui.row().classes('w-full justify-between items-center flex-wrap gap-2'):
                 with ui.row().classes('items-center gap-2'):
                     with ui.element('div').classes('p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100'):
@@ -464,7 +511,7 @@ class UserProfile:
         drawer = sidebar()
         header(drawer_reference=drawer)
         with ui.column().classes(
-            'w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-24 px-3 sm:px-6 md:px-8 max-w-5xl mx-auto pb-16 safe-pb-mobile-nav'
+            'libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-24 px-3 sm:px-6 md:px-8 max-w-5xl mx-auto'
         ):
             self.render_content()
 

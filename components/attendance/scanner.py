@@ -18,71 +18,33 @@ def render_scanner_station(
     feedback_banner_holder: Dict[str, Any]
 ) -> None:
     """Renders the entrance scanner card with camera runner, purpose selector, and barcode field."""
-    with ui.card().classes('w-full p-4 sm:p-6 rounded-3xl bg-white border border-slate-200 shadow-sm gap-0'):
+    with ui.card().classes('w-full p-2.5 sm:p-6 rounded-3xl bg-white border border-slate-200 shadow-sm gap-0'):
         with ui.row().classes('items-center justify-between w-full mb-1 flex-wrap gap-2'):
             with ui.row().classes('items-center gap-2'):
-                ui.label('ENTRANCE DOOR SCANNER (STAFF OPERATOR)').classes('text-xs font-black text-indigo-600 uppercase tracking-wider')
-                ui.label('FM-LIBS-009 Gate Terminal').classes('text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded')
-            with ui.row().classes('items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200'):
-                ui.icon('bolt', size='14px').classes('text-amber-500')
-                ui.label('Latency: < 0.2s')
+                ui.label('Entrance scanner').classes('text-xs font-black text-indigo-600 uppercase tracking-wider')
+                ui.label('FM-LIBS-009 Gate Terminal').classes('hidden sm:block text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded')
 
-        ui.label('Scan student or faculty QR passes or NEMSU ID barcodes using the camera or USB barcode gun').classes('text-xs text-slate-500 mb-4')
+        ui.label('Scan a pass or enter an institutional ID.').classes('text-xs text-slate-600 mb-2 sm:mb-4')
 
-        # 1. Responsive 1-Tap Purpose of Visit Grid (Zero-overlap guarantee)
-        ui.label('PURPOSE OF VISIT (SELECT BEFORE TIME-IN):').classes('text-xs font-bold text-slate-500 uppercase tracking-wider mb-2')
-        purpose_container = ui.element('div').classes('w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-5')
+        purpose_labels = [label for label, _ in PURPOSE_OPTIONS]
+        selected = next(
+            (label for label in purpose_labels if label.lower() in active_purpose.get('val', '').lower()),
+            purpose_labels[0],
+        )
+        active_purpose['val'] = selected
+        reset_timer = None
 
-        # Normalize active_purpose value to match without leading emoji if present
-        current_val = active_purpose.get('val', 'Study / Review')
-        for label, _ in PURPOSE_OPTIONS:
-            if label.lower() in current_val.lower():
-                active_purpose['val'] = label
-                break
+        def select_purpose(event):
+            nonlocal reset_timer
+            active_purpose['val'] = event.value
+            if reset_timer:
+                reset_timer.cancel()
+            if event.value != purpose_labels[0]:
+                reset_timer = ui.timer(5, lambda: purpose_select.set_value(purpose_labels[0]), once=True)
 
-        def render_purpose_chips():
-            purpose_container.clear()
-            with purpose_container:
-                for label, icon_name in PURPOSE_OPTIONS:
-                    is_active = (active_purpose['val'] == label)
-                    chip_cls = (
-                        'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                        if is_active
-                        else 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
-                    )
-                    ui.button(
-                        label,
-                        icon=icon_name,
-                        on_click=lambda l=label: select_purpose(l),
-                    ).props('unelevated no-caps').classes(
-                        f'w-full px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all duration-150 min-h-[44px] break-words {chip_cls}'
-                    )
-
-        kiosk_reset_timer = [None]
-
-        def select_purpose(selected_label: str):
-            active_purpose['val'] = selected_label
-            render_purpose_chips()
-            # Fix 5: Auto-reset Kiosk Purpose chip to default ("Study / Review") 5s after any non-default selection
-            if selected_label != "Study / Review":
-                if kiosk_reset_timer[0]:
-                    try:
-                        kiosk_reset_timer[0].cancel()
-                    except Exception:
-                        pass
-                import threading
-                def auto_reset():
-                    active_purpose['val'] = "Study / Review"
-                    try:
-                        render_purpose_chips()
-                    except Exception:
-                        pass
-                t = threading.Timer(5.0, auto_reset)
-                t.daemon = True
-                t.start()
-                kiosk_reset_timer[0] = t
-
-        render_purpose_chips()
+        purpose_select = ui.select(purpose_labels, label='Visit purpose', value=selected, on_change=select_purpose).props(
+            'outlined dense'
+        ).classes('w-full mb-2 libre-field-target')
 
         # Hidden event bridge element directly wired to on_scan
         scan_carrier = ui.element('div').classes('hidden')
@@ -117,8 +79,8 @@ def render_scanner_station(
         # 2. Camera Viewport with html5-qrcode and Web Audio API Synthesis
         scanner_state = {'camera_active': False}
         viewport_box = ui.element('div').classes(
-            'relative w-full aspect-video max-h-[360px] rounded-2xl bg-slate-950 border border-slate-800 '
-            'overflow-hidden flex flex-col items-center justify-center p-4 text-center shadow-inner'
+            'relative w-full max-h-[360px] rounded-2xl bg-slate-950 border border-slate-800 '
+            'overflow-hidden flex flex-col items-center justify-center p-2 sm:p-4 text-center shadow-inner'
         )
 
         ui.add_body_html('''
@@ -360,6 +322,10 @@ def render_scanner_station(
         ''')
 
         def render_camera_viewport():
+            compact = 'min-h-[112px] sm:aspect-video'
+            active = 'min-h-[240px] aspect-video'
+            viewport_box.classes(add=active if scanner_state['camera_active'] else compact,
+                                 remove=compact if scanner_state['camera_active'] else active)
             viewport_box.clear()
             with viewport_box:
                 # Top-right Latency Badge inside viewport
@@ -373,15 +339,15 @@ def render_scanner_station(
                 if not scanner_state['camera_active']:
                     with ui.element('div').classes(
                         'w-16 h-16 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 '
-                        'text-indigo-400 flex items-center justify-center mb-3'
+                        'text-indigo-400 hidden sm:flex items-center justify-center mb-3'
                     ):
                         ui.icon('qr_code_scanner', size='36px')
-                    ui.label('Camera Scanner on Standby').classes('text-base font-bold text-white')
+                    ui.label('Camera on standby').classes('text-sm sm:text-base font-bold text-white')
                     ui.label(
                         'Hold student QR pass or NEMSU ID barcode in front of the lens once activated.'
-                    ).classes('text-xs text-slate-600 max-w-sm mt-1 mb-5 leading-normal')
+                    ).classes('hidden sm:block text-xs text-slate-300 max-w-sm mt-1 mb-5 leading-normal')
                     ui.button(
-                        'ACTIVATE CAMERA SCANNER',
+                        'Activate camera scanner',
                         icon='videocam',
                         on_click=toggle_camera,
                     ).props('unelevated no-caps').classes(
@@ -415,25 +381,24 @@ def render_scanner_station(
 
         render_camera_viewport()
 
-        ui.separator().classes('my-5')
+        ui.separator().classes('my-2 sm:my-5')
 
         # 3. Live Status Confirmation Banner Card Holder
         feedback_banner_holder['banner'] = ui.element('div').classes('w-full')
 
-        # 4. Rapid ID / Barcode Input Bar (Dual-Mode USB Barcode Gun Support)
-        with ui.row().classes('w-full items-center justify-between mb-1.5 flex-wrap gap-1'):
-            ui.label('RAPID ID / BARCODE GUN INPUT:').classes('text-xs font-bold text-slate-500 uppercase tracking-wider')
-            with ui.row().classes(
-                'items-center gap-1 cursor-pointer px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 transition-colors'
-            ).on('click', lambda: set_self_input()):
-                ui.icon('flash_on', size='14px').classes('text-amber-500')
-                ui.label(f'Operator Test ID: {student_id}').classes('text-xs font-bold text-indigo-700')
+        with ui.row().classes('w-full items-center justify-between gap-2 sm:mb-1.5'):
+            ui.label('Manual check-in or check-out').classes('text-sm font-semibold text-slate-600')
+            ui.button('Use my ID', icon='badge', on_click=lambda: set_self_input()).props(
+                'flat no-caps color=indigo'
+            ).classes('min-h-[44px] text-sm')
 
-        with ui.row().classes('w-full items-center gap-2.5 flex-wrap sm:flex-nowrap'):
-            manual_input = ui.input(placeholder='Scan QR/barcode gun or enter ID/username (e.g. 23-00128, 2024-9BFCB)...') \
-                .classes('flex-1 text-sm min-h-[44px]').props('id="attendance-manual-input" rounded-xl outlined dense autofocus')
-            year_select = ui.select(["1st Year", "2nd Year", "3rd Year", "4th Year", "Graduate"], value="1st Year") \
-                .classes('w-full sm:w-32 sm:shrink-0 text-sm').props('rounded-xl outlined dense options-dense')
+        with ui.element('div').classes('w-full grid grid-cols-2 sm:flex items-center gap-2'):
+            manual_input = ui.input(label='Institutional ID or username').classes(
+                'col-span-2 min-w-0 flex-1 text-sm libre-field-target'
+            ).props('id="attendance-manual-input" rounded-xl outlined dense')
+            year_select = ui.select(
+                ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Graduate'], value='1st Year', label='Year level',
+            ).classes('min-w-0 sm:w-32 text-sm libre-field-target').props('rounded-xl outlined dense options-dense')
 
             def set_self_input():
                 manual_input.value = student_id
@@ -449,7 +414,7 @@ def render_scanner_station(
             manual_input.on('keydown.enter', do_submit)
             ui.button('Record Scan', icon='how_to_reg', on_click=do_submit) \
                 .props('id="attendance-submit-btn" unelevated rounded-xl color=slate-900 text-color=white size=md font-bold') \
-                .classes('w-full sm:w-auto min-h-[44px] px-6 shrink-0 shadow-sm hover:bg-slate-800 active:scale-95 transition-all text-xs')
+                .classes('w-full sm:w-auto min-h-[44px] px-2 sm:px-6 shrink-0 shadow-sm hover:bg-slate-800 transition-colors text-sm')
 
 
 def render_live_doorway_feed(container: ui.column, recent_logs: List[Dict[str, Any]]) -> None:

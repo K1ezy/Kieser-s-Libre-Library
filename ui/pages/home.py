@@ -27,16 +27,16 @@ def get_reading_cover_url(book_doc: Dict[str, Any]) -> str:
 
 def action_card(title: str, subtitle: str, icon: str, color: str, target: str):
     """Compact clickable action card for primary tool access."""
-    with ui.link(target=target).classes('w-full no-underline block'):
+    with ui.link(target=target).classes('w-full min-w-0 min-h-[44px] no-underline block'):
         with ui.card().classes(
-            f'group w-full h-full p-3.5 sm:p-4 border border-slate-200/90 shadow-2xs '
-            f'hover:shadow-md hover:border-{color}-300 hover:-translate-y-0.5 transition-all duration-200 '
+            f'group w-full h-full p-2.5 sm:p-4 border border-slate-200/90 shadow-2xs '
+            f'hover:shadow-md hover:border-{color}-300 transition-colors '
             f'bg-white rounded-2xl cursor-pointer'
         ):
             with ui.row().classes('items-center justify-between w-full gap-2.5'):
-                with ui.row().classes('items-center gap-3 min-w-0 flex-1'):
+                with ui.row().classes('items-center gap-2 sm:gap-3 min-w-0 flex-1'):
                     with ui.element('div').classes(
-                        f'p-2.5 rounded-xl bg-{color}-50 text-{color}-600 '
+                        f'p-1.5 sm:p-2.5 rounded-xl bg-{color}-50 text-{color}-600 '
                         f'group-hover:bg-{color}-600 group-hover:text-white transition-colors duration-200 shadow-2xs shrink-0 border border-{color}-100 flex items-center justify-center'
                     ):
                         if icon.endswith('.svg') or '/' in icon:
@@ -44,10 +44,10 @@ def action_card(title: str, subtitle: str, icon: str, color: str, target: str):
                         else:
                             ui.icon(icon, size='20px')
                     with ui.column().classes('gap-0 min-w-0 flex-1'):
-                        ui.label(title).classes('text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate w-full')
-                        ui.label(subtitle).classes('text-xs text-slate-500 font-medium truncate w-full')
+                        ui.label(title).classes('text-sm font-bold text-slate-900 leading-tight break-words w-full')
+                        ui.label(subtitle).classes('hidden sm:block text-xs text-slate-500 font-medium truncate w-full')
                 ui.icon('arrow_forward', size='16px').classes(
-                    f'text-slate-300 group-hover:text-{color}-600 group-hover:translate-x-0.5 transition-all duration-200 shrink-0'
+                    f'hidden sm:block text-slate-500 group-hover:text-{color}-600 transition-colors shrink-0'
                 )
 
 def continue_reading_card(book_prog: Dict[str, Any]):
@@ -60,13 +60,13 @@ def continue_reading_card(book_prog: Dict[str, Any]):
     txt_col, bg_col = get_format_color(file_type)
 
     with ui.card().classes(
-        'p-4 sm:p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs '
+        'p-2.5 sm:p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs '
         'hover:shadow-md hover:border-indigo-300 transition-all flex flex-col justify-between gap-3 sm:gap-4'
     ):
-        with ui.row().classes('items-stretch gap-4 sm:gap-5 w-full'):
+        with ui.row().classes('items-stretch gap-2 sm:gap-5 w-full flex-nowrap'):
             # Book Cover Thumbnail (Click to preview full-size cover image only)
             with ui.element('div').classes(
-                'w-24 sm:w-28 md:w-32 lg:w-36 xl:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-slate-100 '
+                'w-12 sm:w-28 md:w-32 lg:w-36 xl:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-slate-100 '
                 'relative shrink-0 border border-slate-200/70 shadow-xs cursor-pointer group'
             ).style('aspect-ratio: 2/3;').on(
                 'click', lambda t=b_title, c=cover_url: open_cover_dialog(t, c, image_only=True)
@@ -92,10 +92,10 @@ def continue_reading_card(book_prog: Dict[str, Any]):
         # Action Buttons
         with ui.row().classes('w-full justify-end items-center gap-2 pt-2.5 border-t border-slate-100'):
             ui.button('Details', icon='info', on_click=lambda id=b_id: ui.navigate.to(f"/book/{id}"))\
-                .props('flat rounded-xl size=sm color=grey-8 font-bold').classes('text-xs')
+                .props('flat rounded-xl size=sm color=grey-8 font-bold').classes('text-xs min-h-[44px]')
             ui.button('Resume Reading', icon='play_arrow', on_click=lambda id=b_id: ui.navigate.to(f"/read/{id}"))\
                 .props('unelevated rounded-xl size=sm color=indigo font-bold')\
-                .classes('text-xs shadow-xs')
+                .classes('text-xs min-h-[44px] shadow-xs')
 
 async def home_page():
     app.storage.client['page_path'] = '/'
@@ -145,20 +145,20 @@ async def home_page():
 
     greeting_str = f"{get_greeting()}, {user_name}" if user_name else f"{get_greeting()}"
 
-    with ui.column().classes('w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-24 px-3 sm:px-6 md:px-10 max-w-[1700px] mx-auto pb-16 safe-pb-mobile-nav'):
+    with ui.column().classes('libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-24 px-3 sm:px-6 md:px-10 max-w-[1700px] mx-auto'):
         
         # 1. Compact Welcome Header (Personal Dashboard)
         with ui.element('div').classes(
             'w-full flex flex-col md:flex-row justify-between items-start md:items-center min-h-fit '
-            'mb-5 sm:mb-6 gap-4 p-4 sm:p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 '
+            'mb-1 sm:mb-6 gap-2 sm:gap-4 p-3 sm:p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 '
             'rounded-2xl sm:rounded-3xl shadow-md text-white'
         ):
-            with ui.row().classes('items-center gap-3.5 min-w-0 flex-1'):
+            with ui.row().classes('items-center gap-2 sm:gap-3.5 min-w-0 flex-1 flex-nowrap'):
                 with ui.element('div').classes('p-2.5 sm:p-3 rounded-2xl bg-white/10 border border-white/20 text-white shadow-inner shrink-0'):
                     ui.icon('local_library', size='sm')
-                with ui.column().classes('gap-0.5 min-w-0'):
+                with ui.column().classes('gap-0.5 min-w-0 flex-1'):
                     ui.label(f"{greeting_str}!").classes('text-lg sm:text-2xl md:text-3xl font-black text-white tracking-tight leading-tight break-words')
-                    ui.label('Welcome to your personal learning & reading workspace.').classes('text-xs sm:text-sm text-slate-300 font-medium')
+                    ui.label('Welcome to your personal learning & reading workspace.').classes('hidden sm:block text-xs sm:text-sm text-slate-300 font-medium')
 
             # Catalog Stats (Admin-only)
             if is_admin:
@@ -168,8 +168,8 @@ async def home_page():
                     )
 
         # 2. Continue Reading (Primary Hero Focus)
-        with ui.column().classes('w-full mb-6 sm:mb-8'):
-            with ui.row().classes('items-center justify-between w-full mb-3 px-1'):
+        with ui.column().classes('w-full mb-1 sm:mb-8 gap-2'):
+            with ui.row().classes('items-center justify-between w-full sm:mb-3 px-1'):
                 with ui.row().classes('items-center gap-2'):
                     ui.icon('auto_stories', size='sm').classes('text-indigo-600')
                     ui.label('CONTINUE READING').classes('text-xs font-black text-indigo-700 uppercase tracking-widest')
@@ -178,11 +178,11 @@ async def home_page():
                         ui.label(f"{len(active_reading_items)} active session{'s' if len(active_reading_items) > 1 else ''}")
 
             if active_reading_items:
-                with ui.grid().classes('w-full grid-cols-1 md:grid-cols-2 gap-4'):
+                with ui.grid().classes('w-full grid-cols-1 md:grid-cols-2 gap-2 sm:gap-4'):
                     for book_prog in active_reading_items:
                         continue_reading_card(book_prog)
             else:
-                with ui.card().classes('w-full p-4 sm:p-5 bg-white border border-slate-200/80 rounded-2xl flex-row items-center gap-3.5 shadow-2xs'):
+                with ui.card().classes('w-full p-3 sm:p-5 bg-white border border-slate-200/80 rounded-2xl flex-row items-center gap-3.5 shadow-2xs'):
                     with ui.element('div').classes('p-2.5 rounded-xl bg-indigo-50 text-indigo-600 shrink-0 border border-indigo-100'):
                         ui.icon('bookmark_border', size='22px')
                     with ui.column().classes('gap-0'):
@@ -190,25 +190,25 @@ async def home_page():
                         ui.label("Choose a book from your library archive to pick up where you left off.").classes('text-xs text-slate-500')
 
         # 3. Quick Actions (The 4 Core Pillars)
-        ui.label('QUICK ACTIONS').classes('text-xs font-bold text-slate-600 uppercase tracking-widest mb-3 px-1')
-        with ui.grid().classes('w-full grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8'):
-            action_card("Ask TARS AI", "Chat with AI librarian", "/static/tars_icon.svg", "cyan", "/chat")
+        ui.label('QUICK ACTIONS').classes('text-xs font-bold text-slate-600 uppercase tracking-widest sm:mb-3 px-1')
+        with ui.grid().classes('w-full grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mb-2 sm:mb-8'):
+            action_card("TARS AI Librarian", "Chat with AI librarian", "/static/tars_icon.svg", "cyan", "/chat")
             action_card("Study Planner", "Spaced repetition decks", "event_note", "purple", "/planner")
             action_card("Library Pass", "Digital QR entrance", "badge", "emerald", "/attendance")
-            action_card("Library Archive", "Browse multi-format books", "/static/Libre-Library_icon.svg", "sky", "/books")
+            action_card("Catalog", "Browse multi-format books", "/static/Libre-Library_icon.svg", "sky", "/books")
 
         # 4. Recent Additions Section
-        with ui.row().classes('w-full justify-between items-end mb-4 px-1'):
+        with ui.row().classes('w-full justify-between items-end sm:mb-4 px-1'):
             with ui.column().classes('gap-0.5'):
                 ui.label('Recent Additions').classes('text-lg sm:text-xl font-bold text-slate-900 tracking-tight')
-                ui.label('Latest documents and books added to your library.').classes('text-xs text-slate-500')
+                ui.label('Latest documents and books added to your library.').classes('hidden sm:block text-xs text-slate-500')
             if recent_books:
                 ui.link(f'View All ({total_books}) →', '/books').classes(
                     'text-xs font-bold text-indigo-600 no-underline hover:text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-full transition-colors border border-indigo-100'
                 )
 
         if not recent_books:
-            with ui.column().classes('w-full items-center justify-center py-12 sm:py-16 bg-white rounded-2xl border-2 border-dashed border-slate-200 px-4 text-center'):
+            with ui.column().classes('w-full items-center justify-center py-4 sm:py-16 bg-white rounded-2xl border-2 border-dashed border-slate-200 px-4 text-center'):
                 ui.icon('library_books', size='3em').classes('text-slate-300 mb-2')
                 ui.label("Your library archive is empty").classes('text-slate-800 text-base font-bold')
                 ui.label("Upload books or research papers to begin building your personal collection.").classes('text-slate-500 text-xs mb-4 max-w-sm')

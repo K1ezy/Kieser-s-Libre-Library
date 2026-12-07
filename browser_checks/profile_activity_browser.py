@@ -10,6 +10,8 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from playwright.sync_api import sync_playwright
 
+from browser_checks.handheld_phase1_browser import check_initial_control
+
 
 def free_port():
     with socket.socket() as sock:
@@ -68,6 +70,26 @@ def check_layout(page, url):
     assert page.get_by_text('MY BORROWED BOOKS').is_visible()
     assert page.get_by_text('BIOGRAPHY & RESEARCH INTERESTS').is_visible()
     return metrics
+
+
+def check_role_overview(page, url, role, links, details):
+    page.goto(f'{url}/profile?fixture_role={role}')
+    page.get_by_role('button', name='Sign In', exact=True).click()
+    overview = page.get_by_role('region', name='My Library')
+    overview.wait_for()
+    assert overview.get_by_role('heading', name='My Library').is_visible()
+    assert page.get_by_role('link', name='Show Attendance Pass').get_attribute('href') == '/attendance?view=pass'
+    assert overview.get_by_role('link').count() == len(links) + 1
+    for label, href in links.items():
+        assert overview.get_by_role('link', name=label, exact=True).get_attribute('href') == href
+    for detail in details:
+        assert overview.get_by_text(detail, exact=True).is_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    loans_link = overview.get_by_role('link', name='View my loans')
+    loans_link.focus()
+    page.keyboard.press('Enter')
+    page.wait_for_function("""() => location.hash === '#my-loans' &&
+        document.getElementById('my-loans')?.getBoundingClientRect().top < innerHeight""")
 
 
 def check_visual_regressions(desktop):
@@ -164,15 +186,20 @@ def main():
                 desktop.get_by_text(f'2 unique pages viewed in {year}').wait_for()
                 desktop.get_by_role('button', name='EDIT PROFILE').click()
                 desktop.get_by_role('button', name='Cancel').click()
+                desktop.get_by_role('button', name='EDIT PROFILE').wait_for()
                 assert grid_metrics(desktop)['height'] < 220
                 assert grid_metrics(desktop)['hasActiveColor']
                 assert desktop.evaluate("[...document.querySelectorAll('style')].filter(s => s.textContent.includes('.libre-heatmap-grid')).length") == 1
+                desktop.get_by_role('button', name='Account settings').click()
+                desktop.get_by_test_id('account-center-dialog').wait_for(timeout=5000)
                 desktop.close()
 
-                mobile = browser.new_page(viewport={'width': 375, 'height': 812})
+                mobile = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                 mobile_metrics = check_layout(mobile, url)
                 assert mobile_metrics['scrollerContentWidth'] > mobile_metrics['scrollerWidth'], mobile_metrics
-                assert mobile.evaluate('document.documentElement.scrollWidth') <= 376
+                assert mobile.evaluate('document.documentElement.scrollWidth') <= 391
+                check_initial_control(mobile.get_by_role('link', name='Show Attendance Pass'), target_size=True)
+                check_initial_control(mobile.get_by_role('region', name='My Library').get_by_role('link').first, target_size=True)
                 # Verify smooth compositor-thread 360° clockwise flip & mobile GPU optimizations on handheld viewport
                 mobile.locator('[data-testid="inspect-id-btn"]').click()
                 m_modal = mobile.locator('[data-testid="physical-id-modal"]')
@@ -199,6 +226,33 @@ def main():
                 }""")
                 assert m_mid1 != 0 and m_mid2 != 0 and (m_mid1 * m_mid2) < 0, (m_mid1, m_mid2)
                 mobile.close()
+
+                role_cases = {
+                    'student': ({
+                        'Resume reading': '/read/fixture-book',
+                        'View my requests': '/requisitions?scope=mine',
+                    }, ['Web Fundamentals', 'Intro to Python · Pending Review']),
+                    'faculty': ({
+                        'View my requests': '/requisitions?scope=mine',
+                        'Open course resource': '/book/course-reader',
+                    }, ['Computing Handbook · Pending Review', 'Data Structures Reader',
+                        'Network Reference · Due in 1 day']),
+                    'librarian': ({
+                        'Open Circulation Desk': '/librarian',
+                        'Open Gate Scanner': '/attendance?view=scanner',
+                        'Open review queue': '/requisitions?status=Pending%20Review',
+                    }, []),
+                    'admin': ({
+                        'Open Admin Console': '/admin',
+                        'Manage accounts': '/admin?section=accounts',
+                        'View indexing status': '/admin?section=indexing',
+                    }, []),
+                }
+                for role, (links, details) in role_cases.items():
+                    for width in (320, 1280):
+                        page = browser.new_page(viewport={'width': width, 'height': 850})
+                        check_role_overview(page, url, role, links, details)
+                        page.close()
             finally:
                 browser.close()
     finally:

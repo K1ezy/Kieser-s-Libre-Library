@@ -132,9 +132,6 @@ def render_pvc_id_card(
                     ui.image(qr_code_b64).classes('w-16 h-16 sm:w-20 sm:h-20 rounded-lg')
                 with ui.column().classes('gap-1.5'):
                     ui.label('DOOR ACCESS').classes('text-xs font-black text-indigo-300 uppercase tracking-widest')
-                    ui.button('Attendance Pass', icon='qr_code_scanner', on_click=lambda: ui.navigate.to('/attendance')).props(
-                        'unelevated rounded-xl color=indigo size=sm no-caps'
-                    ).classes('w-full shadow-md text-xs font-bold')
                     if on_inspect_id is not None:
                         ui.button('Inspect ID', icon='badge', on_click=on_inspect_id).props(
                             'outline rounded-xl color=white size=sm no-caps data-testid="inspect-id-btn"'

@@ -9,6 +9,7 @@ from typing import Optional
 
 _temp_dir = tempfile.TemporaryDirectory()
 _root = Path(_temp_dir.name)
+os.environ['NICEGUI_STORAGE_PATH'] = str(_root / 'nicegui')
 os.environ['LIBRE_TELEMETRY_DB'] = str(_root / 'telemetry.db')
 
 from nicegui import app, ui

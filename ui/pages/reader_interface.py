@@ -628,22 +628,22 @@ class BookReader:
         # Fluid Non-Overlapping Header with Live HUD & Mobile Tap-to-Toggle
         with ui.header().classes(
             'bg-white/95 backdrop-blur-md border-b border-slate-200 text-slate-800 '
-            'min-h-[3.5rem] h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] '
+            'libre-reader-toolbar min-h-[3.5rem] h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] '
             'items-center px-2 sm:px-4 z-50 shadow-sm transition-transform duration-200'
         ).props('id=reader-top-header'):
             with ui.row().classes('w-full items-center justify-between flex-nowrap gap-1 sm:gap-2'):
-                # Left: Back button & Title (shrink-0 on mobile so center HUD can never overlap it)
-                with ui.row().classes('items-center gap-1 sm:gap-1.5 shrink-0 sm:flex-1 sm:min-w-0 flex-nowrap relative z-10'):
+                with ui.row().classes('items-center gap-2 flex-1 min-w-0 flex-nowrap relative z-10'):
                     ui.button(icon='arrow_back', on_click=lambda: ui.navigate.to('/books')) \
                         .props('flat round dense color=indigo size=md data-libre-nav="/books" aria-label="Back to Library"') \
                         .tooltip('Back to Library').classes('min-w-[44px] min-h-[44px] shrink-0')
-                    ui.label(self.file_name or 'Reading Mode').classes('hidden sm:inline font-bold text-xs sm:text-sm text-slate-900 truncate sm:max-w-xs md:max-w-md min-w-0')
+                    title = (self.book_doc or {}).get('title') or self.file_name or 'Reading Mode'
+                    ui.label(title).classes('font-bold text-sm text-slate-900 truncate min-w-0')
 
                 # Right: Actions grouped (compact overflow menu on <md to guarantee zero overlap on 320px+ phones)
-                with ui.row().classes('items-center gap-1 sm:gap-1.5 shrink-0 flex-nowrap'):
+                with ui.row().classes('items-center gap-2 shrink-0 flex-nowrap'):
                     # Appearance Menu for native documents (DOCX, PPTX, TXT)
                     if self.file_type in ('docx', 'pptx', 'text'):
-                        with ui.button(icon='palette').props('flat round dense color=indigo size=sm sm:size=md aria-label="Appearance & Themes"').tooltip('Appearance & Themes'):
+                        with ui.button(icon='palette').props('flat round dense color=indigo size=sm aria-label="Appearance & Themes"').classes('libre-touch-target').tooltip('Appearance & Themes'):
                             with ui.menu().classes('p-3 rounded-2xl shadow-xl border border-slate-200 bg-white min-w-[220px]'):
                                 ui.label('READING THEME').classes('text-xs font-bold text-slate-600 uppercase tracking-wider mb-2')
                                 with ui.row().classes('gap-1.5 mb-3'):
@@ -758,7 +758,7 @@ class BookReader:
                     quote_snip = f'"{self.highlight[:35]}..."' if len(self.highlight) > 35 else f'"{self.highlight}"'
                     ui.badge(f"Key quote: {quote_snip}", color="amber").classes('text-xs hidden sm:inline-flex')
 
-        with ui.column().props('id=reader-content-container tabindex="-1"').classes('w-full h-[calc(100dvh-3.5rem)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] p-0 m-0 items-center justify-center overflow-hidden transition-colors outline-none').style(f'background-color: {container_bg}'):
+        with ui.column().props('id=reader-content-container tabindex="-1"').classes('libre-reader-viewport w-full pb-[env(safe-area-inset-bottom,0px)] p-0 m-0 items-center justify-center overflow-hidden transition-colors outline-none').style(f'background-color: {container_bg}'):
             if not found:
                 with ui.card().classes('items-center text-center p-6 sm:p-8 bg-white shadow-xl rounded-2xl sm:rounded-3xl border-l-4 border-rose-500 w-[calc(100vw-2rem)] max-w-md mx-4'):
                     ui.icon('error_outline', size='3.5em').classes('text-rose-500 mb-2')
@@ -839,7 +839,7 @@ class BookReader:
                     self.scroll_area = ui.scroll_area().props('id=prose-card-container').classes(f'w-full h-full p-4 sm:p-8 border transition-colors {card_cls}').style(f'font-size: {self.font_size}px; --reader-font: {self.prose_font_css()}; --reader-lh: {self.line_height};')
                     self.scroll_area.on_scroll(self.handle_scroll)
                     with self.scroll_area:
-                        ui.markdown(content_txt).classes('prose max-w-none lg:prose-xl mx-auto font-serif p-4 sm:p-8 break-words text-inherit')
+                        ui.markdown(content_txt).classes('prose max-w-none lg:prose-xl mx-auto font-serif py-2 sm:p-8 break-words text-inherit')
 
                     if self.current_page > 1 and self.total_pages > 1:
                         target_pct = (self.current_page - 1) / (self.total_pages - 1)

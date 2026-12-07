@@ -180,6 +180,7 @@ class TestSessionFreshnessS5(unittest.IsolatedAsyncioTestCase):
         fake_upload_mod = MagicMock()
         fake_upload_mod.upload_page = AsyncMock()
         with patch.object(main, 'check_auth', side_effect=check_auth_with_refresh), \
+             patch.object(main, 'apply_theme_head'), \
              patch('core.auth.jwt_handler.app', fake_app), \
              patch.object(main, 'get_current_user_role', side_effect=lambda: get_current_user_role()), \
              patch.object(main, 'ui', fake_ui), \

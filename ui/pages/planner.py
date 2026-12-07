@@ -103,58 +103,38 @@ class StudyPlannerPage:
     def _do_render_dashboard(self):
         self.container.clear()
         with self.container:
-            with ui.row().classes('w-full justify-between items-center mb-6 flex-wrap gap-4'):
+            with ui.row().classes('w-full justify-between items-center mb-1 md:mb-6 flex-wrap gap-2 md:gap-4 libre-planner-heading'):
                 with ui.column().classes('gap-1 min-w-0'):
                     ui.element('h1').classes('text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight m-0')._props['innerHTML'] = 'Study Planner'
-                    ui.label('Choose a study mode to generate offline practice material from any document, or manage your topics below.').classes(
-                        'text-xs sm:text-sm text-slate-600'
+                    ui.label('Practice from your documents.').classes(
+                        'hidden md:block text-sm text-slate-600'
                     )
 
                 ui.button('New Topic', icon='add', on_click=self.open_add_dialog)\
-                    .props('outline rounded-xl color=indigo size=md data-testid="planner-new-topic-btn"')\
+                    .props('unelevated rounded-xl color=primary size=md no-caps data-testid="planner-new-topic-btn"')\
                     .classes('font-bold min-h-[44px] px-4')
 
-            # Two Prominent Study Mode Entry Cards (Always visible above topic list: Multiple Choice Q&A, then Flashcard)
-            with ui.grid().classes('w-full grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mb-8'):
-                with ui.card().props('data-testid="planner-entry-multiple-choice"').classes(
-                    'p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-indigo-200/80 '
-                    'shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-4'
+            with ui.grid().classes('w-full grid-cols-1 md:grid-cols-2 gap-2 md:gap-6 mb-2 md:mb-8 libre-study-entries'):
+                for entry, label, icon, description, route in (
+                    ('multiple-choice', 'Multiple Choice Q&A', 'quiz', 'Practice with source-backed questions.',
+                     '/planner/multiple-choice'),
+                    ('flashcards', 'Flashcards', 'style', 'Review key facts with flip cards.',
+                     '/planner/flashcards'),
                 ):
-                    with ui.row().classes('items-start gap-3.5 w-full flex-nowrap'):
-                        with ui.element('div').classes('p-3 rounded-2xl bg-indigo-50 border border-indigo-100 shrink-0'):
-                            ui.icon('quiz', size='md').classes('text-indigo-600')
-                        with ui.column().classes('gap-1 min-w-0 flex-1'):
-                            ui.label('Multiple Choice Q&A').classes('text-lg sm:text-xl font-black text-slate-900 tracking-tight')
-                            ui.label(
-                                'Test yourself with 1 to 30 three-choice questions built directly from your reading, '
-                                'with instant source-backed feedback and missed-question review.'
-                            ).classes('text-xs sm:text-sm text-slate-600 leading-relaxed')
+                    button_id = 'planner-open-mc-btn' if entry == 'multiple-choice' else 'planner-open-fc-btn'
+                    with ui.element('article').props(f'data-testid="planner-entry-{entry}"').classes('min-w-0'):
+                        with ui.link(target=route).props(f'data-testid="{button_id}"').classes(
+                            'libre-study-entry min-w-0 min-h-[44px] flex items-center gap-2 md:gap-4 '
+                            'p-2 md:p-5 rounded-xl md:rounded-2xl border surface-card no-underline text-primary-ink '
+                            'hover:border-indigo-400 focus-visible:outline-indigo-500'
+                        ):
+                            ui.icon(icon, size='20px').props('aria-hidden=true').classes('text-indigo-500 shrink-0')
+                            with ui.column().classes('min-w-0 flex-1 gap-0.5'):
+                                ui.label(label).classes('text-sm md:text-lg font-bold break-words')
+                                ui.label(description).classes('hidden md:block text-sm text-muted-ink')
+                            ui.icon('chevron_right', size='20px').props('aria-hidden=true').classes('shrink-0')
 
-                    with ui.row().classes('w-full justify-start pt-1'):
-                        ui.button('Open Multiple Choice Q&A', icon='arrow_forward').props(
-                            'unelevated rounded-xl color=indigo size=md href="/planner/multiple-choice" data-testid="planner-open-mc-btn"'
-                        ).classes('font-bold min-h-[44px] px-5 shadow-xs')
-
-                with ui.card().props('data-testid="planner-entry-flashcards"').classes(
-                    'p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 '
-                    'shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-4'
-                ):
-                    with ui.row().classes('items-start gap-3.5 w-full flex-nowrap'):
-                        with ui.element('div').classes('p-3 rounded-2xl bg-purple-50 border border-purple-100 shrink-0'):
-                            ui.icon('style', size='md').classes('text-purple-600')
-                        with ui.column().classes('gap-1 min-w-0 flex-1'):
-                            ui.label('Flashcard').classes('text-lg sm:text-xl font-black text-slate-900 tracking-tight')
-                            ui.label(
-                                'Review key definitions and fill-in-the-blank facts with interactive 3D flip cards '
-                                'and source page references from any library book or upload.'
-                            ).classes('text-xs sm:text-sm text-slate-600 leading-relaxed')
-
-                    with ui.row().classes('w-full justify-start pt-1'):
-                        ui.button('Open Flashcard', icon='arrow_forward').props(
-                            'unelevated rounded-xl color=indigo size=md href="/planner/flashcards" data-testid="planner-open-fc-btn"'
-                        ).classes('font-bold min-h-[44px] px-5 shadow-xs')
-
-            with ui.row().classes('w-full justify-between items-center mb-3 gap-2 flex-wrap'):
+            with ui.row().classes('w-full justify-between items-center md:mb-3 gap-2 flex-wrap'):
                 ui.label('Your Study Topics').classes('text-base sm:text-lg font-extrabold text-slate-800')
                 if self.tasks:
                     ui.label(f'{len(self.tasks)} {"topic" if len(self.tasks) == 1 else "topics"}').classes(
@@ -163,27 +143,23 @@ class StudyPlannerPage:
 
             if not self.tasks:
                 with ui.column().classes(
-                    'w-full items-center py-10 sm:py-12 text-center bg-white border border-dashed '
+                    'w-full items-center py-3 sm:py-12 text-center bg-white border border-dashed '
                     'border-slate-300 rounded-3xl p-5 sm:p-8 shadow-xs gap-2'
                 ):
                     ui.label('No Study Topics Yet').classes('text-slate-800 text-base sm:text-lg font-bold')
                     ui.label(
-                        'Start directly with Multiple Choice Q&A or Flashcard above—you can name a topic when you save—or create a topic now.'
+                        'Add a topic now or create one when you save a quiz or flashcard deck.'
                     ).classes('text-slate-600 text-xs sm:text-sm max-w-md mb-2')
 
                     with ui.row().classes('items-center justify-center gap-2 mb-3 flex-wrap'):
-                        ui.label('Try:').classes('text-xs font-bold text-slate-600')
                         for sample in ['CS 413 Software Engineering', 'Data Structures & Algorithms', 'Database Systems (SQL)']:
                             def make_sample_click(t_name=sample):
                                 async def fill_sample():
                                     await self.add_task(t_name, datetime.now().strftime('%Y-%m-%d'))
                                 return fill_sample
-                            ui.button(sample, on_click=make_sample_click(sample)).props(
-                                'flat dense rounded-xl size=xs color=indigo'
-                            ).classes('bg-indigo-50 border border-indigo-100 font-bold')
-
-                    ui.button('Create Custom Study Topic', icon='add', on_click=self.open_add_dialog)\
-                        .props('outline rounded-xl color=indigo size=md').classes('font-bold min-h-[44px]')
+                            ui.button(sample, on_click=make_sample_click(sample), color=None).props(
+                                'flat rounded-xl size=sm no-caps'
+                            ).classes('surface-card border border-slate-200 text-primary-ink font-semibold min-h-[44px]')
             else:
                 with ui.grid().classes('w-full grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5'):
                     for task in self.tasks:
@@ -279,7 +255,7 @@ class StudyPlannerPage:
         self.client = ui.context.client
         drawer = sidebar()
         header(drawer_reference=drawer)
-        with ui.column().classes('libre-page-shell max-w-[1600px] safe-pb-mobile-nav'):
+        with ui.column().classes('libre-page-shell max-w-[1600px]'):
             self.container = ui.column().classes('w-full')
 
 

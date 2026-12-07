@@ -64,7 +64,7 @@ def open_book_request_dialog(
                     label='Book / Resource Title *',
                     value=prefill_title,
                     placeholder="e.g., Clean Architecture or Introduction to Algorithms",
-                ).classes('w-full').props('rounded outlined dense autofocus')
+                ).classes('w-full').props('rounded outlined dense stack-label autofocus')
 
                 # Live duplicate warning container
                 dup_box = ui.column().classes('w-full gap-1.5')
@@ -132,10 +132,10 @@ def open_book_request_dialog(
                 with ui.row().classes('w-full gap-2 flex-wrap sm:flex-nowrap'):
                     b_author = ui.input(label='Author *', placeholder='e.g., Robert C. Martin').classes(
                         'flex-1 min-w-[140px]'
-                    ).props('rounded outlined dense')
+                    ).props('rounded outlined dense stack-label')
                     b_edition = ui.input(label='Edition / ISBN (optional)', placeholder='e.g., 3rd Ed. or ISBN').classes(
                         'w-full sm:w-44'
-                    ).props('rounded outlined dense')
+                    ).props('rounded outlined dense stack-label')
 
                 b_publisher = None
                 b_copyright = None
@@ -145,43 +145,43 @@ def open_book_request_dialog(
 
                 if is_student:
                     with ui.row().classes('w-full gap-2 flex-wrap sm:flex-nowrap'):
-                        b_course_code = ui.input(label='Course / Subject (optional)', placeholder='e.g., CS 301').classes(
+                        b_course_code = ui.input(label='Course code (optional)', placeholder='e.g., CS 301').classes(
                             'flex-1 min-w-[140px]'
-                        ).props('rounded outlined dense')
-                        b_dept = ui.select(DEPARTMENTS, value=user_department, label='Program / Department').classes(
+                        ).props('rounded outlined dense stack-label')
+                        b_dept = ui.select(DEPARTMENTS, value=user_department, label='Department').classes(
                             'flex-1 min-w-[140px]'
                         ).props('rounded outlined dense options-dense')
-                    b_course_title = ui.input(label='Topic / Subject Name (optional)', placeholder='e.g., Data Structures').classes(
+                    b_course_title = ui.input(label='Course title (optional)', placeholder='e.g., Data Structures').classes(
                         'w-full'
-                    ).props('rounded outlined dense')
+                    ).props('rounded outlined dense stack-label')
                     b_justification = ui.textarea(
                         label='Why would this book help? (optional)',
                         placeholder='Helpful reference for class projects, exam review, or capstone research.',
-                    ).classes('w-full').props('rounded outlined dense rows=2')
+                    ).classes('w-full').props('rounded outlined dense stack-label rows=2')
                 else:
                     with ui.row().classes('w-full gap-2 flex-wrap sm:flex-nowrap'):
                         b_publisher = ui.input(label='Publisher', placeholder='e.g., McGraw-Hill').classes(
                             'flex-1 min-w-[140px]'
-                        ).props('rounded outlined dense')
+                        ).props('rounded outlined dense stack-label')
                         b_copyright = ui.input(label='Copyright Year', placeholder='e.g., 2024').classes(
                             'w-full sm:w-36'
-                        ).props('rounded outlined dense')
+                        ).props('rounded outlined dense stack-label')
 
                     with ui.row().classes('w-full gap-2 flex-wrap sm:flex-nowrap'):
                         b_course_code = ui.input(label='Course Code *', placeholder='e.g., CS 413').classes(
                             'w-full sm:w-32'
-                        ).props('rounded outlined dense')
+                        ).props('rounded outlined dense stack-label')
                         b_course_title = ui.input(label='Course Title *', placeholder='e.g., Software Engineering 2').classes(
                             'flex-1 min-w-[140px]'
-                        ).props('rounded outlined dense')
+                        ).props('rounded outlined dense stack-label')
 
                     with ui.row().classes('w-full gap-2 flex-wrap sm:flex-nowrap'):
                         b_price = ui.number(label='Est. Unit Price (PHP)', value=0, min=0).classes(
                             'flex-1 min-w-[140px]'
-                        ).props('rounded outlined dense')
+                        ).props('rounded outlined dense stack-label')
                         b_copies = ui.number(label='Copies Requested *', value=1, min=1).classes(
                             'w-full sm:w-36'
-                        ).props('rounded outlined dense')
+                        ).props('rounded outlined dense stack-label')
 
                     with ui.row().classes('w-full gap-2 flex-wrap sm:flex-nowrap'):
                         b_dept = ui.select(DEPARTMENTS, value=user_department, label='Department / Program').classes(
@@ -194,11 +194,11 @@ def open_book_request_dialog(
                     b_justification = ui.textarea(
                         label='Syllabus Justification / Reason for Acquisition',
                         placeholder='Required for updated syllabus reference and laboratory projects.',
-                    ).classes('w-full').props('rounded outlined dense rows=2')
+                    ).classes('w-full').props('rounded outlined dense stack-label rows=2')
 
             # Footer
             with ui.row().classes(
-                'w-full justify-end items-center gap-2 p-3 sm:p-4 px-4 sm:px-5 border-t border-slate-100 shrink-0'
+                'libre-dialog-actions w-full justify-end items-center gap-2 p-3 sm:p-4 px-4 sm:px-5 border-t border-slate-100 shrink-0'
             ):
                 ui.button('Cancel', on_click=req_dialog.close).props('flat rounded-xl color=grey-7 no-caps').classes(
                     'min-h-[44px] font-bold px-4'
@@ -290,7 +290,7 @@ def open_staff_review_dialog(
                 label='Staff Note / Reason (shown to requester)',
                 value=cur_note,
                 placeholder='e.g., Added as EPUB in Catalog, or Out of print — use 8th edition.',
-            ).props('outlined dense rounded rows=2').classes('w-full')
+            ).props('outlined dense rounded stack-label rows=2').classes('w-full')
 
             book_sel = ui.select(
                 catalog_books,

@@ -368,12 +368,12 @@ async def summarizer_route():
     await _page('summarizer').summarizer_page()
 
 @protected_page('/attendance')
-async def attendance_route():
-    await _page('attendance').attendance_page()
+async def attendance_route(view: str = ''):
+    await _page('attendance').attendance_page(view=view)
 
 @protected_page('/requisitions')
-async def requisitions_route():
-    await _page('requisitions').requisitions_page()
+async def requisitions_route(scope: str = '', status: str = ''):
+    await _page('requisitions').requisitions_page(scope=scope, status=status)
 
 @protected_page(
     '/analytics',
@@ -398,8 +398,8 @@ async def librarian_route():
     deny_message='Access restricted. The Admin Console is reserved for System Administrators.',
     librarian_redirect='/librarian',
 )
-async def admin_route():
-    await _page('admin').admin_dashboard()
+async def admin_route(section: str = ''):
+    await _page('admin').admin_dashboard(section=section)
 
 # --- STARTUP & SHUTDOWN LIFECYCLE ---
 from app_startup import init_app_startup, shutdown_app

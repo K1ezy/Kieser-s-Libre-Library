@@ -228,7 +228,7 @@ class BookDetailsPage:
         with self.content_container:
             # Breadcrumbs
             primary_shelf = shelves[0] if (shelves and isinstance(shelves, list)) else (genres[0] if genres else 'Archive')
-            with ui.row().classes('w-full items-center justify-between gap-2 mb-4 sm:mb-6 flex-wrap'):
+            with ui.row().classes('w-full items-center justify-between gap-2 sm:mb-6 flex-wrap'):
                 with ui.row().classes('items-center gap-2 text-xs sm:text-sm font-semibold text-slate-500'):
                     ui.button('Back to Archive', icon='arrow_back', on_click=lambda: ui.navigate.to('/books'))\
                         .props('flat dense size=sm color=indigo').classes('font-bold hover:bg-indigo-50 rounded-lg px-2')
@@ -236,17 +236,48 @@ class BookDetailsPage:
                     ui.label('Library').classes('text-slate-500 hover:text-indigo-600 cursor-pointer').on('click', lambda: ui.navigate.to('/books'))
                     ui.label('/').classes('text-slate-300')
                     ui.label(str(primary_shelf)).classes('text-indigo-600 font-bold bg-indigo-50 px-2 py-0.5 rounded-md')
-                    ui.label('/').classes('text-slate-300')
-                    ui.label(title).classes('text-slate-700 truncate max-w-[200px] sm:max-w-md font-medium')
+                    ui.label('/').classes('text-slate-300 hidden lg:inline')
+                    ui.label(title).classes('hidden lg:block text-slate-700 truncate max-w-[200px] sm:max-w-md font-medium')
 
             # Main Two-Column Layout
-            with ui.row().classes('w-full flex-col lg:flex-row gap-8 lg:gap-12 items-start'):
+            with ui.element('div').classes(
+                'w-full grid grid-cols-1 lg:grid-cols-[18rem_minmax(0,1fr)] '
+                'xl:grid-cols-[20rem_minmax(0,1fr)] gap-3 lg:gap-x-12 lg:gap-y-6 libre-book-detail'
+            ):
+                with ui.column().classes('w-full min-w-0 gap-1.5 lg:gap-2'):
+                    with ui.row().classes('w-full justify-between items-start gap-2 lg:gap-4 flex-wrap'):
+                        ui.label(title).props('role=heading aria-level=1').classes('text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 leading-tight tracking-tight flex-1 min-w-0 break-words')
+                        with ui.row().classes('items-center gap-2 shrink-0'):
+                            fav_icon = 'favorite' if is_favorite else 'favorite_border'
+                            fav_color = 'red-6' if is_favorite else 'grey-7'
+                            fav_bg = 'bg-red-50 border-red-200 text-red-600' if is_favorite else 'bg-white border-slate-200 text-slate-700'
+                            fav_label = 'Remove from Favorites' if is_favorite else 'Add to Favorites'
+                            with ui.button(icon=fav_icon, on_click=self.toggle_favorite)\
+                                .props(f'flat round dense size=md color={fav_color} aria-label="{fav_label}"').classes(f'border rounded-xl p-2 min-w-[44px] min-h-[44px] {fav_bg} shadow-xs hover:scale-105 transition-transform'):
+                                ui.tooltip('Favorited' if is_favorite else 'Add to Favorites')
+
+                            if can_manage_catalog:
+                                def on_metadata_saved(updates: Dict[str, Any]):
+                                    self.book.update(updates)
+                                    self.refresh_ui()
+
+                                with ui.button('Edit Metadata', icon='edit', on_click=lambda: open_edit_metadata_dialog(self.book_id, self.book, on_metadata_saved))\
+                                    .props('flat dense size=sm color=indigo').classes('bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold rounded-xl px-3 py-1.5 shadow-xs hover:bg-indigo-100'):
+                                    ui.tooltip('Edit Title, Author, Tags, and Info')
+
+                    with ui.row().classes('items-center gap-2'):
+                        ui.label(f"by {author_name}").classes('text-base sm:text-xl text-indigo-600 font-bold')
+                        ui.label(
+                            f"Source campus: {self.book.get('source_campus') or 'Campus not specified'}"
+                        ).classes('text-xs text-slate-500')
+
+
                 # Left Column: Cover & Actions
-                with ui.column().classes('w-full lg:w-72 xl:w-80 items-center lg:items-stretch gap-4 shrink-0'):
-                    with ui.card().classes(
+                with ui.column().classes('w-full grid grid-cols-[5rem_minmax(0,1fr)] lg:flex lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:flex-col items-start lg:items-stretch gap-2 lg:gap-4'):
+                    with ui.element('button').props('type=button aria-label="Preview book cover"').classes(
                         'group relative p-0 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl sm:shadow-2xl '
-                        'border border-slate-200 bg-slate-100 w-52 sm:w-60 md:w-64 lg:w-full aspect-[2/3] cursor-pointer '
-                        'hover:shadow-indigo-100 transition-all duration-300'
+                        'border border-slate-200 bg-slate-100 w-full aspect-[2/3] cursor-pointer '
+                        'hover:shadow-indigo-100 transition-shadow'
                     ).on('click', lambda: open_cover_dialog(title, cover_url)):
                         ui.image(cover_url).props('fit=cover no-native-menu').classes('w-full h-full transition-transform duration-500 group-hover:scale-105')
                         with ui.element('div').classes(
@@ -257,23 +288,23 @@ class BookDetailsPage:
                             ui.label('Preview Cover').classes('text-xs font-bold tracking-wider uppercase drop-shadow')
                         ui.tooltip('Click to preview full-size cover')
 
-                    with ui.column().classes('w-full gap-2.5 mt-2'):
+                    with ui.column().classes('w-full min-w-0 gap-2 lg:gap-2.5 lg:mt-2'):
                         read_button = ui.button('Read Now', icon='menu_book', on_click=lambda: ui.navigate.to(f"/read/{self.book_id}"))\
-                            .props('unelevated rounded-xl size=lg color=indigo').classes('w-full font-bold shadow-md shadow-indigo-100 py-3 text-sm sm:text-base')
+                            .props('unelevated rounded-xl size=lg color=indigo').classes('w-full font-bold shadow-md shadow-indigo-100 min-h-[44px] py-1 lg:py-3 text-sm sm:text-base')
                         ui.button('Borrow Physical Copy', icon='local_library', on_click=lambda: open_borrow_dialog(self.book_id, self.book))\
-                            .props('unelevated rounded-xl size=md color=emerald-700').classes('w-full font-bold shadow-md shadow-emerald-100 py-2.5 text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white')
+                            .props('unelevated rounded-xl size=md color=emerald-700').classes('w-full font-bold shadow-md shadow-emerald-100 min-h-[44px] py-1 lg:py-2.5 text-sm bg-emerald-600 hover:bg-emerald-700 text-white')
                         download_button = ui.button(f"Download {file_type}", icon='download', on_click=lambda: self.handle_download(title, file_type))\
-                            .props('outline rounded-xl size=md color=slate').classes('w-full font-bold bg-white text-slate-700 hover:bg-slate-50 hover:text-indigo-600 border border-slate-200 py-2.5 text-xs sm:text-sm shadow-xs')
+                            .props('outline rounded-xl size=md color=slate').classes('w-full font-bold bg-white text-slate-700 hover:bg-slate-50 hover:text-indigo-600 border border-slate-200 min-h-[44px] py-1 lg:py-2.5 text-sm shadow-xs')
                         if not document_available:
                             read_button.disable()
                             download_button.disable()
                             ui.label('Digital file unavailable. Please ask library staff.').classes('text-xs text-amber-700')
 
-                    self.reading_card_container = ui.column().classes('w-full')
+                    self.reading_card_container = ui.column().classes('w-full col-span-2')
                     self.render_reading_card()
 
                     if can_manage_catalog:
-                        with ui.row().classes('w-full justify-center pt-1'):
+                        with ui.row().classes('w-full col-span-2 justify-center pt-1'):
                             ui.button(
                                 'Remove Document',
                                 icon='delete_outline',
@@ -281,34 +312,7 @@ class BookDetailsPage:
                             ).props('flat dense size=sm color=red-7').classes('font-bold hover:bg-red-50 rounded-xl px-3 py-1 text-xs')
 
                 # Right Column: Metadata, Specs, Synopsis & AI
-                with ui.column().classes('flex-1 w-full gap-6'):
-                    with ui.column().classes('w-full gap-2'):
-                        with ui.row().classes('w-full justify-between items-start gap-4 flex-wrap sm:flex-nowrap'):
-                            ui.label(title).classes('text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 leading-tight tracking-tight flex-1')
-                            with ui.row().classes('items-center gap-2 shrink-0'):
-                                fav_icon = 'favorite' if is_favorite else 'favorite_border'
-                                fav_color = 'red-6' if is_favorite else 'grey-7'
-                                fav_bg = 'bg-red-50 border-red-200 text-red-600' if is_favorite else 'bg-white border-slate-200 text-slate-700'
-                                fav_label = 'Remove from Favorites' if is_favorite else 'Add to Favorites'
-                                with ui.button(icon=fav_icon, on_click=self.toggle_favorite)\
-                                    .props(f'flat round dense size=md color={fav_color} aria-label="{fav_label}"').classes(f'border rounded-xl p-2 min-w-[44px] min-h-[44px] {fav_bg} shadow-xs hover:scale-105 transition-transform'):
-                                    ui.tooltip('Favorited' if is_favorite else 'Add to Favorites')
-
-                                if can_manage_catalog:
-                                    def on_metadata_saved(updates: Dict[str, Any]):
-                                        self.book.update(updates)
-                                        self.refresh_ui()
-
-                                    with ui.button('Edit Metadata', icon='edit', on_click=lambda: open_edit_metadata_dialog(self.book_id, self.book, on_metadata_saved))\
-                                        .props('flat dense size=sm color=indigo').classes('bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold rounded-xl px-3 py-1.5 shadow-xs hover:bg-indigo-100'):
-                                        ui.tooltip('Edit Title, Author, Tags, and Info')
-
-                        with ui.row().classes('items-center gap-2'):
-                            ui.label(f"by {author_name}").classes('text-base sm:text-xl text-indigo-600 font-bold')
-                            ui.label(
-                                f"Source campus: {self.book.get('source_campus') or 'Campus not specified'}"
-                            ).classes('text-xs text-slate-500')
-
+                with ui.column().classes('w-full min-w-0 gap-3 lg:gap-6'):
                     render_specs_grid(
                         file_type=file_type,
                         lang_str=lang_str,
@@ -410,7 +414,7 @@ class BookDetailsPage:
     def build_ui(self):
         drawer = sidebar()
         header(drawer_reference=drawer)
-        with ui.column().classes('w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] px-4 sm:px-6 md:pt-24 md:px-8 lg:px-12 max-w-7xl mx-auto pb-16 safe-pb-mobile-nav'):
+        with ui.column().classes('libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] px-4 sm:px-6 md:pt-24 md:px-8 lg:px-12 max-w-7xl mx-auto'):
             self.content_container = ui.column().classes('w-full')
 
 

@@ -29,27 +29,27 @@ def render_study_setup_view(page: "StudyModePage") -> None:
     """Render document-first source selection, count settings, and inline save step."""
     has_existing_saved = bool(page.active_topic and page._has_saved_for_mode(page.active_deck))
 
-    with ui.column().classes('w-full max-w-3xl mx-auto gap-4 pb-6'):
+    with ui.column().classes('w-full max-w-3xl mx-auto gap-2 md:gap-4 pb-3 md:pb-6'):
         # 1. Source Picker Card(s)
-        with ui.row().classes('w-full justify-center gap-4 items-stretch flex-col md:flex-row'):
-            with ui.card().classes('flex-1 flex flex-col justify-between p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs'):
+        with ui.row().classes('w-full justify-center gap-2 md:gap-4 items-stretch flex-col md:flex-row'):
+            with ui.card().classes('flex-1 flex flex-col justify-between p-2.5 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs'):
                 with ui.column().classes('w-full gap-2'):
                     with ui.row().classes('items-center gap-2 mb-1'):
                         with ui.element('div').classes('p-2 rounded-xl bg-purple-50 border border-purple-100'):
                             ui.icon('library_books', size='sm').classes('text-purple-600')
                         with ui.column().classes('gap-0'):
                             ui.label('From Library').classes('font-bold text-slate-800 text-sm sm:text-base')
-                            ui.label('Select an existing catalog document').classes('text-xs text-slate-600')
+                            ui.label('Select an existing catalog document').classes('hidden sm:block text-xs text-slate-600')
 
                     page.library_select = ui.select(
                         page.library_options or {'loading': 'Loading library catalog...'},
                         label='Choose Document',
                         with_input=True,
                     ).props('outlined dense options-dense bg-color=white rounded data-testid="study-library-select"').classes(
-                        'w-full mt-2 text-sm'
+                        'w-full md:mt-2 text-sm libre-field-target'
                     )
 
-            with ui.card().classes('flex-1 flex flex-col justify-between p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs'):
+            with ui.card().classes('flex-1 flex flex-col justify-between p-2.5 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs'):
                 with ui.column().classes('w-full gap-2'):
                     with ui.row().classes('items-center gap-2 mb-1'):
                         with ui.element('div').classes('p-2 rounded-xl bg-indigo-50 border border-indigo-100'):
@@ -86,7 +86,7 @@ def render_study_setup_view(page: "StudyModePage") -> None:
                         on_upload=handle_stage_upload,
                         max_file_size=200_000_000,
                     ).props('color=indigo accept=.pdf,.txt,.docx,.pptx,.epub flat bordered rounded data-testid="study-upload-input"').classes(
-                        'w-full rounded-xl'
+                        'w-full rounded-xl libre-uploader'
                     )
 
         # Selected source banner + Change source button
@@ -112,7 +112,9 @@ def render_study_setup_view(page: "StudyModePage") -> None:
         source_banner.set_visibility(False)
 
         # 2. Count configuration
-        with ui.card().classes('w-full p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col gap-2'):
+        with ui.expansion('Question options' if page.is_quiz else 'Flashcard options', icon='tune').classes(
+            'libre-disclosure w-full rounded-xl surface-card border border-slate-200'
+        ).props('dense data-testid="study-count-options"'), ui.column().classes('w-full p-2 sm:p-4 gap-2'):
             if page.is_quiz:
                 with ui.row().classes('w-full items-center justify-between gap-3 flex-wrap'):
                     with ui.column().classes('gap-0.5 min-w-0 flex-1'):
@@ -121,7 +123,7 @@ def render_study_setup_view(page: "StudyModePage") -> None:
                     count_input = ui.input(
                         label='Number of questions', value=str(page.count_value)
                     ).props('outlined dense rounded bg-color=white inputmode="numeric" data-testid="quiz-count-input"').classes(
-                        'w-44 text-sm font-semibold'
+                        'w-44 text-sm font-semibold libre-field-target'
                     )
                 count_error = ui.label('').props('role="alert" data-testid="quiz-count-error"').classes(
                     'text-xs font-semibold text-rose-700'

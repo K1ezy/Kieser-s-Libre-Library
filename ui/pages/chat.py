@@ -83,9 +83,7 @@ class ChatInterface:
             on_send=self.send_message,
             on_stop=self.stop_generation,
             on_continue=self.continue_generation,
-            on_open_history=self.toggle_history,
             on_open_upload=self.open_upload_dialog,
-            on_open_book_picker=self.open_book_picker,
         )
 
         self.history_top_badge = None
@@ -781,49 +779,40 @@ class ChatInterface:
             'w-full flex-none bg-white/95 border-b border-slate-200 '
             'items-center px-2.5 sm:px-4 md:px-6 py-1.5 sm:py-2 select-none'
         ):
-            with ui.row().classes('w-full max-w-5xl mx-auto items-center justify-between gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap'):
-                with ui.row().classes('items-center gap-1.5 sm:gap-2 min-w-0 flex-1 flex-wrap'):
+            with ui.row().classes('w-full max-w-5xl mx-auto items-center justify-between gap-2 flex-nowrap'):
+                with ui.row().classes('items-center gap-2 min-w-0 flex-1 flex-nowrap'):
                     with ui.button(icon='history', on_click=self.toggle_history) \
                             .props('unelevated rounded-xl size=sm color=indigo aria-label="Conversation history"') \
-                            .classes('font-bold text-xs shadow-sm shrink-0 px-2 sm:px-3 min-h-[36px]'):
+                            .classes('font-bold text-xs shadow-sm shrink-0 px-2 sm:px-3 libre-touch-target'):
                         ui.label('History').classes('hidden sm:inline ml-1')
                         self.history_top_badge = ui.badge('0', color='indigo-9').props('floating')
 
                     self.focus_badge_row = ui.row().classes(
-                        'items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 shadow-sm cursor-pointer min-w-0'
-                    ).on('click', self.open_book_picker)
+                        'items-center gap-2 bg-indigo-50 libre-chat-scope border border-indigo-200 rounded-xl min-w-0'
+                    )
                     with self.focus_badge_row:
-                        ui.icon('menu_book', size='14px').classes('text-indigo-600 shrink-0')
-                        self.focus_title_label = ui.label(f"Focus: {self.focus_book_title or ''}").classes(
-                            'text-xs font-bold text-indigo-700 truncate max-w-[110px] xs:max-w-[160px] sm:max-w-xs'
-                        )
+                        with ui.button(on_click=self.open_book_picker).props(
+                            'flat dense no-caps aria-label="Change focused document"'
+                        ).classes('libre-touch-target min-w-0 flex-1 px-2'):
+                            self.focus_title_label = ui.label(f"Focus: {self.focus_book_title or ''}").classes(
+                                'text-xs font-bold text-indigo-700 truncate min-w-0 sm:max-w-xs'
+                            )
                         ui.button(icon='close') \
                             .props('flat round dense size=xs color=indigo aria-label="Clear Focus (Search All Library)"') \
                             .tooltip('Clear Focus (Search All Library)') \
-                            .classes('shrink-0') \
-                            .on('click', lambda: self.clear_book_focus(), js_handler='(e) => { e.stopPropagation(); emit(); }')
+                            .classes('libre-touch-target shrink-0') \
+                            .on('click', self.clear_book_focus)
                     self.focus_badge_row.set_visibility(bool(self.focus_book_title))
 
-                    self.default_badge_row = ui.row().classes(
-                        'items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 shadow-sm cursor-pointer shrink-0'
-                    ).on('click', self.open_book_picker)
-                    with self.default_badge_row:
-                        ui.element('div').classes('w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0')
-                        ui.label('Library Wide').classes('text-xs font-bold text-emerald-700')
-                        ui.icon('arrow_drop_down', size='16px').classes('text-emerald-600 -ml-1')
+                    self.default_badge_row = ui.button('Library-wide', icon='menu_book', on_click=self.open_book_picker).props(
+                        'flat no-caps aria-label="Choose a document to focus chat"'
+                    ).classes(
+                        'libre-touch-target min-w-0 px-1.5 sm:px-3 rounded-xl border border-emerald-200 '
+                        'bg-emerald-50 text-emerald-700 text-xs font-semibold'
+                    )
                     self.default_badge_row.set_visibility(not bool(self.focus_book_title))
 
-                    # Course Syllabus Scope Dropdown
-                    self.course_select = ui.select(
-                        self.course_options,
-                        value=self.course_code_scope or "",
-                        on_change=self.on_course_scope_change,
-                    ).props('dense outlined rounded-xl options-dense bg-color=white').classes(
-                        'text-xs min-w-[125px] max-w-[175px] shrink-0'
-                    )
-                    self.course_select.tooltip('Scope RAG vector search to approved course curriculum textbooks')
-
-                with ui.row().classes('items-center gap-1 sm:gap-2 shrink-0'):
+                with ui.row().classes('items-center gap-2 shrink-0'):
                     with ui.row().classes('hidden md:flex items-center gap-1.5'):
                         self.style_select = ui.select(
                             list(STYLE_PROMPTS.keys()),
@@ -841,9 +830,9 @@ class ChatInterface:
 
                     ui.button(icon='add', on_click=self.start_new_chat) \
                         .props('dense round unelevated size=sm color=indigo aria-label="Start New Chat Session"') \
-                        .tooltip('Start New Chat Session')
+                        .classes('libre-touch-target').tooltip('Start New Chat Session')
 
-                    with ui.button(icon='more_vert').props('flat round dense size=sm color=grey-7 aria-label="Chat Options"').tooltip('Chat Options'):
+                    with ui.button(icon='more_vert').props('flat round dense size=sm color=grey-7 aria-label="Chat Options"').classes('libre-touch-target').tooltip('Chat Options'):
                         with ui.menu().classes('rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 min-w-[200px]'):
                             with ui.element('div').classes('md:hidden px-3 py-2 border-b border-slate-100 mb-1'):
                                 ui.label('AI Persona & Style').classes('text-xs font-bold text-slate-600 uppercase tracking-wider mb-1')
@@ -862,12 +851,20 @@ class ChatInterface:
                                     )
                                 ).props(f'dense rounded-xl unelevated size=xs color={"indigo" if self.teaching_mode else "grey-7"}').classes('w-full font-bold text-xs')
 
-                            ui.menu_item('🕒 View Chat History', on_click=self.toggle_history).classes('text-xs font-medium')
-                            ui.menu_item('📥 Export Chat (Markdown)', on_click=self.export_chat).classes('text-xs font-medium')
-                            ui.menu_item('📚 Change Document Scope', on_click=self.open_book_picker).classes('text-xs font-medium')
-                            ui.menu_item('🧹 Clear Current Conversation', on_click=self.clear_current_chat).classes('text-xs font-medium text-amber-600')
+                            with ui.column().classes('w-full p-2 gap-1'):
+                                self.course_select = ui.select(
+                                    self.course_options,
+                                    label='Course scope',
+                                    value=self.course_code_scope or "",
+                                    on_change=self.on_course_scope_change,
+                                ).props('dense outlined rounded-xl options-dense bg-color=white').classes(
+                                    'w-full text-sm libre-field-target'
+                                )
+                                self.course_select.tooltip('Scope RAG vector search to approved course curriculum textbooks')
+                            ui.menu_item('Export chat (Markdown)', on_click=self.export_chat).classes('text-xs font-medium')
+                            ui.menu_item('Clear current conversation', on_click=self.clear_current_chat).classes('text-xs font-medium text-amber-600')
                             ui.separator().classes('my-1')
-                            ui.menu_item('ℹ️ System Architecture', on_click=self.show_engine_info).classes('text-xs font-medium text-slate-500')
+                            ui.menu_item('System architecture', on_click=self.show_engine_info).classes('text-xs font-medium text-slate-500')
 
     def build_ui(self):
         # 1. Dialogs & Drawer
@@ -880,8 +877,7 @@ class ChatInterface:
 
         # 3. Main Chat Viewport below standard h-16 header (safe-area aware)
         with ui.column().classes(
-            'w-full fixed top-[calc(4rem+env(safe-area-inset-top,0px))] inset-x-0 bottom-0 '
-            'h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] flex flex-col bg-slate-50 overflow-hidden p-0 m-0'
+            'libre-chat-viewport w-full fixed inset-x-0 flex flex-col gap-0 bg-slate-50 overflow-hidden p-0 m-0'
         ):
             self._build_top_control_bar()
             with ui.column().classes('w-full flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 md:p-6 no-scrollbar touch-pan-y overscroll-contain') as self.scroll_container:
@@ -891,7 +887,32 @@ class ChatInterface:
                     pass
                 self.scroll_anchor = ui.element('div').classes('h-px w-full')
 
-            self.input_bar_comp.build()
+            composer = self.input_bar_comp.build()
+
+        ui.run_javascript(f'''
+            (() => {{
+                const composer = document.getElementById('c{composer.id}');
+                const chat = composer?.closest('.libre-chat-viewport');
+                const viewport = window.visualViewport;
+                if (!chat || !viewport || !matchMedia('(pointer: coarse)').matches) return;
+                let frame = 0;
+                const fitComposer = () => {{
+                    cancelAnimationFrame(frame);
+                    frame = requestAnimationFrame(() => {{
+                        const focused = composer.contains(document.activeElement);
+                        if (focused && Math.abs(viewport.scale - 1) < 0.01) {{
+                            chat.style.setProperty('--chat-visible-height', viewport.height + viewport.offsetTop + 'px');
+                        }} else {{
+                            chat.style.removeProperty('--chat-visible-height');
+                        }}
+                    }});
+                }};
+                viewport.addEventListener('resize', fitComposer, {{passive: true}});
+                viewport.addEventListener('scroll', fitComposer, {{passive: true}});
+                composer.addEventListener('focusin', fitComposer);
+                composer.addEventListener('focusout', fitComposer);
+            }})();
+        ''')
 
 
 async def chat_page():

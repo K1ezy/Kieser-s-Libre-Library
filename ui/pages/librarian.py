@@ -59,48 +59,31 @@ async def librarian_dashboard():
     pending_count = req_counts.get('Pending Review', 0)
 
     with ui.column().classes(
-        'w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] '
-        'px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1600px] mx-auto pb-16 safe-pb-mobile-nav'
+        'libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] '
+        'px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1600px] mx-auto'
     ):
         # 1. Page Title Banner
-        with ui.row().classes('w-full items-start justify-between gap-4 mb-6 flex-wrap'):
+        with ui.row().classes('w-full items-start justify-between gap-2 sm:gap-4 sm:mb-6 flex-wrap'):
             with ui.column().classes('gap-1'):
                 with ui.row().classes('items-center gap-2.5'):
                     with ui.element('div').classes('p-2.5 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm'):
                         ui.icon('local_library', size='28px')
                     with ui.column().classes('gap-0'):
                         ui.label('Librarian Operations Console').classes('text-2xl sm:text-3xl font-black text-slate-900 tracking-tight')
-                        ui.label('Collection curation, curricular requisitions (FM-LIBS-002), and circulation terminal (NEMSU Tandag Campus)').classes('text-xs sm:text-sm text-slate-500')
+                        ui.label('Collection curation, curricular requisitions (FM-LIBS-002), and circulation terminal (NEMSU Tandag Campus)').classes('hidden sm:block text-sm text-slate-500')
             with ui.row().classes('items-center gap-2'):
                 status_badge('Operations Lead', 'purple')
                 if user_role == 'admin':
                     ui.button('Go to Admin IT Console', icon='shield', on_click=lambda: ui.navigate.to('/admin')) \
                         .props('flat rounded-xl color=indigo size=sm font-bold border border-indigo-200 bg-white')
 
-        # 2. Real-time Circulation & Operational Metrics
-        with ui.grid().classes('w-full grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6'):
-            metric_cards = [
-                ("menu_book", "Catalog Collection", f"{total_books} Books", f"{epub_count} EPUB • {pdf_count} PDF", "text-indigo-600", "bg-indigo-50"),
-                ("local_library", "Circulation Loans", f"{circ_stats.get('active_loans', 0)} Active", f"{circ_stats.get('faculty_loans', 0)} Faculty • {circ_stats.get('student_loans', 0)} Student", "text-emerald-600", "bg-emerald-50"),
-                ("pending_actions", "Pending Requisitions", f"{pending_count} Requests", "FM-LIBS-002 Curriculum", "text-amber-600", "bg-amber-50"),
-                ("sensor_door", "Currently Inside", f"{active_visitors} Visitors", f"{len(today_logs)} Today's Entries", "text-purple-600", "bg-purple-50"),
-            ]
-            for icon_name, label_text, val_text, sub_text, text_col, bg_col in metric_cards:
-                with ui.card().classes('p-3.5 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm'):
-                    with ui.row().classes('items-center gap-2 mb-1.5'):
-                        with ui.element('div').classes(f'p-1.5 rounded-xl {bg_col} {text_col}'):
-                            ui.icon(icon_name, size='18px')
-                        ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider truncate')
-                    ui.label(val_text).classes('text-xl sm:text-2xl font-black text-slate-900')
-                    ui.label(sub_text).classes('text-xs sm:text-xs text-slate-500 font-medium')
-
         # 3. Fast Action Command Center
-        with ui.card().classes('w-full p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm mb-6'):
+        with ui.card().classes('w-full p-2.5 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm sm:mb-6'):
             with ui.row().classes('items-center gap-2 mb-3'):
                 ui.icon('bolt', size='sm').classes('text-indigo-600')
-                ui.label('QUICK OPERATIONAL ACTIONS').classes('text-xs sm:text-sm font-black text-slate-900 uppercase tracking-widest')
+                ui.label('Circulation tools').classes('text-xs sm:text-sm font-black text-slate-900 uppercase tracking-widest')
 
-            with ui.grid().classes('w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3'):
+            with ui.grid().classes('w-full grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3'):
                 actions = [
                     ('cloud_upload', 'Ingest & Catalog Book', 'Upload EPUB or PDF documents with AI auto-metadata.', '/upload', 'text-indigo-600', 'hover:border-indigo-300'),
                     ('post_add', 'Faculty Requisitions', f'{pending_count} pending textbook procurement requests.', '/requisitions', 'text-amber-600', 'hover:border-amber-300'),
@@ -108,12 +91,31 @@ async def librarian_dashboard():
                     ('insights', 'Program Analytics', 'Inspect department utilization and borrowing trends.', '/analytics', 'text-purple-600', 'hover:border-purple-300'),
                 ]
                 for act_icon, act_title, act_desc, act_route, act_color, act_border in actions:
-                    with ui.card().classes(f'p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white {act_border} cursor-pointer transition-all shadow-xs') \
-                            .on('click', lambda r=act_route: ui.navigate.to(r)):
-                        with ui.row().classes('items-center gap-2 mb-1.5'):
+                    with ui.link(target=act_route).classes(
+                        f'min-w-0 p-2 sm:p-4 min-h-[44px] rounded-xl border border-slate-200 surface-card '
+                        f'{act_border} no-underline transition-colors'
+                    ):
+                        with ui.row().classes('items-center gap-2 sm:mb-1.5'):
                             ui.icon(act_icon, size='20px').classes(act_color)
-                            ui.label(act_title).classes('text-sm font-bold text-slate-900')
-                        ui.label(act_desc).classes('text-xs text-slate-500 leading-snug')
+                            ui.label(act_title).classes('text-sm font-bold text-slate-900 break-words min-w-0')
+                        ui.label(act_desc).classes('hidden sm:block text-xs text-slate-500 leading-snug')
+
+        # 2. Real-time Circulation & Operational Metrics
+        with ui.grid().classes('w-full grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 sm:mb-6'):
+            metric_cards = [
+                ("menu_book", "Catalog Collection", f"{total_books} Books", f"{epub_count} EPUB • {pdf_count} PDF", "text-indigo-600", "bg-indigo-50"),
+                ("local_library", "Circulation Loans", f"{circ_stats.get('active_loans', 0)} Active", f"{circ_stats.get('faculty_loans', 0)} Faculty • {circ_stats.get('student_loans', 0)} Student", "text-emerald-600", "bg-emerald-50"),
+                ("pending_actions", "Pending Requisitions", f"{pending_count} Requests", "FM-LIBS-002 Curriculum", "text-amber-600", "bg-amber-50"),
+                ("sensor_door", "Currently Inside", f"{active_visitors} Visitors", f"{len(today_logs)} Today's Entries", "text-purple-600", "bg-purple-50"),
+            ]
+            for icon_name, label_text, val_text, sub_text, text_col, bg_col in metric_cards:
+                with ui.card().classes('p-2 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm'):
+                    with ui.row().classes('items-center gap-2 mb-1.5'):
+                        with ui.element('div').classes(f'p-1.5 rounded-xl {bg_col} {text_col}'):
+                            ui.icon(icon_name, size='18px')
+                        ui.label(label_text).classes('text-xs font-bold text-slate-600 uppercase tracking-wider break-words')
+                    ui.label(val_text).classes('text-xl sm:text-2xl font-black text-slate-900')
+                    ui.label(sub_text).classes('hidden sm:block text-xs text-slate-500 font-medium')
 
         # 4. Two-Column Dashboard Layout
         with ui.grid().classes('w-full grid-cols-1 lg:grid-cols-12 gap-6'):

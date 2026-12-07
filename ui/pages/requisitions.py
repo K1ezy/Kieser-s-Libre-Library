@@ -1,4 +1,4 @@
-"""Unified Book Requests & Requisitions Portal (Students, Faculty, Librarians, Admins)."""
+"""Unified Book Requisitions (Students, Faculty, Librarians, Admins)."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ FORMAT_BADGES = {
 }
 
 
-async def requisitions_page():
+async def requisitions_page(scope: str = '', status: str = ''):
     """
     Role-adaptive Book Requests (Students) & Curriculum Requisitions (Faculty / FM-LIBS-002).
     """
@@ -64,9 +64,10 @@ async def requisitions_page():
                 catalog_books[str(bid)] = b.get('title', 'Untitled')
 
     # Filter state
+    initial_status = status if status in STATUS_BADGES else 'All'
     filters: Dict[str, str] = {
-        'status': 'All',
-        'scope': 'all',      # all | mine | student | faculty
+        'status': initial_status,
+        'scope': 'mine' if scope == 'mine' else 'all',
         'format': 'All',     # All | Online / Digital | Physical Copy | Either
         'sort': 'upvotes' if can_manage else 'newest',
     }
@@ -77,9 +78,9 @@ async def requisitions_page():
     except Exception:
         prefill_title = ''
 
-    with ui.column().classes('libre-page-shell w-full max-w-[1600px] mx-auto pb-16 safe-pb-mobile-nav'):
+    with ui.column().classes('libre-page-shell w-full max-w-[1600px] mx-auto'):
         # 1. Header Banner
-        with ui.row().classes('w-full items-center justify-between gap-4 mb-5 flex-wrap'):
+        with ui.row().classes('w-full items-center justify-between gap-2 sm:gap-4 sm:mb-5 flex-wrap'):
             with ui.row().classes('items-center gap-3 min-w-0'):
                 with ui.element('div').classes('p-2.5 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm shrink-0'):
                     ui.icon('post_add', size='28px')
@@ -91,7 +92,7 @@ async def requisitions_page():
                         'Request online e-books or physical copies — or upvote books other students want.'
                         if is_student
                         else 'Unified student book requests & faculty curriculum requisitions (NEMSU Tandag Campus).'
-                    ).classes('text-xs sm:text-sm text-slate-600')
+                    ).classes('hidden sm:block text-sm text-slate-600')
 
             with ui.row().classes('items-center gap-2.5 flex-wrap'):
                 quota_badge = ui.label('').classes(
@@ -110,16 +111,25 @@ async def requisitions_page():
                         prefill_title=initial_title,
                     )
 
+                if can_manage:
+                    queue_target = '#request-results' if initial_status == 'Pending Review' else '/requisitions?status=Pending%20Review'
+                    ui.link('Review pending requests', queue_target).classes(
+                        'inline-flex min-h-[44px] items-center rounded-xl bg-indigo-600 px-3 text-sm font-bold text-white no-underline'
+                    )
+
                 ui.button(
                     'Request a Book' if is_student else 'Submit Book Requisition',
                     icon='add',
                     on_click=lambda: trigger_new_request(''),
-                ).props('unelevated rounded-xl color=indigo no-caps data-testid="new-book-request-btn"').classes(
-                    'min-h-[44px] font-bold px-4 shadow-md'
+                ).props(
+                    ('flat' if can_manage else 'unelevated') +
+                    ' rounded-xl color=indigo no-caps data-testid="new-book-request-btn"'
+                ).classes(
+                    'min-h-[44px] font-bold px-3'
                 )
 
         # 2. Status Summary Metrics
-        summary_container = ui.row().classes('w-full grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-5')
+        summary_container = ui.row().classes('w-full grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 sm:mb-5')
 
         async def refresh_summary():
             summary_container.clear()
@@ -147,10 +157,10 @@ async def requisitions_page():
                         ui.label(val_text).classes('text-xl sm:text-2xl font-black text-slate-900')
 
         # 3. Filters & Controls Bar
-        with ui.column().classes('w-full gap-3 mb-5'):
+        with ui.column().classes('w-full gap-2 sm:gap-3 sm:mb-5'):
             # Status tabs + Staff CSV Export
             with ui.row().classes('w-full items-center justify-between gap-3 flex-wrap'):
-                with ui.row().classes('gap-1 bg-slate-100 p-1 rounded-2xl flex-nowrap overflow-x-auto mobile-scroll-row max-w-full'):
+                with ui.row().classes('gap-2 bg-slate-100 p-1 rounded-2xl flex-nowrap overflow-x-auto mobile-scroll-row max-w-full'):
                     status_tabs = ["All", "Pending Review", "Approved", "In Procurement", "Available in Library", "Declined"]
                     tab_btns: Dict[str, Any] = {}
                     for st in status_tabs:
@@ -167,8 +177,8 @@ async def requisitions_page():
 
                         tab_btns[st] = ui.button(st, on_click=make_tab_click(st)).props(
                             'rounded-xl size=sm no-caps '
-                            + ('unelevated color=white text-color=indigo' if st == 'All' else 'flat color=grey-7')
-                        ).classes('font-bold text-xs min-h-[36px] shrink-0')
+                            + ('unelevated color=white text-color=indigo' if st == initial_status else 'flat color=grey-7')
+                        ).classes('font-bold text-xs min-h-[44px] shrink-0')
 
                 if can_export:
                     with ui.row().classes('items-center gap-2 flex-wrap'):
@@ -196,48 +206,51 @@ async def requisitions_page():
 
                         ui.button('Export FM-LIBS-002 (CSV)', icon='download', on_click=export_fmlibs002).props(
                             'outline rounded-xl color=indigo size=sm no-caps data-testid="export-fmlibs-btn"'
-                        ).classes('min-h-[36px] text-xs font-bold')
+                        ).classes('min-h-[44px] text-xs font-bold')
 
-            # Scope, Format & Sort controls (Q8)
-            with ui.row().classes('w-full items-center gap-2.5 flex-wrap'):
-                scope_options = (
-                    {'all': 'All Campus', 'mine': 'My Requests', 'student': 'Students', 'faculty': 'Faculty'}
-                    if can_manage
-                    else {'all': 'All Campus', 'mine': 'My Requests'}
-                )
+            with ui.expansion('Request filters', icon='filter_list').classes(
+                'libre-disclosure w-full rounded-xl border border-slate-200'
+            ).props('dense'):
+                # Scope, Format & Sort controls (Q8)
+                with ui.row().classes('w-full items-center gap-2.5 flex-wrap'):
+                    scope_options = (
+                        {'all': 'All Campus', 'mine': 'My Requests', 'student': 'Students', 'faculty': 'Faculty'}
+                        if can_manage
+                        else {'all': 'All Campus', 'mine': 'My Requests'}
+                    )
 
-                async def on_scope_change(e):
-                    filters['scope'] = e.value
-                    await load_requisitions_list()
+                    async def on_scope_change(e):
+                        filters['scope'] = e.value
+                        await load_requisitions_list()
 
-                ui.toggle(scope_options, value=filters['scope'], on_change=on_scope_change).props(
-                    'unelevated no-caps toggle-color=indigo color=slate-100 text-color=slate-700'
-                ).classes('rounded-xl border border-slate-200 text-xs')
+                    ui.toggle(scope_options, value=filters['scope'], on_change=on_scope_change).props(
+                        'unelevated no-caps toggle-color=indigo color=slate-100 text-color=slate-700'
+                    ).classes('rounded-xl border border-slate-200 text-xs')
 
-                async def on_format_change(e):
-                    filters['format'] = e.value
-                    await load_requisitions_list()
+                    async def on_format_change(e):
+                        filters['format'] = e.value
+                        await load_requisitions_list()
 
-                ui.select(
-                    ['All'] + FORMAT_OPTIONS,
-                    value=filters['format'],
-                    label='Format',
-                    on_change=on_format_change,
-                ).props('outlined dense rounded options-dense').classes('w-44 text-xs')
+                    ui.select(
+                        ['All'] + FORMAT_OPTIONS,
+                        value=filters['format'],
+                        label='Format',
+                        on_change=on_format_change,
+                    ).props('outlined dense rounded options-dense').classes('w-44 text-xs')
 
-                async def on_sort_change(e):
-                    filters['sort'] = e.value
-                    await load_requisitions_list()
+                    async def on_sort_change(e):
+                        filters['sort'] = e.value
+                        await load_requisitions_list()
 
-                ui.select(
-                    {'upvotes': 'Most Requested (Upvotes)', 'newest': 'Newest First'},
-                    value=filters['sort'],
-                    label='Sort by',
-                    on_change=on_sort_change,
-                ).props('outlined dense rounded options-dense').classes('w-52 text-xs')
+                    ui.select(
+                        {'upvotes': 'Most Requested (Upvotes)', 'newest': 'Newest First'},
+                        value=filters['sort'],
+                        label='Sort by',
+                        on_change=on_sort_change,
+                    ).props('outlined dense rounded options-dense').classes('w-52 text-xs')
 
         # 4. Requests List
-        reqs_list_container = ui.column().classes('w-full gap-3.5')
+        reqs_list_container = ui.column().props('id=request-results').classes('w-full gap-3.5 scroll-mt-24')
 
         async def load_requisitions_list():
             reqs_list_container.clear()
@@ -254,17 +267,9 @@ async def requisitions_page():
 
             with reqs_list_container:
                 if not reqs:
-                    with ui.card().classes('w-full p-8 sm:p-12 text-center bg-white border border-slate-200 rounded-3xl shadow-sm'):
+                    with ui.card().classes('w-full p-3 sm:p-8 text-center bg-white border border-slate-200 rounded-2xl shadow-sm'):
                         ui.icon('post_add', size='3em').classes('text-indigo-500 mx-auto mb-3')
                         ui.label('No Book Requests Match Your Filters').classes('text-lg font-black text-slate-800 mb-1')
-                        ui.label(
-                            'Need an online e-book or physical textbook that is not in the catalog yet? Submit a request below.'
-                        ).classes('text-xs sm:text-sm text-slate-600 max-w-md mx-auto mb-5')
-                        ui.button(
-                            'Request a Book' if is_student else 'Submit Book Requisition',
-                            icon='add',
-                            on_click=lambda: trigger_new_request(''),
-                        ).props('unelevated rounded-xl color=indigo no-caps').classes('min-h-[44px] font-bold px-5')
                     return
 
                 for r in reqs:

@@ -13,16 +13,12 @@ class ChatInputBar:
         on_send: Callable[[], Any],
         on_stop: Callable[[], Any],
         on_continue: Callable[[], Any],
-        on_open_history: Callable[[], Any],
         on_open_upload: Callable[[], Any],
-        on_open_book_picker: Callable[[], Any],
     ):
         self.on_send = on_send
         self.on_stop = on_stop
         self.on_continue = on_continue
-        self.on_open_history = on_open_history
         self.on_open_upload = on_open_upload
-        self.on_open_book_picker = on_open_book_picker
 
         self.text_input = None
         self.send_btn = None
@@ -35,26 +31,20 @@ class ChatInputBar:
                 'w-full bg-white/95 backdrop-blur-md border border-slate-200 '
                 'p-1.5 sm:p-3 rounded-2xl sm:rounded-3xl shadow-xl gap-1'
             ):
-                with ui.row().classes('w-full items-end gap-1 sm:gap-2'):
+                with ui.row().classes('w-full items-end gap-2 flex-nowrap'):
                     # Mobile compact action menu
-                    with ui.button(icon='add_circle_outline').props('flat round dense color=indigo size=md aria-label="More chat actions"').classes('flex sm:hidden shrink-0'):
+                    with ui.button(icon='add_circle_outline').props('flat round dense color=indigo size=md aria-label="More chat actions"').classes('flex sm:hidden shrink-0 libre-touch-target'):
                         ui.tooltip('Quick Actions')
                         with ui.menu().classes('rounded-2xl border border-slate-200 bg-white shadow-xl p-1 min-w-[180px]'):
-                            ui.menu_item('📚 Scope to Document', on_click=self.on_open_book_picker).classes('text-xs font-medium')
-                            ui.menu_item('☁️ Ingest Document', on_click=self.on_open_upload).classes('text-xs font-medium')
-                            ui.menu_item('⏩ Continue Response', on_click=self.on_continue).classes('text-xs font-medium')
-                            ui.menu_item('🕒 Chat History', on_click=self.on_open_history).classes('text-xs font-medium')
+                            ui.menu_item('Upload document', on_click=self.on_open_upload).classes('text-xs font-medium')
+                            ui.menu_item('Continue response', on_click=self.on_continue).classes('text-xs font-medium')
 
                     # Tablet / Desktop action buttons
                     with ui.row().classes('hidden sm:flex items-center gap-1 shrink-0'):
-                        ui.button(icon='history', on_click=self.on_open_history) \
-                            .props('flat round dense color=indigo size=md aria-label="View Chat History"').tooltip('View Chat History')
 
                         ui.button(icon='cloud_upload', on_click=self.on_open_upload) \
                             .props('flat round dense color=indigo size=md aria-label="Ingest Document to Knowledge Base"').tooltip('Ingest Document to Knowledge Base')
 
-                        ui.button(icon='menu_book', on_click=self.on_open_book_picker) \
-                            .props('flat round dense color=indigo size=md aria-label="Scope Chat to a Specific Book"').tooltip('Scope Chat to a Specific Book')
 
                         self.continue_btn = ui.button(icon='fast_forward', on_click=self.on_continue) \
                             .props('round dense color=amber size=md aria-label="Continue Generating"').tooltip('Continue Generating')
@@ -63,7 +53,7 @@ class ChatInputBar:
                     self.text_input = ui.textarea(
                         placeholder='Ask TARS anything...'
                     ).props('rows=1 autogrow outlined rounded bg-color=slate-50') \
-                     .classes('flex-grow text-sm max-h-36') \
+                     .classes('libre-chat-input flex-1 min-w-0 text-sm') \
                      .on('keydown.enter', self.on_send, js_handler=(
                          # Touch keyboards and Shift+Enter insert a newline; IME composition is left alone.
                          '(e) => { if (e.shiftKey || e.isComposing || matchMedia("(pointer: coarse)").matches) return;'
@@ -72,9 +62,9 @@ class ChatInputBar:
 
                     with ui.row().classes('shrink-0 items-center'):
                         self.send_btn = ui.button(icon='send', on_click=self.on_send) \
-                            .props('round unelevated color=indigo size=md aria-label="Send message"').classes('shadow-md hover:scale-105 transition-transform')
+                            .props('round unelevated color=indigo size=md aria-label="Send message"').classes('shadow-md libre-touch-target')
                         self.stop_btn = ui.button(icon='stop', on_click=self.on_stop) \
-                            .props('round color=red size=md shadow-md aria-label="Stop generating"')
+                            .props('round color=red size=md shadow-md aria-label="Stop generating"').classes('libre-touch-target')
                         self.stop_btn.set_visibility(False)
 
         return container

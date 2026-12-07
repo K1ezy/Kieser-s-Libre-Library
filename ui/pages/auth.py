@@ -27,7 +27,7 @@ BTN_STYLE = (
     'text-white font-bold text-base shadow-lg shadow-indigo-500/20 '
     'active:scale-[0.99] transition-all'
 )
-INPUT_CLASSES = 'w-full mb-2 text-base'
+INPUT_CLASSES = 'w-full sm:mb-2 text-base'
 
 
 def _auto_format_institutional_id(raw: str) -> str:
@@ -67,12 +67,13 @@ def _password_strength(pwd: str) -> tuple[str, str, float]:
 
 
 def _set_field_error(field, error_label, message: str = "") -> None:
+    field.props['error'] = bool(message)
     if message:
-        field.props('error')
+        field.props('aria-invalid=true')
         error_label.text = message
         error_label.set_visibility(True)
     else:
-        field.props(remove='error')
+        field.props(remove='aria-invalid')
         error_label.text = ''
         error_label.set_visibility(False)
 
@@ -107,10 +108,11 @@ async def login_page(next_path: str = '/'):
     registered_role = app.storage.user.pop('signup_role', '')
     assigned_id_display = app.storage.user.pop('just_registered_id', '')
 
-    with ui.column().classes('w-full min-h-[100dvh] items-center justify-center bg-slate-50 p-4 sm:p-8 overflow-y-auto'):
-        with ui.card().classes('w-full max-w-[560px] p-6 sm:p-10 shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
-            with ui.row().classes('w-full items-center gap-4 sm:gap-6 mb-6 flex-col sm:flex-row text-center sm:text-left'):
-                ui.image('/static/Libre-Library_logo.svg').classes('w-32 sm:w-44 h-auto object-contain shrink-0').props('no-spinner alt="Libre-Library logo"')
+    with ui.column().classes('w-full min-h-[100dvh] items-center justify-center bg-slate-50 p-3 sm:p-8 libre-auth-page'):
+        with ui.card().classes('w-full max-w-[560px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
+            with ui.row().classes('w-full items-center gap-2 sm:gap-6 mb-1 sm:mb-6 flex-nowrap text-left'):
+                ui.image('/static/Libre-Library_icon.svg').classes('w-11 sm:hidden object-contain shrink-0').props('no-spinner alt=""')
+                ui.image('/static/Libre-Library_logo.svg').classes('hidden sm:block w-44 h-auto object-contain shrink-0').props('no-spinner alt=""')
                 with ui.column().classes('gap-0.5 min-w-0 flex-1 justify-center items-center sm:items-start'):
                     ui.label('Welcome Back').classes('text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight')
                     ui.label('Sign in with your Institutional ID (YY-NNNNN), Username, or Email').classes('text-sm text-slate-600 leading-snug')
@@ -239,19 +241,19 @@ async def signup_page(next_path: str = '/'):
     next_path = safe_next_path(next_path)
     step_state = {'step': 1}
 
-    with ui.column().classes('w-full min-h-[100dvh] items-center justify-center bg-slate-50 p-4 sm:p-8 py-8 sm:py-12 overflow-y-auto'):
-        with ui.card().classes('w-full max-w-[620px] p-6 sm:p-10 shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
-            with ui.row().classes('w-full items-center gap-4 sm:gap-6 mb-5 flex-col sm:flex-row text-center sm:text-left'):
-                ui.image('/static/Libre-Library_logo.svg').classes('w-32 sm:w-44 h-auto object-contain shrink-0').props('no-spinner alt="Libre-Library logo"')
+    with ui.column().classes('w-full min-h-[100dvh] items-center justify-center bg-slate-50 p-3 sm:p-8 py-3 sm:py-12 libre-auth-page'):
+        with ui.card().classes('w-full max-w-[620px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
+            with ui.row().classes('w-full items-center gap-2 sm:gap-6 mb-1 sm:mb-5 flex-nowrap text-left'):
+                ui.image('/static/Libre-Library_icon.svg').classes('w-11 sm:hidden object-contain shrink-0').props('no-spinner alt=""')
+                ui.image('/static/Libre-Library_logo.svg').classes('hidden sm:block w-44 h-auto object-contain shrink-0').props('no-spinner alt=""')
                 with ui.column().classes('gap-0.5 min-w-0 flex-1 justify-center items-center sm:items-start'):
                     ui.label('Create Student Account').classes('text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight')
                     ui.label('Faculty and library staff accounts are provisioned by an administrator.').classes('text-sm text-slate-600 leading-snug')
 
             # Step indicator (Miller's law / progressive disclosure: 2 clear chunks)
-            with ui.row().classes('w-full items-center gap-2 mb-5'):
-                step1_pill = ui.label('1. Account Credentials').classes('text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-600 text-white')
-                ui.icon('chevron_right', size='18px').classes('text-slate-500')
-                step2_pill = ui.label('2. Program Details').classes('text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600')
+            with ui.row().classes('w-full items-center gap-2 sm:mb-5'):
+                step1_pill = ui.label('1. Account').props('aria-current=step').classes('text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-600 text-white')
+                step2_pill = ui.label('2. Program details').classes('text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600')
 
             form_error = ui.label('').classes('w-full p-3 mb-3 rounded-xl bg-red-50 border border-red-200 text-sm font-semibold text-red-700').props('role="alert" aria-live="polite"')
             form_error.set_visibility(False)
@@ -267,13 +269,13 @@ async def signup_page(next_path: str = '/'):
 
                 institutional_id_input = ui.input(
                     label='Registered Institutional ID *',
-                    placeholder='23-00125 (7 digits, hyphen added automatically)',
+                    placeholder='e.g. 23-00125',
                 ).classes('w-full text-base').props(
                     'rounded outlined stack-label dense inputmode="numeric" autocomplete="off" aria-describedby="su-id-err"'
                 )
                 with institutional_id_input.add_slot('prepend'):
                     ui.icon('badge').classes('text-indigo-600')
-                ui.label('Format: 2-digit year + 5-digit student number (e.g. 23-00125).').classes('text-xs text-slate-600 px-1 mb-1')
+                ui.label('Enter 2 digits for the year and 5 for the student number.').classes('text-xs text-slate-600 px-1 mb-1')
                 id_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2 px-1').props('id="su-id-err" role="alert"')
                 id_err.set_visibility(False)
 
@@ -400,9 +402,13 @@ async def signup_page(next_path: str = '/'):
                 next_btn.set_visibility(target == 1)
                 step2_actions.set_visibility(target == 2)
                 if target == 1:
+                    step1_pill.props('aria-current=step')
+                    step2_pill.props(remove='aria-current')
                     step1_pill.classes(replace='text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-600 text-white')
                     step2_pill.classes(replace='text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600')
                 else:
+                    step1_pill.props(remove='aria-current')
+                    step2_pill.props('aria-current=step')
                     step1_pill.classes(replace='text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800')
                     step2_pill.classes(replace='text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-600 text-white')
                     summary_banner.text = (

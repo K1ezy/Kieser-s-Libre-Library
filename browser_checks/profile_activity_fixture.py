@@ -14,38 +14,71 @@ from browser_checks.auth_entry_fixture import login  # noqa: F401
 from components.profile import stats_badges
 from core.auth.entry_gate import require_page_auth
 from core.database.mongo_manager import mongo_db
+from core.security.rbac_policy import UserRole
 from core.services.user_telemetry import TELEMETRY_CSS, telemetry_engine
 from ui.pages.profile import profile_page
 from ui.theme import apply_theme
 
+
+app.add_static_files('/static', Path(__file__).resolve().parents[1] / 'static')
 
 stats_badges.telemetry_engine = telemetry_engine
 telemetry_engine.record_viewed_pages('fixture-user', 'fixture-book', 100, [1, 2])
 
 
 async def _profile(**_kwargs):
-    return {'id': 'fixture-user', 'name': 'Fixture Reader', 'username': 'fixture', 'role': 'student'}
+    return {'id': 'fixture-user', 'name': 'Fixture Reader', 'username': 'fixture',
+            'role': app.storage.user['role']}
 
 
 async def _stats(**_kwargs):
     return {'reading_count': 1, 'completed_books': 0}
 
 
-async def _empty(**_kwargs):
+async def _loans(*, user_id):
+    assert user_id == 'fixture-user'
+    if app.storage.user['role'] == 'faculty':
+        return [{'id': 'fixture-loan', 'book_id': 'course-reader', 'book_title': 'Network Reference',
+                 'days_remaining': 1, 'is_overdue': False}]
     return []
+
+
+async def _reading_history(*, user_id):
+    assert user_id == 'fixture-user'
+    return [{'book_id': 'completed-book', 'status': 'completed'},
+            {'book_id': 'fixture-book', 'status': 'reading', 'current_page': 12, 'total_pages': 100}]
+
+
+async def _books_by_ids(book_ids):
+    assert book_ids == ['fixture-book']
+    # A legacy reading record can be keyed by an earlier catalog identifier.
+    return {'fixture-book': {'id': 'canonical-book', 'title': 'Web Fundamentals'}}
+
+
+async def _requests(*, faculty_id, requester_role=None, status=None, limit):
+    assert faculty_id == 'fixture-user'
+    if status == 'Available in Library':
+        assert requester_role == 'faculty'
+        return [{'book_title': 'Data Structures Reader', 'catalog_book_id': 'course-reader'}]
+    assert limit == 1
+    title = 'Computing Handbook' if requester_role == 'faculty' else 'Intro to Python'
+    return [{'book_title': title, 'status': 'Pending Review'}]
 
 
 mongo_db.get_user_profile = _profile
 mongo_db.get_library_stats = _stats
-mongo_db.get_reading_history = _empty
-mongo_db.get_user_active_loans = _empty
+mongo_db.get_reading_history = _reading_history
+mongo_db.get_books_by_ids = _books_by_ids
+mongo_db.get_requisitions = _requests
+mongo_db.get_user_active_loans = _loans
 
 
 @ui.page('/profile')
-async def fixture_profile():
+async def fixture_profile(fixture_role: str = 'student'):
     if not await require_page_auth(initial_css=TELEMETRY_CSS):
         return
     app.storage.user['user_id'] = 'fixture-user'
+    app.storage.user['role'] = UserRole.normalize(fixture_role).value
     apply_theme()
     await profile_page()
 

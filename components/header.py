@@ -1,6 +1,7 @@
 from nicegui import ui, app
 from core.database.mongo_manager import mongo_db
 from core.auth.jwt_handler import clear_user_session, get_current_user_role
+from core.security.rbac_policy import get_circulation_policy
 from components.account_center_dialog import open_account_center_dialog
 from ui.theme import get_theme_mode, toggle_theme_mode
 import logging
@@ -65,9 +66,12 @@ def header(drawer_reference=None):
                 .classes('libre-md-up inline-flex min-w-[44px] min-h-[44px]')
             theme_btn.tooltip('Toggle Light / Dark Theme')
 
+            def _sync_header_theme_icon(mode: str):
+                theme_btn.props(f'icon={"light_mode" if mode == "dark" else "dark_mode"}')
+
             def _on_toggle_theme():
                 new_mode = toggle_theme_mode()
-                theme_btn.props(f'icon={"light_mode" if new_mode == "dark" else "dark_mode"}')
+                _sync_header_theme_icon(new_mode)
                 ui.notify(f'Switched to {new_mode} theme', type='info', position='bottom-right', timeout=1500)
 
             theme_btn.on_click(_on_toggle_theme)
@@ -77,7 +81,8 @@ def header(drawer_reference=None):
                 .props('flat round dense color=grey-7 size=md aria-label="View library notifications" data-testid="header-notif-btn"') \
                 .classes('libre-md-up inline-flex min-w-[44px] min-h-[44px] relative')
             notif_btn.tooltip('Notifications')
-            notif_state = {'count': 0}
+            notif_state = {'count': 0, 'active_loans': 0}
+            quota_label_ref = {'el': None}
             with notif_btn:
                 notif_badge = ui.badge('', color='red').props('floating rounded').classes('hidden')
                 with ui.menu().props('anchor="bottom right" self="top right" transition-show="jump-down" transition-hide="jump-up" transition-duration="160"').classes(
@@ -95,6 +100,10 @@ def header(drawer_reference=None):
                         return
                     items = []
                     loans = await mongo_db.get_user_active_loans(uid)
+                    notif_state['active_loans'] = len(loans)
+                    if quota_label_ref['el'] is not None:
+                        max_loans = get_circulation_policy(get_current_user_role()).max_active_loans
+                        quota_label_ref['el'].set_text(f'{len(loans)} / {max_loans} loans')
                     from datetime import datetime, timezone
                     now = datetime.now(timezone.utc)
                     for ln in loans[:5]:
@@ -144,7 +153,10 @@ def header(drawer_reference=None):
             initials = _get_header_initials(full_name, user_name)
 
             # Lazy background sync for users with active sessions before storage migration
-            if 'avatar_url' not in app.storage.user and app.storage.user.get('user_id'):
+            if (
+                ('avatar_url' not in app.storage.user or not app.storage.user.get('institutional_id'))
+                and app.storage.user.get('user_id')
+            ):
                 async def _sync_missing_avatar():
                     try:
                         u_profile = await mongo_db.get_user_profile(user_id=app.storage.user.get('user_id'))
@@ -152,6 +164,9 @@ def header(drawer_reference=None):
                             app.storage.user['avatar_url'] = u_profile.get('avatar_url') or ''
                             app.storage.user['cover_url'] = u_profile.get('cover_url') or ''
                             app.storage.user['name'] = u_profile.get('name') or ''
+                            inst = u_profile.get('institutional_id') or u_profile.get('student_id') or ''
+                            if inst:
+                                app.storage.user['institutional_id'] = inst
                             refresh_header_avatar()
                     except Exception:
                         pass
@@ -160,6 +175,8 @@ def header(drawer_reference=None):
             @ui.refreshable
             def render_navbar_avatar():
                 avatar_url = app.storage.user.get('avatar_url')
+                inst_id = str(app.storage.user.get('institutional_id') or app.storage.user.get('student_id') or '').strip()
+                max_loans = get_circulation_policy(user_role).max_active_loans
                 with ui.button().props('flat round dense no-caps size=md aria-label="Open account menu" data-testid="header-account-btn"').classes('p-0.5 ml-0.5 sm:ml-1 relative group min-w-[44px] min-h-[44px] active:scale-[0.96] transition-transform duration-100'):
                     # 1. Profile Photo Wrapper with fallback initials
                     with ui.element('div').classes(
@@ -182,13 +199,12 @@ def header(drawer_reference=None):
 
                     # 3. Dropdown Menu
                     with ui.menu().props('anchor="bottom right" self="top right" transition-show="jump-down" transition-hide="jump-up" transition-duration="160"').classes(
-                        'surface-card shadow-2xl border border-slate-200 rounded-2xl p-2 min-w-[220px]'
+                        'surface-card shadow-2xl border border-slate-200 rounded-2xl p-2 min-w-[248px]'
                     ):
-                        # Clickable profile card header -> opens /profile directly
-                        with ui.row().props('data-libre-nav="/profile"').classes(
-                            'px-3 py-2 border-b border-slate-100 mb-1 items-center gap-2.5 '
-                            'cursor-pointer rounded-xl hover:bg-slate-100 active:scale-[0.98] transition-[transform,background-color] duration-150 ease-out'
-                        ).on('click', lambda: ui.navigate.to('/profile')):
+                        # Read-only identity & standing header (single Account Profile item below handles /profile)
+                        with ui.row().classes(
+                            'px-3 py-2 border-b border-slate-100 mb-1 items-center gap-2.5'
+                        ):
                             with ui.element('div').classes(
                                 'w-9 h-9 rounded-full overflow-hidden border border-slate-200 shrink-0 flex items-center justify-center bg-slate-100 shadow-xs'
                             ):
@@ -198,23 +214,29 @@ def header(drawer_reference=None):
                                     ui.element('div').classes(
                                         'w-full h-full bg-indigo-600 flex items-center justify-center text-white text-xs font-bold'
                                     ).text = initials
-                            with ui.column().classes('gap-0 flex-1 min-w-0'):
+                            with ui.column().classes('gap-0.5 flex-1 min-w-0'):
                                 ui.label(user_name).classes('text-xs font-bold text-slate-900 truncate w-full')
-                                ui.label(user_role.upper()).classes('text-xs font-bold text-indigo-600 uppercase tracking-wider')
+                                role_line = f'{user_role.upper()} · {inst_id}' if inst_id else user_role.upper()
+                                ui.label(role_line).classes('text-xs font-bold text-indigo-600 tracking-wide truncate w-full')
+                                quota_label_ref['el'] = ui.label(
+                                    f"{notif_state['active_loans']} / {max_loans} loans"
+                                ).props('data-testid="account-menu-quota"').classes('text-xs font-medium text-slate-600')
 
-                        with ui.menu_item(on_click=lambda: ui.navigate.to('/profile')).props('data-libre-nav="/profile"').classes(
+                        with ui.menu_item(on_click=lambda: ui.navigate.to('/profile')).props('data-libre-nav="/profile" data-testid="account-menu-profile"').classes(
                             'rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100 min-h-[44px]'
                         ):
                             with ui.row().classes('items-center gap-2.5'):
                                 ui.icon('person', size='18px').classes('text-indigo-600')
                                 ui.label('Account Profile').classes('text-xs font-semibold text-slate-800')
 
-                        with ui.menu_item(on_click=open_account_center_dialog).props('data-testid="account-menu-accessibility"').classes(
+                        with ui.menu_item(
+                            on_click=open_account_center_dialog
+                        ).props('data-testid="account-menu-accessibility"').classes(
                             'rounded-xl text-slate-800 font-semibold text-xs hover:bg-slate-100 min-h-[44px]'
                         ):
                             with ui.row().classes('items-center gap-2.5'):
                                 ui.icon('accessibility_new', size='18px').classes('text-indigo-600')
-                                ui.label('Accessibility').classes('text-xs font-semibold text-slate-800')
+                                ui.label('Accessibility & Settings').classes('text-xs font-semibold text-slate-800')
 
                         # Handheld-consolidated controls (Theme & Notifications inside Account below 768px)
                         with ui.menu_item(on_click=_on_toggle_theme).props('data-testid="account-menu-theme"').classes(

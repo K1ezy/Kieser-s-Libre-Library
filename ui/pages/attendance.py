@@ -23,7 +23,7 @@ from components.attendance import (
 __all__ = ['generate_qr_base64', 'attendance_page', 'PURPOSE_OPTIONS', 'PROGRAM_OPTIONS']
 
 
-async def attendance_page():
+async def attendance_page(view: str = ''):
     """
     Automated QR-Code Entrance Attendance System and Visitor Log Terminal.
     Complies with SRS Chapter 1 (Specific Objective 3), Chapter 2 (FR 3, NFR 1),
@@ -85,33 +85,33 @@ async def attendance_page():
     ''')
 
     with ui.column().classes(
-        'w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] '
-        'px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1600px] mx-auto pb-16 safe-pb-mobile-nav'
+        'libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] '
+        'px-3 sm:px-6 md:pt-24 md:px-10 max-w-[1600px] mx-auto'
     ):
         # 1. Page Title Banner (Dynamic by Role Authority)
-        with ui.column().classes('gap-1 mb-6'):
+        with ui.column().classes('gap-1 sm:mb-6'):
             with ui.row().classes('items-center justify-between w-full flex-wrap gap-2'):
                 with ui.row().classes('items-center gap-2.5 flex-wrap'):
                     with ui.element('div').classes('p-2.5 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-sm'):
                         ui.icon('qr_code_scanner' if is_staff else 'badge', size='28px')
                     with ui.column().classes('gap-0'):
                         if is_staff:
-                            ui.label('Library Entrance Attendance System').classes('text-2xl sm:text-3xl font-black text-slate-900 tracking-tight')
-                            ui.label('Automated QR check-in terminal & Form FM-LIBS-009 visitor log (NEMSU Tandag Campus)').classes('text-xs sm:text-sm text-slate-500')
+                            ui.label('Gate scanner').classes('text-2xl sm:text-3xl font-black text-slate-900 tracking-tight')
+                            ui.label('Scan passes and review entrance records (FM-LIBS-009).').classes('hidden sm:block text-xs sm:text-sm text-slate-500')
                         else:
-                            ui.label('Library Entrance Pass').classes('text-2xl sm:text-3xl font-black text-slate-900 tracking-tight')
-                            ui.label('Digital QR Pass for entrance & exit check-in by Library Staff (Form FM-LIBS-009)').classes('text-xs sm:text-sm text-slate-500')
+                            ui.label('Library pass').classes('text-2xl sm:text-3xl font-black text-slate-900 tracking-tight')
+                            ui.label('Show this code to library staff when you enter or leave.').classes('text-xs sm:text-sm text-slate-500')
                 if is_staff:
-                    with ui.row().classes('items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold shadow-2xs'):
+                    with ui.row().classes('hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold shadow-2xs'):
                         ui.icon('admin_panel_settings' if is_admin else 'local_library', size='16px')
                         ui.label(f"STAFF OPERATOR TERMINAL • {user_role.upper()}")
                 else:
-                    with ui.row().classes('items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold shadow-2xs'):
+                    with ui.row().classes('hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold shadow-2xs'):
                         ui.icon('school' if user_role == 'student' else 'cast_for_education', size='16px')
                         ui.label(f"PATRON PASS • {user_role.upper()}")
 
         # 2. Real-time Entrance Stats Bar
-        stats_container = ui.row().classes('w-full grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6')
+        stats_container = ui.row().classes('libre-attendance-stats w-full grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 sm:mb-6')
 
         async def refresh_stats():
             import asyncio
@@ -143,12 +143,12 @@ async def attendance_page():
         # - Staff (Admin & Librarian): Full Entrance Fast Scanner Station + Digital Pass + FM-LIBS-009 Logbook
         # - Patrons (Student & Faculty): Dedicated Personal QR Pass (Scanner authority strictly removed)
         if is_staff:
-            with ui.tabs().classes('w-full bg-slate-100/80 p-1 rounded-2xl mb-6 text-slate-600') as tabs:
-                tab_scanner = ui.tab('scanner', label='Entrance Fast Scanner', icon='qr_code_scanner')
-                tab_pass = ui.tab('pass', label='My Library QR Pass', icon='badge')
-                tab_logs = ui.tab('logs', label='Form FM-LIBS-009 Logbook', icon='receipt_long')
+            with ui.tabs().classes('w-full bg-slate-100/80 p-1 rounded-2xl sm:mb-6 text-slate-600') as tabs:
+                tab_scanner = ui.tab('scanner', label='Scanner', icon='qr_code_scanner')
+                tab_pass = ui.tab('pass', label='My pass', icon='badge')
+                tab_logs = ui.tab('logs', label='Logbook', icon='receipt_long')
 
-            with ui.tab_panels(tabs, value='scanner').classes('w-full bg-transparent p-0'):
+            with ui.tab_panels(tabs, value='pass' if view == 'pass' else 'scanner').classes('w-full bg-transparent p-0'):
 
                 # TAB 1: Fast Entrance Scanner
                 with ui.tab_panel(tab_scanner).classes('p-0'):
@@ -367,22 +367,6 @@ async def attendance_page():
             # operating the Entrance Fast Scanner or recording attendance scans.
             # Role: Present personal dynamic QR Pass to Library Staff at the gate.
             # -------------------------------------------------------------
-            with ui.card().classes(
-                'w-full p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-indigo-50/90 via-white to-indigo-50/90 '
-                'border border-indigo-100 flex-row items-center justify-between gap-4 mb-6 flex-wrap shadow-2xs'
-            ):
-                with ui.row().classes('items-center gap-3.5'):
-                    with ui.element('div').classes('p-3 rounded-2xl bg-indigo-600 text-white shrink-0 shadow-sm'):
-                        ui.icon('verified_user', size='24px')
-                    with ui.column().classes('gap-0.5'):
-                        ui.label('Institutional Entrance & Exit Verification Pass').classes('text-sm font-black text-slate-900 uppercase tracking-wider')
-                        ui.label(
-                            'Hold or present this dynamic QR pass to the University Librarian or Administrator at the entrance gate upon arrival (Time-In) and departure (Time-Out).'
-                        ).classes('text-xs text-slate-600')
-                with ui.row().classes('items-center gap-2 px-3 py-1.5 rounded-2xl bg-white border border-indigo-200 text-indigo-800 text-xs font-bold shadow-2xs shrink-0'):
-                    ui.icon('shield', size='16px').classes('text-indigo-600')
-                    ui.label('Scanned Exclusively by Library Staff')
-
             user_initial_attendance = await mongo_db.get_user_today_attendance(
                 identifier=student_id, user_id=user_id
             )

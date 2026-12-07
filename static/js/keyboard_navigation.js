@@ -319,6 +319,9 @@
             hideChordIndicator();
             lastGPressTime = 0;
 
+            // Quasar handles dismissal and returns focus to the menu trigger.
+            if (document.querySelector('.q-menu[role="menu"]')) return;
+
             // If active element is an input, blur it so keyboard scrolling immediately resumes
             if (inInput) {
                 target.blur();

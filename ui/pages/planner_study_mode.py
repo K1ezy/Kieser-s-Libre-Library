@@ -502,11 +502,11 @@ class StudyModePage:
         drawer = sidebar()
         header(drawer_reference=drawer)
 
-        with ui.column().classes('libre-page-shell max-w-[1200px] safe-pb-mobile-nav gap-4'):
+        with ui.column().classes('libre-page-shell max-w-[1200px] gap-2 sm:gap-4'):
             with ui.row().classes('w-full items-center justify-between gap-2 flex-wrap'):
                 ui.button('Back to Study Planner', icon='arrow_back', on_click=self._handle_back_to_planner).props(
                     'flat rounded-xl color=indigo size=sm data-testid="back-to-planner-btn"'
-                ).classes('font-bold min-h-[40px] -ml-2')
+                ).classes('font-bold min-h-[44px]')
 
             with ui.column().classes('w-full gap-1'):
                 ui.element('h1').classes(
@@ -517,7 +517,7 @@ class StudyModePage:
                     if self.is_quiz
                     else 'Generate offline 3D flashcards from any library book or uploaded file.'
                 )
-                ui.label(subtitle).classes('text-xs sm:text-sm text-slate-600')
+                ui.label(subtitle).classes('hidden sm:block text-sm text-slate-600')
                 self.header_meta_container = ui.row().classes('w-full items-center gap-2 mt-1')
 
             self.saved_bar_container = ui.column().classes('w-full')

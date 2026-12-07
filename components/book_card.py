@@ -90,29 +90,22 @@ def book_card(
     txt_col, bg_col = get_format_color(file_type)
 
     # Card Wrapper with GPU layout containment
-    with ui.element('div').classes('relative group w-full book-card-item'):
-        with ui.card().classes(
+    with ui.element('div').classes('relative w-full book-card-item'):
+        with ui.link(target=target_url).classes(
             'w-full p-0 gap-0 border border-slate-200 shadow-xs '
-            'sm:hover:shadow-lg sm:hover:-translate-y-1 sm:transition-transform '
-            'rounded-2xl overflow-hidden bg-white cursor-pointer flex flex-col'
-        ).on('click', lambda: ui.navigate.to(target_url)):
+            'hover:border-indigo-400 transition-colors '
+            'rounded-2xl overflow-hidden bg-white no-underline flex flex-col'
+        ):
             
             # Cover Container (Fluid 2:3 aspect ratio + explicit dimensions prevent CLS per PF3)
             with ui.element('div').classes('w-full aspect-[2/3] relative overflow-hidden bg-slate-100 flex items-center justify-center'):
-                ui.image(cover_url).classes('w-full h-full object-cover sm:group-hover:scale-105 sm:transition-transform') \
-                    .props(f'loading=lazy decoding=async width=240 height=360 alt="{title}"')
+                ui.image(cover_url).classes('w-full h-full object-cover') \
+                    .props('loading=lazy decoding=async width=240 height=360 alt=""')
                 
                 # Format Badge overlay (zero backdrop-filter to prevent mobile GPU rasterizer lag)
                 with ui.element('div').classes(f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded-md text-xs sm:text-xs font-black tracking-wider border shadow-xs {txt_col} {bg_col}'):
                     ui.label(file_type)
                 
-                # Hover "Read" indicator overlay
-                with ui.row().classes('absolute inset-0 bg-indigo-900/40 opacity-0 sm:group-hover:opacity-100 sm:transition-opacity items-center justify-center gap-2 pointer-events-none'):
-                    ui.button(
-                        'Read' if action_target == 'read' else 'Details',
-                        icon='menu_book' if action_target == 'read' else 'info'
-                    ).props('rounded unelevated color=indigo size=sm text-color=white')
-
             # Content Info
             progress_val = book.get('progress_percent')
             if progress_val is None and isinstance(book.get('reading_progress'), dict):
@@ -132,9 +125,9 @@ def book_card(
                             ui.element('div').classes('bg-indigo-600 h-full rounded-full transition-all').style(f'width: {pct}%')
                         ui.label(f"{pct}%").classes('text-xs font-extrabold text-indigo-600 shrink-0')
 
-        # Admin / Quick Delete Action Overlay (Fitts's Law: Accessible 36px touch target)
+        # Keep the admin delete action separate from the catalog link.
         if on_delete:
             with ui.button(icon='delete', on_click=lambda b_id=book_id, t=title: on_delete(b_id, t)) \
                     .props('flat round dense color=red size=sm aria-label="Delete item"') \
-                    .classes('absolute top-1.5 right-1.5 sm:top-2 sm:right-2 min-w-[36px] min-h-[36px] flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-200 bg-white/95 shadow-md z-20 hover:scale-110'):
+                    .classes('absolute top-1.5 right-1.5 sm:top-2 sm:right-2 libre-touch-target flex items-center justify-center bg-white/95 shadow-md z-20'):
                 ui.tooltip('Delete Book')
