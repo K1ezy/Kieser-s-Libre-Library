@@ -291,6 +291,24 @@ python main.py
 
 Open **`http://localhost:8080`** (liveness check: `http://localhost:8080/healthz`).
 
+For local Gemma 4 E4B chat on Windows, put Google's [text-only QAT Q4_0 GGUF](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/blob/main/gemma-4-E4B_q4_0-it.gguf)
+in a `Gemma4-Libre-Library` directory next to the checkout. Place the extracted
+llama.cpp CUDA build in its `runtime` subdirectory. Set `GEMMA4_HOME` in Windows
+if you use another install directory.
+Add these lines to `.env` and use `start_app.bat --local`:
+
+```dotenv
+AI_PROVIDER=openai
+OPENAI_API_BASE=http://127.0.0.1:8091/v1
+OPENAI_API_KEY=
+OPENAI_MODEL=libre-gemma4-e4b
+```
+
+The launcher starts the model on loopback with an 8,192-token context and one
+inference slot, then reuses it on subsequent launches.
+If you run `python main.py` directly, run `powershell -File scripts/start_gemma4.ps1`
+first. Saved MongoDB provider settings take precedence over `.env`.
+
 > **Session Entry & LAN Sharing Notes**
 > * Every new browser tab, PWA launch, or full page reload opens at `/login`; a saved cookie never silently bypasses sign-in. Direct protected URLs redirect back to the requested page after sign-in.
 > * For local-network sharing (e.g., classroom or survey evaluation), other devices connect to `http://<HOST_IPV4>:8080` with `RELOAD=false`. `AUTO_INDEX_ON_STARTUP` and `AI_WARMUP_ON_STARTUP` default to `false` to preserve UI responsiveness; trigger vector re-indexing from **Admin → Vector Maintenance** or `python tools/reindex_catalog.py`.

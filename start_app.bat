@@ -42,7 +42,14 @@ if %errorlevel%==0 (
     )
 )
 
-:: 3. Launch Libre-Library Server and Ngrok Tunnel in parallel
+:: 3. Start the local Gemma server when selected in the local configuration.
+"%PY%" -c "from core.config import settings; raise SystemExit(not (settings.AI_PROVIDER.lower() == 'openai' and settings.OPENAI_API_BASE.rstrip('/') == 'http://127.0.0.1:8091/v1' and settings.OPENAI_MODEL == 'libre-gemma4-e4b'))"
+if not errorlevel 1 (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "scripts\start_gemma4.ps1"
+    if errorlevel 1 echo [WARNING] Gemma could not start. TARS chat may be unavailable.
+)
+
+:: 4. Launch Libre-Library Server and Ngrok Tunnel in parallel
 echo [1/2] Launching Libre-Library Web App on port 8080...
 start "Libre Library Server" cmd /k "%PY% main.py"
 
@@ -61,7 +68,7 @@ goto wait_server_init
 echo [2/2] Local-only mode. Skipping Ngrok.
 
 :wait_server_init
-:: 4. Fast readiness poll via native curl.exe against /healthz (every ~300ms, up to ~20s)
+:: 5. Fast readiness poll via native curl.exe against /healthz (every ~300ms, up to ~20s)
 echo [*] Waiting for http://127.0.0.1:8080/healthz ...
 set /a TRIES=0
 :wait_server
