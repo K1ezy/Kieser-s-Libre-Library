@@ -49,35 +49,35 @@ Built to solve university library operational bottlenecks—doorway logbook queu
 Below is a visual walkthrough of Libre-Library's live interface across reading, local AI research, study planning, campus library operations, and member identity.
 
 ### 1. Home Dashboard (`/`)
-<img src="docs/screenshots/home-dashboard.jpg" alt="Libre-Library Home Dashboard showing personalized greeting, Continue Reading cards, Quick Actions, and Recent Additions" width="100%" />
+<img src="docs/screenshots/home-dashboard.png" alt="Libre-Library Home Dashboard showing personalized greeting, Continue Reading cards, Quick Actions, and Recent Additions" width="100%" />
 
 > **What you are seeing:** The signed-in landing workspace greets the member by name and surfaces active reading sessions under **Continue Reading** (*The Witcher – Crossroads of Ravens* and *Project Hail Mary*) with one-click **Details** and **Resume Reading** buttons. Directly below are four quick-launch shortcuts (**TARS AI Librarian**, **Study Planner**, **Library Pass**, and **Catalog**) followed by the **Recent Additions** cover shelf.
 
 ---
 
 ### 2. Library Catalog (`/books`)
-<img src="docs/screenshots/library-catalog.jpg" alt="Libre-Library Catalog grid displaying multi-format PDF and EPUB books with cover art, format badges, and reading progress bars" width="100%" />
+<img src="docs/screenshots/library-catalog.png" alt="Libre-Library Catalog grid displaying multi-format PDF and EPUB books with cover art, format badges, and reading progress bars" width="100%" />
 
 > **What you are seeing:** The MongoDB-paginated **Library Catalog** renders a responsive multi-column grid of academic modules, textbooks, and novels. Each card displays a cached book cover, a color-coded format badge (**PDF**, **EPUB**, **DOCX**, **PPTX**), author and campus metadata, and an inline reading progress bar (e.g., `2%`, `3%`) for titles currently in progress.
 
 ---
 
 ### 3. Book Details & Circulation (`/book/{book_id}`)
-<img src="docs/screenshots/book-details.jpg" alt="Book Details view for The Witcher - Crossroads of Ravens with Read Now, Borrow Physical Copy, Download EPUB, Reading Status, metadata chips, and synopsis" width="100%" />
+<img src="docs/screenshots/book-details.png" alt="Book Details view for The Witcher - Crossroads of Ravens with Read Now, Borrow Physical Copy, Download EPUB, Reading Status, metadata chips, and synopsis" width="100%" />
 
 > **What you are seeing:** The dedicated **Book Details** page combines digital and physical circulation controls in one place. On the left are the high-resolution cover (tappable for a full-viewport lightbox preview), **Read Now**, **Borrow Physical Copy**, **Download EPUB**, and a live **Reading Status** tracker (`Currently Reading · Page 61 of 290 · 21%`). On the right are structured metadata chips (format, language, page count, estimated read time, file size), subject tags, a scrollable synopsis, and document-scoped **AI Tools** shortcuts.
 
 ---
 
 ### 4. Universal Offline Reader (`/read/{book_id}`)
-<img src="docs/screenshots/universal-reader.jpg" alt="Universal Offline EPUB Reader showing full-bleed cover, Contents drawer button, Notes, Light theme switcher, and bottom progress scrubber dock" width="100%" />
+<img src="docs/screenshots/universal-reader.png" alt="Universal Offline EPUB Reader showing full-bleed cover, Contents drawer button, Notes, Light theme switcher, and bottom progress scrubber dock" width="100%" />
 
 > **What you are seeing:** The 100% offline in-browser **Universal Reader** (powered by locally bundled **EPUB.js** and **PDF.js** with zero CDN dependencies). The top toolbar gives instant access to the **Contents** (chapter/outline) drawer, **Notes & Highlights**, **Appearance & Themes** (`Light`, `Sepia`, `Dark`, `OLED Black`), and Fullscreen mode. At the bottom is the handheld-first navigation dock with compact `‹` / `›` buttons, a tappable `Page 1 of 290 (0%) ▾` jump sheet (with `Start`, `±10`, `End`, numeric keypad, and `Return to previous page` pill), and a smooth progress scrubber.
 
 ---
 
 ### 5. TARS Local AI Librarian (`/chat`)
-<img src="docs/screenshots/tars-ai-librarian.jpg" alt="TARS AI Librarian chat interface displaying hybrid RAG answers, clickable Sources & Citations pills, catalog-verified synopsis, and scope menu" width="100%" />
+<img src="docs/screenshots/tars-ai-librarian.png" alt="TARS AI Librarian chat interface displaying hybrid RAG answers, clickable Sources & Citations pills, catalog-verified synopsis, and scope menu" width="100%" />
 
 > **What you are seeing:** **TARS** is Libre-Library's private, local-first AI research assistant. Every response is grounded in the library's hybrid RAG index (ChromaDB + BM25 + CrossEncoder + verified catalog records) and renders clickable **Sources & Citations** chips (such as `CS Cryptography (p.1)`–`(p.7)`) that deep-link directly into the exact cited page in the reader. Users can switch retrieval scopes (**Library-wide**, single book, or course syllabus), listen via TTS, copy responses, or export the conversation to Markdown.
 
@@ -112,7 +112,7 @@ Below is a visual walkthrough of Libre-Library's live interface across reading, 
 ---
 
 ### 10. Member Profile & Official Institutional Smart Pass (`/profile`)
-<img src="docs/screenshots/profile-smart-pass.jpg" alt="Member Profile page with NEMSU institutional cover banner, avatar, student badges, My Library summary cards, and dark Official Institutional Smart Pass with Inspect ID" width="100%" />
+<img src="docs/screenshots/profile-smart-pass.png" alt="Member Profile page with NEMSU institutional cover banner, avatar, student badges, My Library summary cards, and dark Official Institutional Smart Pass with Inspect ID" width="100%" />
 
 > **What you are seeing:** Each member's **Profile** features the default **NEMSU institutional cover banner**, customizable circular avatar (with Cropper.js adjust studio and mobile long-press controls), institutional credentials (`Student ID Number: 23-00127`, `BSCS · 4th Year`), quick **My Library** cards (**Continue reading**, **Book requests**, **My loans**), and the **Official Institutional Smart Pass** card with a live QR code and the **`Inspect ID`** button (which opens the 5-layer anti-extraction Solid-3D 360° Physical ID viewer).
 
