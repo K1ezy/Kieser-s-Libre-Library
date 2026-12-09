@@ -10,6 +10,7 @@ __pycache__/
 # AI Model Weights (Large binaries - keep locally)
 models/*.gguf
 models/*.bin
+models/Gemma4-Libre-Library/
 models/all-MiniLM-L6-v2/
 all-MiniLM-L6-v2/
 sentence-transformers/

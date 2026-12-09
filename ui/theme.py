@@ -147,8 +147,6 @@ _NAV_PROGRESS_SCRIPT = r"""
 def _render_theme_head_html(mode: str = "light", text_scale: str = "100", reduce_motion: bool = False) -> str:
     app_css = static_url("/static/css/app.css")
     icon_svg = static_url("/static/Libre-Library_icon.svg")
-    cropper_css = static_url("/static/js/cropper.min.css")
-    cropper_js = static_url("/static/js/cropper.min.js")
     kb_js = static_url("/static/js/keyboard_navigation.js")
     is_dark_js = "true" if mode == "dark" else "false"
     scale_val = text_scale if text_scale in VALID_TEXT_SCALES else "100"
@@ -184,8 +182,6 @@ def _render_theme_head_html(mode: str = "light", text_scale: str = "100", reduce
     <link rel="apple-touch-icon" href="{icon_svg}">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="stylesheet" href="{app_css}">
-    <link rel="stylesheet" href="{cropper_css}">
-    <script src="{cropper_js}"></script>
     <script src="{kb_js}" defer></script>
     <script>
         if ('serviceWorker' in navigator) {{

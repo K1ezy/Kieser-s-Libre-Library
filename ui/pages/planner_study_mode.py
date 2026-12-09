@@ -26,6 +26,23 @@ from core.services.quiz_attempt import QuizAttempt
 from core.services.quiz_generation import DEFAULT_QUIZ_QUESTIONS
 
 
+_STAGED_TOPIC_UPLOADS: Dict[str, Dict[str, Any]] = {}
+
+
+def stage_topic_upload(task_id: str, filename: str, content: bytes) -> None:
+    """Temporarily stage uploaded document bytes for a newly created topic."""
+    if len(_STAGED_TOPIC_UPLOADS) >= 32:
+        _STAGED_TOPIC_UPLOADS.pop(next(iter(_STAGED_TOPIC_UPLOADS)), None)
+    _STAGED_TOPIC_UPLOADS[str(task_id)] = {'filename': filename, 'content': content}
+
+
+def pop_staged_topic_upload(task_id: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Consume any uploaded document staged during topic creation."""
+    if not task_id:
+        return None
+    return _STAGED_TOPIC_UPLOADS.pop(str(task_id), None)
+
+
 class StudyModePage:
     """Dedicated full-page experience for either Multiple Choice Q&A ('quiz') or Flashcard ('flashcards')."""
 
@@ -114,6 +131,7 @@ class StudyModePage:
             self.user_id = str(uid)
             await self._load_user_topics()
 
+            staged_upload = None
             if self.requested_topic_id:
                 match = next((t for t in self.tasks if t.get('id') == self.requested_topic_id), None)
                 if not match:
@@ -121,12 +139,27 @@ class StudyModePage:
                     return
                 self.active_topic = match
                 self.active_deck = self.task_decks.get(match['id'])
+                staged_upload = pop_staged_topic_upload(match.get('id'))
+                if staged_upload:
+                    self.source_kind = 'upload'
+                    self.source_payload = staged_upload
+                    self.source_label = staged_upload.get('filename') or 'Uploaded document'
 
             self._render_header_meta()
             self._render_saved_bar()
 
-            has_handoff_book = bool(app.storage.user.get('planner_book_id'))
-            if self.active_topic and self._has_saved_for_mode(self.active_deck) and not has_handoff_book:
+            has_handoff = bool(staged_upload or app.storage.user.get('planner_book_id'))
+            if (
+                self.active_topic
+                and not self._has_saved_for_mode(self.active_deck)
+                and not has_handoff
+                and self.active_topic.get('linked_book_id')
+            ):
+                self.source_kind = 'library'
+                self.source_payload = str(self.active_topic['linked_book_id'])
+                self.source_label = str(self.active_topic.get('linked_book_title') or 'Selected Document')
+
+            if self.active_topic and self._has_saved_for_mode(self.active_deck) and not has_handoff:
                 self._render_saved_study_view()
             else:
                 self._render_setup_view()

@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Libre EPUB Reader</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=2.1.2">
+    <link rel="stylesheet" href="/static/css/reader_nav.css?v=2.1.2">
     
     <!-- Bundled local dependencies (100% offline-capable) -->
     <script src="/static/vendor/epubjs/jszip.min.js"></script>
@@ -14,11 +15,17 @@
     <!-- Top Navigation Toolbar -->
     <header id="toolbar">
         <div class="toolbar-group">
+            <button id="toc-drawer-toggle" class="tool-btn" title="Table of Contents (C)" aria-label="Table of Contents" aria-expanded="false">
+                <span>☰</span>
+                <span class="btn-label">Contents</span>
+            </button>
+        </div>
+        <div class="toolbar-group">
             <div id="google_translate_element"></div>
             
-            <button id="annotations-drawer-toggle" class="tool-btn" title="Reading Notes & Highlights (H)">
+            <button id="annotations-drawer-toggle" class="tool-btn" title="Reading Notes & Highlights (H)" aria-label="Toggle Notes & Highlights">
                 <span>📝</span>
-                <span>Notes</span>
+                <span class="btn-label">Notes</span>
                 <span id="annotations-badge" style="background: var(--accent-color); color: #fff; border-radius: 9999px; padding: 1px 6px; font-size: 10px; font-weight: 700; margin-left: 2px; display: none;">0</span>
             </button>
 
@@ -165,10 +172,61 @@
     <div id="error-msg"></div>
     <main id="viewer"></main>
     
-    <footer id="controls">
-        <button id="prev" class="nav-btn">◀ Previous</button>
-        <span id="page-info">Loading book coordinates...</span>
-        <button id="next" class="nav-btn">Next ▶</button>
+    <!-- Table of Contents / Chapters Drawer -->
+    <div id="toc-backdrop" class="libre-sheet-backdrop" aria-hidden="true"></div>
+    <aside id="toc-drawer" role="complementary" aria-label="Table of Contents">
+        <div class="toc-drawer-header">
+            <div class="libre-sheet-title">
+                <span>☰</span> Contents <span id="toc-count-badge" class="libre-sheet-badge">0</span>
+            </div>
+            <button id="toc-close-btn" class="libre-sheet-close" title="Close Contents (Esc)" aria-label="Close Contents">✕</button>
+        </div>
+        <div class="toc-search-bar">
+            <input type="text" id="toc-search" placeholder="Filter chapters..." aria-label="Filter chapters" />
+        </div>
+        <div id="toc-list" role="list"></div>
+    </aside>
+
+    <!-- Tap-to-Jump Page Sheet / Popover -->
+    <div id="jump-backdrop" class="libre-sheet-backdrop" aria-hidden="true"></div>
+    <div id="jump-popover" role="dialog" aria-label="Go to Page">
+        <div class="libre-sheet-header">
+            <div class="libre-sheet-title">
+                <span>Go to Page</span>
+                <span id="jump-total-badge" class="libre-sheet-badge">1 page</span>
+            </div>
+            <button id="jump-close-btn" class="libre-sheet-close" title="Close (Esc)" aria-label="Close Go to Page">✕</button>
+        </div>
+        <form id="jump-form" class="libre-jump-form" novalidate>
+            <input type="text" id="jump-page-input" inputmode="numeric" pattern="[0-9]*" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Page 1" aria-label="Enter page number" />
+            <button type="submit" id="jump-go-btn" class="libre-jump-go-btn">Go</button>
+        </form>
+        <div class="libre-jump-chips">
+            <button type="button" class="libre-chip-btn" data-jump-action="start" aria-label="Jump to Start">⏮ Start</button>
+            <button type="button" class="libre-chip-btn" data-jump-action="minus10" aria-label="Back 10 pages">-10</button>
+            <button type="button" class="libre-chip-btn" data-jump-action="plus10" aria-label="Forward 10 pages">+10</button>
+            <button type="button" class="libre-chip-btn" data-jump-action="end" aria-label="Jump to End">End ⏭</button>
+        </div>
+        <button type="button" id="jump-popover-return" aria-label="Return to previous page"></button>
+    </div>
+
+    <footer id="controls" class="libre-nav-dock" aria-label="Page Navigation">
+        <div id="jump-back-pill" role="status" aria-live="polite">
+            <button type="button" id="jump-back-btn">↩ Return</button>
+            <button type="button" id="jump-back-dismiss" aria-label="Dismiss return shortcut">✕</button>
+        </div>
+        <div class="libre-nav-row">
+            <button id="prev" type="button" class="libre-step-btn" title="Previous Page (Left Arrow)" aria-label="Previous Page">‹</button>
+            <button id="page-jump-trigger" type="button" class="libre-page-pill" title="Jump to page (G)" aria-label="Jump to page" aria-haspopup="dialog" aria-expanded="false">
+                <span id="page-info">Loading book coordinates...</span>
+                <span class="libre-pill-caret" aria-hidden="true">▾</span>
+            </button>
+            <button id="next" type="button" class="libre-step-btn" title="Next Page (Right Arrow)" aria-label="Next Page">›</button>
+        </div>
+        <div class="libre-scrubber-wrap">
+            <div id="scrubber-tooltip" class="libre-scrubber-tooltip" aria-hidden="true">Page 1 · 0%</div>
+            <input type="range" id="page-scrubber" class="libre-scrubber" min="1" max="1" value="1" aria-label="Reading progress scrubber" />
+        </div>
     </footer>
 
     <!-- Google Translate Callback Script -->
@@ -188,9 +246,10 @@
     <!-- Offline-first reader: external Google Translate script intentionally omitted -->
     
     <!-- Reader Sub-Modules & Core Controller -->
-    <script src="theme.js" defer></script>
+    <script src="theme.js?v=2.1.3" defer></script>
     <script src="annotations.js?v=2.0.5" defer></script>
     <script src="tars.js" defer></script>
-    <script src="script.js?v=2.0.6" defer></script>
+    <script src="/static/js/reader_nav.js?v=2.1.2" defer></script>
+    <script src="script.js?v=2.1.3" defer></script>
 </body>
 </html>

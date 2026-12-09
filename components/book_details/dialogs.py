@@ -7,11 +7,15 @@ from core.database.mongo_manager import mongo_db
 
 
 def open_cover_dialog(title: str, cover_url: str, *, image_only: bool = False):
-    """Cover zoom lightbox preview modal (click outside backdrop or press Esc to close)."""
+    """Cover zoom lightbox preview modal (tap image, tap backdrop, or press Esc to close)."""
     with ui.dialog() as cover_dialog:
+        cover_dialog.on('hide', cover_dialog.delete)
         if image_only:
-            with ui.element('div').classes(
-                'p-0 bg-transparent shadow-none flex items-center justify-center'
+            with ui.element('button').props(
+                'type=button aria-label="Close photo preview" data-testid="photo-preview-dismiss"'
+            ).on('click', cover_dialog.close).classes(
+                'pointer-events-auto p-0 bg-transparent border-0 shadow-none flex items-center justify-center '
+                'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 rounded-2xl'
             ):
                 img = ui.element('img').classes(
                     'block max-h-[85dvh] max-w-[88vw] w-auto h-auto object-contain rounded-2xl shadow-2xl select-none'

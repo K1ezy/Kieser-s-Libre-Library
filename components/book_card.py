@@ -30,21 +30,29 @@ def get_format_color(fmt: str) -> tuple:
         return ('text-indigo-700', 'bg-indigo-50 border-indigo-200')
     return ('text-slate-600', 'bg-slate-100 border-slate-200')
 
-# In-memory cache for disk cover existence to avoid synchronous disk stats on every render
-_COVER_CACHE: Dict[str, bool] = {}
+# In-memory cache for disk cover mtimes to avoid synchronous disk stats on every render
+_COVER_CACHE: Dict[str, Optional[int]] = {}
+
+def get_disk_cover_url(book_id: str) -> Optional[str]:
+    """Return a cache-busted /static_books/<id>/cover.jpg?v=<mtime> URL if cover.jpg exists."""
+    if not book_id:
+        return None
+    if book_id in _COVER_CACHE:
+        mtime = _COVER_CACHE[book_id]
+        return f"/static_books/{book_id}/cover.jpg?v={mtime}" if mtime is not None else None
+    cover_path = settings.BASE_DIR / 'data' / 'books' / book_id / 'cover.jpg'
+    try:
+        mtime = int(cover_path.stat().st_mtime)
+    except OSError:
+        mtime = None
+    _COVER_CACHE[book_id] = mtime
+    return f"/static_books/{book_id}/cover.jpg?v={mtime}" if mtime is not None else None
 
 def has_disk_cover(book_id: str) -> bool:
-    if not book_id:
-        return False
-    if book_id in _COVER_CACHE:
-        return _COVER_CACHE[book_id]
-    books_data_dir = settings.BASE_DIR / 'data' / 'books'
-    exists = (books_data_dir / book_id / 'cover.jpg').exists()
-    _COVER_CACHE[book_id] = exists
-    return exists
+    return get_disk_cover_url(book_id) is not None
 
 def invalidate_cover_cache(book_id: Optional[str] = None) -> None:
-    """Invalidates the in-memory cover existence cache."""
+    """Invalidates the in-memory cover existence/mtime cache."""
     if book_id:
         _COVER_CACHE.pop(book_id, None)
     else:
@@ -70,8 +78,9 @@ def book_card(
     source_campus = book.get('source_campus') or 'Campus not specified'
     
     # Fast In-Memory Cover Detection (0 disk I/O per card)
-    if has_disk_cover(book_id):
-        cover_url = f"/static_books/{book_id}/cover.jpg"
+    disk_cover_url = get_disk_cover_url(book_id)
+    if disk_cover_url:
+        cover_url = disk_cover_url
     elif book.get('cover_image') and not str(book.get('cover_image')).endswith(('default_cover.png', 'default_cover.svg')):
         cover_url = book.get('cover_image')
     elif book.get('cover_url') and not str(book.get('cover_url')).endswith(('default_cover.png', 'default_cover.svg')):

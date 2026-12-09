@@ -51,6 +51,11 @@ class BookReader:
         self.scroll_area = None
         self.content_container = None
         self.doc_card = None
+        self.prose_toc_items: list[Dict[str, Any]] = []
+        self.prose_slider = None
+        self.prose_jump_back_page: Optional[int] = None
+        self.prose_return_btn = None
+        self._syncing_slider = False
         self.save_lock = asyncio.Lock()
         self._initial_saved = False
         self._viewed_native_pages: set[int] = set()
@@ -229,6 +234,12 @@ class BookReader:
         hud_text = f"Page {new_page} of {self.total_pages} ({pct_val:.0f}%)"
         if self.hud_label:
             self.hud_label.set_text(hud_text)
+        if self.prose_slider is not None:
+            self._syncing_slider = True
+            try:
+                self.prose_slider.set_value(new_page)
+            finally:
+                self._syncing_slider = False
 
         # Live HUD update via DOM
         ui.run_javascript(f'''
@@ -278,10 +289,31 @@ class BookReader:
 
         new_p = max(1, min(self.total_pages, self.current_page + delta))
         if new_p != self.current_page:
-            await self.save_progress(new_p)
-            if self.file_type in ('docx', 'pptx', 'text') and self.scroll_area and self.total_pages > 1:
-                target_pct = (new_p - 1) / (self.total_pages - 1)
-                self.scroll_area.scroll_to(percent=target_pct)
+            await self.jump_to_page(new_p, record_history=False)
+
+    async def jump_to_page(
+        self,
+        target_page: int,
+        anchor_id: Optional[str] = None,
+        record_history: bool = True,
+    ) -> None:
+        """Jump directly to a page/slide or section anchor for native prose documents."""
+        clamped = max(1, min(self.total_pages, int(target_page)))
+        if record_history and abs(clamped - self.current_page) >= 5:
+            self.prose_jump_back_page = self.current_page
+            if self.prose_return_btn is not None:
+                self.prose_return_btn.set_text(f'↩ Return to p. {self.prose_jump_back_page}')
+                self.prose_return_btn.set_visibility(True)
+        await self.save_progress(clamped)
+        await self.record_native_view(clamped)
+        if anchor_id:
+            ui.run_javascript(
+                f'const targetEl = document.getElementById({anchor_id!r});'
+                'if (targetEl) targetEl.scrollIntoView({ behavior: "auto", block: "start" });'
+            )
+        elif self.file_type in ('docx', 'pptx', 'text') and self.scroll_area and self.total_pages > 1:
+            target_pct = (clamped - 1) / (self.total_pages - 1)
+            self.scroll_area.scroll_to(percent=target_pct)
 
     async def handle_scroll(self, e):
         """Calculates page position using normalized scroll ratio: scroll_y / max_scroll_y."""
@@ -423,9 +455,13 @@ class BookReader:
 
             window.__libreReaderStep = function(delta) {
                 const action = delta > 0 ? 'next' : 'prev';
+                return window.__libreReaderAction(action);
+            };
+
+            window.__libreReaderAction = function(action, payload) {
                 const frame = document.getElementById('reader-epub-frame') || document.getElementById('reader-pdf-frame');
                 if (frame && frame.contentWindow) {
-                    frame.contentWindow.postMessage({ type: 'READER_NAVIGATE', action: action }, '*');
+                    frame.contentWindow.postMessage(Object.assign({ type: 'READER_NAVIGATE', action: action }, payload || {}), '*');
                     return true;
                 }
                 return false;
@@ -461,6 +497,14 @@ class BookReader:
                     if (window.__libreReaderStep(1)) event.preventDefault();
                 } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
                     if (window.__libreReaderStep(-1)) event.preventDefault();
+                } else if (event.key === 'Home') {
+                    if (window.__libreReaderAction('first')) event.preventDefault();
+                } else if (event.key === 'End') {
+                    if (window.__libreReaderAction('last')) event.preventDefault();
+                } else if (event.key === 'g' || event.key === 'G') {
+                    if (window.__libreReaderAction('open_jump')) event.preventDefault();
+                } else if (event.key === 'c' || event.key === 'C') {
+                    if (window.__libreReaderAction('toggle_toc')) event.preventDefault();
                 }
             });
 
@@ -510,6 +554,7 @@ class BookReader:
         ui.add_head_html('''
         <style>
             body.reader-immersive #reader-top-header { transform: translateY(-110%) !important; }
+            body.reader-immersive #prose-bottom-nav { transform: translateY(110%) !important; }
             body.reader-immersive #reader-deeplink-banner { display: none !important; }
             body.reader-immersive #reader-content-container { height: 100dvh !important; }
             body.reader-immersive .q-page-container { padding-top: 0 !important; }
@@ -569,6 +614,10 @@ class BookReader:
                 set: function(on) {
                     this.active = !!on;
                     document.body.classList.toggle('reader-immersive', this.active);
+                    const frame = document.getElementById('reader-epub-frame') || document.getElementById('reader-pdf-frame');
+                    if (frame && frame.contentWindow) {
+                        try { frame.contentWindow.postMessage({ type: 'READER_IMMERSIVE', active: this.active }, '*'); } catch (_) {}
+                    }
                     ensureExitPill();
                 },
                 toggle: function() { this.set(!this.active); }
@@ -641,8 +690,13 @@ class BookReader:
 
                 # Right: Actions grouped (compact overflow menu on <md to guarantee zero overlap on 320px+ phones)
                 with ui.row().classes('items-center gap-2 shrink-0 flex-nowrap'):
-                    # Appearance Menu for native documents (DOCX, PPTX, TXT)
+                    # Appearance & Contents Menus for native documents (DOCX, PPTX, TXT)
                     if self.file_type in ('docx', 'pptx', 'text'):
+                        ui.button(
+                            icon='toc',
+                            on_click=lambda: self._open_prose_toc_dialog(),
+                        ).props('flat round dense color=indigo size=sm aria-label="Table of Contents"').classes('min-w-[44px] min-h-[44px] shrink-0').tooltip('Table of Contents')
+
                         with ui.button(icon='palette').props('flat round dense color=indigo size=sm aria-label="Appearance & Themes"').classes('libre-touch-target').tooltip('Appearance & Themes'):
                             with ui.menu().classes('p-3 rounded-2xl shadow-xl border border-slate-200 bg-white min-w-[220px]'):
                                 ui.label('READING THEME').classes('text-xs font-bold text-slate-600 uppercase tracking-wider mb-2')
@@ -769,7 +823,7 @@ class BookReader:
             elif self.file_type == 'pdf':
                 encoded_highlight = f"&highlight={urllib.parse.quote(self.highlight)}" if self.highlight else ""
                 viewer_path = (
-                    f"/static/pdf-viewer/index.html?v=2.0.7&file={self.file_url}"
+                    f"/static/pdf-viewer/index.html?v=2.1.2&file={self.file_url}"
                     f"&book_id={self.book_id}"
                     f"&page={self.current_page}&total={self.total_pages}{encoded_highlight}"
                 )
@@ -780,7 +834,7 @@ class BookReader:
             elif self.file_type == 'epub':
                 quoted_cfi = urllib.parse.quote(self.saved_cfi) if self.saved_cfi else ""
                 viewer_path = (
-                    f"/static/epub-viewer/index.html?v=2.0.7&file={self.file_url}"
+                    f"/static/epub-viewer/index.html?v=2.1.3&file={self.file_url}"
                     f"&book_id={self.book_id}"
                     f"&cfi={quoted_cfi}&page={self.current_page}&total={self.total_pages}"
                 )
@@ -793,13 +847,24 @@ class BookReader:
                     import docx
                     file_path = self.book_path / self.file_name
                     doc = await asyncio.to_thread(docx.Document, file_path)
-                    self.scroll_area = ui.scroll_area().props('id=prose-card-container').classes(f'w-full h-full p-4 sm:p-8 md:p-16 max-w-4xl shadow-sm sm:rounded-2xl sm:my-4 border transition-colors {card_cls}').style(f'font-size: {self.font_size}px; --reader-font: {self.prose_font_css()}; --reader-lh: {self.line_height};')
+                    non_empty = [p for p in doc.paragraphs if p.text.strip()]
+                    total_paras = max(1, len(non_empty))
+                    self.prose_toc_items = []
+                    self.scroll_area = ui.scroll_area().props('id=prose-card-container').classes(f'w-full flex-1 p-4 sm:p-8 md:p-16 max-w-4xl shadow-sm sm:rounded-2xl sm:my-4 border transition-colors {card_cls}').style(f'font-size: {self.font_size}px; --reader-font: {self.prose_font_css()}; --reader-lh: {self.line_height};')
                     self.scroll_area.on_scroll(self.handle_scroll)
                     with self.scroll_area:
                         ui.label(f"Document: {self.file_name}").classes('text-xl sm:text-2xl font-bold mb-4 sm:mb-6 break-words')
-                        for para in doc.paragraphs:
-                            if para.text.strip():
-                                ui.label(para.text).classes('font-serif mb-3 leading-relaxed break-words opacity-95')
+                        for idx, para in enumerate(non_empty):
+                            style_name = str(getattr(getattr(para, 'style', None), 'name', '') or '')
+                            is_heading = style_name.lower().startswith('heading')
+                            lbl = ui.label(para.text).classes(
+                                ('text-lg font-bold mt-4 mb-2 break-words' if is_heading else 'font-serif mb-3 leading-relaxed break-words opacity-95')
+                            )
+                            if is_heading:
+                                anchor = f'prose-anchor-{idx + 1}'
+                                lbl.props(f'id={anchor}')
+                                est_page = max(1, min(self.total_pages, round((idx / total_paras) * (self.total_pages - 1)) + 1))
+                                self.prose_toc_items.append({'label': para.text.strip()[:72], 'page': est_page, 'anchor_id': anchor})
 
                     if self.current_page > 1 and self.total_pages > 1:
                         target_pct = (self.current_page - 1) / (self.total_pages - 1)
@@ -812,13 +877,21 @@ class BookReader:
                     from pptx import Presentation
                     file_path = self.book_path / self.file_name
                     prs = await asyncio.to_thread(Presentation, file_path)
-                    self.scroll_area = ui.scroll_area().props('id=prose-card-container').classes(f'w-full h-full p-3 sm:p-8 md:p-16 max-w-5xl shadow-sm sm:rounded-2xl sm:my-4 border transition-colors {card_cls}').style(f'--reader-font: {self.prose_font_css()}; --reader-lh: {self.line_height};')
+                    slides = list(prs.slides)
+                    if slides:
+                        self.total_pages = max(1, len(slides))
+                        self.current_page = max(1, min(self.current_page, self.total_pages))
+                    self.prose_toc_items = []
+                    self.scroll_area = ui.scroll_area().props('id=prose-card-container').classes(f'w-full flex-1 p-3 sm:p-8 md:p-16 max-w-5xl shadow-sm sm:rounded-2xl sm:my-4 border transition-colors {card_cls}').style(f'--reader-font: {self.prose_font_css()}; --reader-lh: {self.line_height};')
                     self.scroll_area.on_scroll(self.handle_scroll)
                     with self.scroll_area:
-                        for i, slide in enumerate(prs.slides):
-                            with ui.card().classes('w-full mb-4 sm:mb-6 p-4 sm:p-6 rounded-xl sm:rounded-2xl shadow-sm border border-inherit bg-inherit'):
+                        for i, slide in enumerate(slides):
+                            anchor = f'prose-anchor-{i + 1}'
+                            txts = [s.text for s in slide.shapes if hasattr(s, "text") and s.text.strip()]
+                            slide_title = txts[0].strip()[:56] if txts else f'Slide {i + 1}'
+                            self.prose_toc_items.append({'label': f'Slide {i + 1}: {slide_title}', 'page': i + 1, 'anchor_id': anchor})
+                            with ui.card().props(f'id={anchor}').classes('w-full mb-4 sm:mb-6 p-4 sm:p-6 rounded-xl sm:rounded-2xl shadow-sm border border-inherit bg-inherit'):
                                 ui.label(f"Slide {i+1}").classes('text-xs font-bold text-indigo-500 uppercase mb-2')
-                                txts = [s.text for s in slide.shapes if hasattr(s, "text") and s.text.strip()]
                                 if txts:
                                     ui.label(txts[0]).classes('text-base sm:text-lg font-bold mb-2 sm:mb-3 break-words')
                                     for t in txts[1:]: ui.markdown(f"• {t}").classes('ml-2 sm:ml-4 text-xs sm:text-sm break-words opacity-90')
@@ -836,7 +909,17 @@ class BookReader:
                         with open(fp, 'r', encoding='utf-8', errors='ignore') as f:
                             return f.read()
                     content_txt = await asyncio.to_thread(_read_txt, file_path)
-                    self.scroll_area = ui.scroll_area().props('id=prose-card-container').classes(f'w-full h-full p-4 sm:p-8 border transition-colors {card_cls}').style(f'font-size: {self.font_size}px; --reader-font: {self.prose_font_css()}; --reader-lh: {self.line_height};')
+                    lines = content_txt.splitlines()
+                    total_lines = max(1, len(lines))
+                    self.prose_toc_items = []
+                    for line_idx, raw_line in enumerate(lines):
+                        stripped = raw_line.strip()
+                        if stripped.startswith('#'):
+                            heading_text = stripped.lstrip('#').strip()
+                            if heading_text:
+                                est_page = max(1, min(self.total_pages, round((line_idx / total_lines) * (self.total_pages - 1)) + 1))
+                                self.prose_toc_items.append({'label': heading_text[:72], 'page': est_page, 'anchor_id': None})
+                    self.scroll_area = ui.scroll_area().props('id=prose-card-container').classes(f'w-full flex-1 p-4 sm:p-8 border transition-colors {card_cls}').style(f'font-size: {self.font_size}px; --reader-font: {self.prose_font_css()}; --reader-lh: {self.line_height};')
                     self.scroll_area.on_scroll(self.handle_scroll)
                     with self.scroll_area:
                         ui.markdown(content_txt).classes('prose max-w-none lg:prose-xl mx-auto font-serif py-2 sm:p-8 break-words text-inherit')
@@ -847,8 +930,142 @@ class BookReader:
                 except Exception as e:
                     ui.notify(f"Error reading text: {e}", type='negative')
 
+            if found and self.file_type in ('docx', 'pptx', 'text'):
+                self._build_prose_bottom_nav()
+
         if found and self.scroll_area and self.current_page == 1:
             await self.record_native_view(1)
+
+    def _build_prose_milestones(self) -> list[Dict[str, Any]]:
+        """Fallback sections when a native prose document has no headings."""
+        items: list[Dict[str, Any]] = [{'label': 'Start of Document', 'page': 1, 'anchor_id': None}]
+        if self.total_pages > 1:
+            step = max(1, (self.total_pages + 9) // 10)
+            for p in range(step + 1, self.total_pages, step):
+                items.append({'label': f'Page {p}', 'page': p, 'anchor_id': None})
+            items.append({'label': 'End of Document', 'page': self.total_pages, 'anchor_id': None})
+        return items
+
+    def _open_prose_toc_dialog(self) -> None:
+        """Open a mobile-friendly Contents sheet for DOCX, PPTX, and TXT documents."""
+        items = self.prose_toc_items or self._build_prose_milestones()
+        with ui.dialog() as dlg, ui.card().classes(
+            'w-[calc(100vw-2rem)] max-w-md max-h-[80vh] p-4 rounded-3xl bg-white border border-slate-200 shadow-2xl flex flex-col gap-3'
+        ):
+            with ui.row().classes('w-full items-center justify-between'):
+                ui.label(f'Contents ({len(items)})').classes('text-sm font-bold text-slate-900')
+                ui.button(icon='close', on_click=dlg.close).props('flat round dense color=grey-7 aria-label="Close Contents"').classes('min-w-[44px] min-h-[44px]')
+            with ui.scroll_area().classes('w-full flex-1 min-h-[180px] max-h-[60vh]'):
+                with ui.column().classes('w-full gap-1'):
+                    for item in items:
+                        async def _go(it=item):
+                            dlg.close()
+                            await self.jump_to_page(it['page'], anchor_id=it.get('anchor_id'))
+
+                        with ui.button(on_click=_go).props('flat no-caps align=between').classes(
+                            'w-full min-h-[44px] px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-800 hover:bg-indigo-50'
+                        ):
+                            with ui.row().classes('w-full items-center justify-between gap-2 flex-nowrap'):
+                                ui.label(item['label']).classes('truncate flex-1 min-w-0 text-xs font-semibold text-slate-800')
+                                ui.label(f"p. {item['page']}").classes('text-xs font-mono font-bold text-indigo-600 shrink-0')
+        dlg.open()
+
+    def _open_prose_jump_dialog(self) -> None:
+        """Open a handheld-friendly Go-to-Page sheet for native prose formats."""
+        with ui.dialog() as dlg, ui.card().classes(
+            'w-[calc(100vw-2rem)] max-w-sm p-4 rounded-3xl bg-white border border-slate-200 shadow-2xl flex flex-col gap-3'
+        ):
+            with ui.row().classes('w-full items-center justify-between'):
+                ui.label(f'Go to Page (1–{self.total_pages})').classes('text-sm font-bold text-slate-900')
+                ui.button(icon='close', on_click=dlg.close).props('flat round dense color=grey-7 aria-label="Close Go to Page"').classes('min-w-[44px] min-h-[44px]')
+
+            num_input = ui.input(
+                value='',
+                placeholder=f'Current: page {self.current_page}',
+            ).props('outlined dense inputmode="numeric" enterkeyhint="go" clearable aria-label="Enter page number"').classes('w-full text-base')
+
+            async def _submit():
+                digits = ''.join(ch for ch in str(num_input.value or '') if ch.isdigit())
+                dlg.close()
+                if digits:
+                    await self.jump_to_page(int(digits))
+
+            num_input.on('keydown.enter', _submit)
+            ui.button('Go to Page', on_click=_submit).props('unelevated color=indigo no-caps').classes('w-full min-h-[44px] rounded-xl text-sm font-bold')
+
+            with ui.row().classes('w-full grid grid-cols-4 gap-1.5'):
+                async def _quick(p: int):
+                    dlg.close()
+                    await self.jump_to_page(p)
+
+                ui.button('⏮ Start', on_click=lambda: _quick(1)).props('outline dense no-caps color=indigo').classes('min-h-[44px] rounded-xl text-xs font-bold')
+                ui.button('-10', on_click=lambda: _quick(max(1, self.current_page - 10))).props('outline dense no-caps color=indigo').classes('min-h-[44px] rounded-xl text-xs font-bold')
+                ui.button('+10', on_click=lambda: _quick(min(self.total_pages, self.current_page + 10))).props('outline dense no-caps color=indigo').classes('min-h-[44px] rounded-xl text-xs font-bold')
+                ui.button('End ⏭', on_click=lambda: _quick(self.total_pages)).props('outline dense no-caps color=indigo').classes('min-h-[44px] rounded-xl text-xs font-bold')
+
+            if self.prose_jump_back_page is not None:
+                back_p = self.prose_jump_back_page
+
+                async def _go_back():
+                    self.prose_jump_back_page = None
+                    if self.prose_return_btn is not None:
+                        self.prose_return_btn.set_visibility(False)
+                    dlg.close()
+                    await self.jump_to_page(back_p, record_history=False)
+
+                ui.button(f'↩ Return to p. {back_p}', on_click=_go_back).props('flat no-caps color=indigo').classes(
+                    'w-full min-h-[44px] rounded-xl text-xs font-bold border border-dashed border-indigo-400 bg-indigo-50'
+                )
+        dlg.open()
+
+    def _build_prose_bottom_nav(self) -> None:
+        """Render the unified bottom scrubber & jump dock for DOCX, PPTX, and TXT."""
+        pct_val = round((self.current_page / max(self.total_pages, 1)) * 100.0)
+        with ui.column().props('id=prose-bottom-nav').classes(
+            'w-full bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 pt-1.5 '
+            'pb-[max(0.5rem,env(safe-area-inset-bottom,0.5rem))] gap-1 shrink-0 z-40 transition-transform duration-200'
+        ):
+            async def _return_from_pill():
+                if self.prose_jump_back_page is None:
+                    return
+                target = self.prose_jump_back_page
+                self.prose_jump_back_page = None
+                if self.prose_return_btn is not None:
+                    self.prose_return_btn.set_visibility(False)
+                await self.jump_to_page(target, record_history=False)
+
+            self.prose_return_btn = ui.button('', on_click=_return_from_pill).props('unelevated dense no-caps color=dark').classes(
+                'mx-auto rounded-full px-3 min-h-[36px] text-xs font-bold'
+            )
+            self.prose_return_btn.set_visibility(False)
+
+            with ui.row().classes('w-full max-w-2xl mx-auto items-center justify-between gap-2 flex-nowrap'):
+                ui.button(icon='chevron_left', on_click=lambda: self.step_page(-1)) \
+                    .props('outline dense color=grey-8 aria-label="Previous page"') \
+                    .classes('min-w-[44px] min-h-[44px] rounded-xl shrink-0')
+
+                with ui.button(on_click=self._open_prose_jump_dialog) \
+                    .props('outline no-caps color=indigo aria-label="Jump to page"') \
+                    .classes('flex-1 max-w-[260px] min-h-[44px] rounded-full px-3'):
+                    self.hud_label = ui.label(f'Page {self.current_page} of {self.total_pages} ({pct_val}%)') \
+                        .props('id=reader-hud-text').classes('text-xs font-bold font-mono truncate')
+
+                ui.button(icon='chevron_right', on_click=lambda: self.step_page(1)) \
+                    .props('outline dense color=grey-8 aria-label="Next page"') \
+                    .classes('min-w-[44px] min-h-[44px] rounded-xl shrink-0')
+
+            async def _on_slider_change(e):
+                if self._syncing_slider:
+                    return
+                val = int(e.args if isinstance(e.args, (int, float)) else (self.prose_slider.value or 1))
+                await self.jump_to_page(val)
+
+            self.prose_slider = ui.slider(
+                min=1,
+                max=max(1, self.total_pages),
+                value=self.current_page,
+            ).props('color=indigo label aria-label="Reading progress scrubber"').classes('w-full max-w-2xl mx-auto px-1')
+            self.prose_slider.on('change', _on_slider_change)
 
 
 async def reader_page(

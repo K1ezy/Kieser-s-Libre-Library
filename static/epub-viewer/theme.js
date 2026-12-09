@@ -27,9 +27,46 @@
             return themes[theme] || { body: { background: '#ffffff !important', color: '#0f172a !important' }, 'p, div, span, li': { color: '#0f172a !important' } };
         },
 
+        getResponsiveMediaCss() {
+            return {
+                'img, svg': {
+                    'max-width': '100% !important',
+                    'max-height': 'calc(100vh - 56px) !important',
+                    'object-fit': 'contain !important',
+                    'box-sizing': 'border-box !important',
+                },
+                'figure, #cover, .cover, .cover_image, [epub\\:type~="cover"], body > svg:only-child': {
+                    'margin': '0 auto !important',
+                    'padding': '0 !important',
+                    'max-width': '100% !important',
+                    'text-align': 'center !important',
+                    'box-sizing': 'border-box !important',
+                    'break-inside': 'avoid !important',
+                    'page-break-inside': 'avoid !important',
+                },
+                'figure img, #cover img, .cover img, .cover_image img, [epub\\:type~="cover"] img, img.imagefp, body > img:only-child, body > div:only-child > img:only-child, body > p:only-child > img:only-child, body > svg:only-child': {
+                    'display': 'block !important',
+                    'margin': '0 auto !important',
+                    'width': 'auto !important',
+                    'height': 'auto !important',
+                    'max-width': '100% !important',
+                    'max-height': 'calc(100vh - 56px) !important',
+                    'object-fit': 'contain !important',
+                },
+            };
+        },
+
+        applyResponsiveMediaRules(contents) {
+            if (!contents || typeof contents.addStylesheetRules !== 'function') return;
+            try {
+                contents.addStylesheetRules(this.getResponsiveMediaCss(), 'libre-responsive-media');
+            } catch (_) {}
+        },
+
         setRendition(rend) {
             this.rendition = rend;
             if (!rend) return;
+            try { rend.themes.default(this.getResponsiveMediaCss()); } catch (_) {}
             ['light', 'sepia', 'dark', 'black'].forEach(t => rend.themes.register(t, this.getThemeCss(t)));
             this.applyTheme(this.currentTheme, false);
             this.applyFontSize(this.currentFontSize, false);

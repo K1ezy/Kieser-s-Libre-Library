@@ -1,6 +1,7 @@
 from nicegui import ui, app
 from datetime import datetime
 from html import escape
+from urllib.parse import quote
 from core.auth.jwt_handler import get_current_user_role
 from core.database.mongo_manager import mongo_db
 from core.security.rbac_policy import UserRole
@@ -21,6 +22,7 @@ from components.profile import (
     YEAR_LEVEL_OPTIONS,
 )
 from components.profile.overview import render_profile_overview
+from components.profile.photo import render_profile_photo
 from components.profile.physical_id_modal import open_physical_id_modal
 
 __all__ = [
@@ -223,76 +225,24 @@ class UserProfile:
 
         # 1. Single Unified Container Wrapping Cover Banner & Profile Details (Zero Overhang)
         with ui.element('div').classes('w-full max-w-4xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden'):
-            # Cover Banner (100% flush with parent container)
-            with ui.element('div').classes('relative w-full h-16 sm:h-36 bg-gradient-to-r from-indigo-950 via-purple-900 to-slate-950 overflow-hidden'):
-                if cover_url:
-                    ui.image(cover_url).classes('w-full h-full object-cover')
-                else:
-                    ui.icon('auto_stories').classes('text-white/10 text-8xl absolute right-6 bottom-2 select-none pointer-events-none')
-
-                # Cover Photo Action Controls (Adjust + Change)
-                with ui.row().classes('absolute top-2 right-2 sm:top-4 sm:right-4 z-10 items-center gap-2'):
-                    if cover_url:
-                        ui.button(
-                            icon='tune',
-                            on_click=lambda: self.open_cover_modal(start_in_editor=True),
-                        ).props('unelevated dense size=sm aria-label="Adjust cover photo" data-testid="adjust-cover-btn"').classes(
-                            'libre-touch-target rounded-lg bg-slate-900/60 hover:bg-slate-900/85 text-white backdrop-blur-md '
-                            'border border-white/20 transition-all duration-200 shadow-sm'
-                        ).tooltip('Adjust & reposition cover photo (drag, zoom, rotate)')
-
-                    ui.button('EDIT COVER', icon='photo_camera', on_click=lambda: self.open_cover_modal(False)).props(
-                        'unelevated no-caps'
-                    ).classes(
-                        'libre-touch-target px-2 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold '
-                        'bg-slate-900/60 hover:bg-slate-900/80 text-white backdrop-blur-md '
-                        'border border-white/20 transition-all duration-200 shadow-sm'
-                    )
+            render_profile_photo('cover', cover_url, edit=self.open_cover_modal)
 
             # Profile Body Content
             with ui.element('div').classes('px-3 sm:px-8 pb-5 sm:pb-8'):
                 with ui.element('div').classes('flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4 pb-2 sm:pb-6 border-b border-slate-100'):
                     with ui.element('div').classes(
-                        'flex gap-2 sm:gap-5 min-w-0 '
+                        'flex gap-3 sm:gap-5 min-w-0 '
                         + ('flex-col sm:flex-row sm:items-end' if self.is_editing else 'items-start sm:items-end')
                     ):
-                        # AVATAR: Outer is relative (unclipped), Inner is overflow-hidden
-                        with ui.element('div').classes('relative w-24 h-20 sm:h-24 -mt-3 sm:-mt-12 shrink-0'):
-                            with ui.element('div').classes(
-                                'w-20 h-20 sm:w-full sm:h-full rounded-full overflow-hidden ring-4 ring-white shadow-md '
-                                'bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center'
-                            ):
-                                if avatar_url:
-                                    ui.image(avatar_url).classes('w-full h-full object-cover')
-                                else:
-                                    ui.label(initials).classes('text-2xl sm:text-3xl font-black text-white tracking-wider select-none')
-
-                            # Floating Camera Badge outside overflow-hidden circle (NEVER CLIPPED)
-                            ui.button(
-                                icon='photo_camera',
-                                on_click=lambda: self.open_avatar_modal(False),
-                            ).props('round unelevated dense aria-label="Change profile photo"').classes(
-                                'absolute bottom-0.5 right-0 z-10 libre-touch-target rounded-full '
-                                'bg-indigo-600 hover:bg-indigo-700 text-white ring-2 ring-white '
-                                'shadow-md transition-transform duration-200 hover:scale-105'
-                            ).tooltip('Change Profile Photo')
-
-                            if avatar_url:
-                                ui.button(
-                                    icon='tune',
-                                    on_click=lambda: self.open_avatar_modal(start_in_editor=True),
-                                ).props('round unelevated dense size=xs aria-label="Adjust profile photo" data-testid="adjust-avatar-btn"').classes(
-                                    'absolute bottom-0.5 left-0 z-10 libre-touch-target rounded-full '
-                                    'bg-slate-800/90 hover:bg-indigo-600 text-white ring-2 ring-white '
-                                    'shadow-md transition-transform duration-200 hover:scale-105'
-                                ).tooltip('Adjust & reposition profile photo (drag, zoom, rotate)')
+                        with ui.element('div').classes('mt-3 mb-1 sm:-mt-12 shrink-0'):
+                            render_profile_photo('avatar', avatar_url, initials, edit=self.open_avatar_modal)
 
                         # Profile Core Metadata
                         with ui.column().classes('mb-1 sm:mb-2 pt-2 sm:pt-0 gap-1 flex-grow min-w-0 w-full sm:w-auto items-start'):
                             if not self.is_editing:
-                                with ui.row().classes('items-center gap-1.5 sm:gap-2 flex-wrap'):
+                                with ui.row().classes('items-center gap-1.5 sm:gap-2 flex-wrap min-w-0'):
                                     ui.html(escape(str(user_name)), sanitize=False, tag='h1').classes(
-                                        'min-w-0 text-2xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight break-words'
+                                        'min-w-0 text-xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight break-words'
                                     )
                                     with ui.element('div').classes(f'text-xs font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider border {role_cfg["badge_bg"]}'):
                                         ui.label(norm_role)
@@ -395,6 +345,11 @@ class UserProfile:
                     ui.button('Account settings', icon='settings', on_click=open_account_center_dialog).props(
                         'flat no-caps color=indigo'
                     ).classes('min-h-[44px]')
+                    if app.storage.user.get('user_id'):
+                        profile_id = quote(str(app.storage.user['user_id']), safe='')
+                        ui.link('View shareable profile', f'/profile/{profile_id}').classes(
+                            'inline-flex items-center min-h-[44px] text-sm font-semibold'
+                        )
 
     def render_borrowed_books_section(self, norm_role: str):
         is_faculty = norm_role == "FACULTY"
@@ -521,3 +476,29 @@ async def profile_page():
     page = UserProfile()
     page.build_ui()
     await page.load_data()
+
+
+async def visitor_profile_page(user_id: str):
+    profile = await mongo_db.get_user_profile(user_id=user_id)
+    drawer = sidebar()
+    header(drawer_reference=drawer)
+    with ui.column().classes(
+        'libre-handheld-page w-full min-h-fit pt-[calc(4.5rem+env(safe-area-inset-top,0px))] md:pt-24 px-3 sm:px-6 md:px-8 max-w-4xl mx-auto'
+    ):
+        if not profile or str(profile.get('id') or '') != str(user_id):
+            with ui.element('section').classes('w-full surface-card rounded-2xl border border-slate-200 p-6 text-center').props('data-testid="visitor-profile-unavailable"'):
+                ui.label('Profile unavailable').props('role=heading aria-level=1').classes('text-lg font-bold text-slate-900')
+                ui.label('This member profile could not be found.').classes('text-xs text-slate-600 mt-1')
+            return
+
+        name = profile.get('name') or profile.get('username') or 'Library Member'
+        username = profile.get('username') or 'user'
+        with ui.element('section').classes('w-full surface-card rounded-2xl border border-slate-200 shadow-sm overflow-hidden'):
+            render_profile_photo('cover', profile.get('cover_url') or '/static/default_nemsu_cover.jpg')
+            with ui.element('div').classes('px-3 sm:px-8 pb-5 sm:pb-8'):
+                with ui.element('div').classes('flex items-center sm:items-end gap-3 sm:gap-5 min-w-0'):
+                    with ui.element('div').classes('mt-3 mb-1 sm:-mt-12 shrink-0'):
+                        render_profile_photo('avatar', profile.get('avatar_url'), get_user_initials(name, username))
+                    ui.label(name).props('role=heading aria-level=1').classes(
+                        'min-w-0 flex-1 mt-2 sm:mb-2 text-xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight break-words'
+                    )

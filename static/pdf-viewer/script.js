@@ -109,6 +109,9 @@
             if (pageInfo) pageInfo.innerText = `Page ${page} of ${total} (${pctInt}%)`;
             if (pageNumInput) pageNumInput.value = page;
             if (pageCountDisplay) pageCountDisplay.innerText = `of ${total}`;
+            if (window.LibreReaderNav) {
+                window.LibreReaderNav.updateState({ page, total, pct: pctInt });
+            }
 
             try {
                 window.parent.postMessage({
@@ -240,18 +243,65 @@
     // 5. Page Navigation (with programmatic scroll lock so IntersectionObserver never reverts HUD)
     let programmaticTargetPage = null;
     let programmaticScrollUntil = 0;
+    let pendingResizeJump = null;
+    let pdfResizeTimer = null;
 
-    function scrollToPage(pageNum) {
+    window.addEventListener('resize', () => {
+        if (!pendingResizeJump || Date.now() >= pendingResizeJump.expiresAt) return;
+        const targetPage = pendingResizeJump.page;
+        if (pdfResizeTimer) clearTimeout(pdfResizeTimer);
+        pdfResizeTimer = setTimeout(() => {
+            if (!pendingResizeJump || Date.now() > pendingResizeJump.expiresAt) {
+                pendingResizeJump = null;
+                return;
+            }
+            const targetEl = pageContainers[targetPage - 1];
+            if (targetEl && viewerContainer) {
+                viewerContainer.scrollTo({ top: Math.max(0, targetEl.offsetTop - 16), behavior: 'instant' });
+            }
+        }, 140);
+    });
+
+    function scrollToPage(pageNum, opts) {
         pageNum = Math.max(1, Math.min(totalPages, pageNum));
         const target = pageContainers[pageNum - 1];
         if (target) {
+            pendingResizeJump = { page: pageNum, expiresAt: Date.now() + 1400 };
+            const distance = Math.abs(pageNum - currentPage);
+            const useInstant = Boolean((opts && opts.instant) || distance > 3);
+            if (useInstant) {
+                // Cancel stale off-screen render tasks so long mobile jumps stay snappy
+                pageContainers.forEach((container) => {
+                    const p = parseInt(container.getAttribute('data-page-number'), 10);
+                    if (Math.abs(p - pageNum) > 2) {
+                        const canvas = container.querySelector('.pdf-canvas');
+                        if (canvas && canvas._renderTask) {
+                            try { canvas._renderTask.cancel(); } catch (_) {}
+                            canvas._renderTask = null;
+                        }
+                    }
+                });
+            }
             programmaticTargetPage = pageNum;
-            programmaticScrollUntil = Date.now() + 750;
+            programmaticScrollUntil = Date.now() + (useInstant ? 350 : 700);
             currentPage = pageNum;
             if (!renderedPages.has(pageNum)) {
                 renderPage(pageNum, target);
             }
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (useInstant) {
+                if (pageNum > 1 && !renderedPages.has(pageNum - 1) && pageContainers[pageNum - 2]) {
+                    renderPage(pageNum - 1, pageContainers[pageNum - 2]);
+                }
+                if (pageNum < totalPages && !renderedPages.has(pageNum + 1) && pageContainers[pageNum]) {
+                    renderPage(pageNum + 1, pageContainers[pageNum]);
+                }
+            }
+            if (viewerContainer) {
+                const top = Math.max(0, target.offsetTop - 16);
+                viewerContainer.scrollTo({ top, behavior: useInstant ? 'instant' : 'smooth' });
+            } else {
+                target.scrollIntoView({ behavior: useInstant ? 'instant' : 'smooth', block: 'start' });
+            }
             ProgressSync.updateHud(pageNum, totalPages);
             lastNotifiedPage = pageNum;
             ProgressSync.scheduleSave({
@@ -509,6 +559,22 @@
         if (e.data.type === 'READER_NAVIGATE') {
             if (e.data.action === 'next') nextPage();
             else if (e.data.action === 'prev') prevPage();
+            else if (e.data.action === 'first') {
+                if (window.LibreReaderNav) window.LibreReaderNav.jumpTo(1);
+                else scrollToPage(1, { instant: true });
+            } else if (e.data.action === 'last') {
+                if (window.LibreReaderNav) window.LibreReaderNav.jumpTo(totalPages);
+                else scrollToPage(totalPages, { instant: true });
+            } else if (e.data.action === 'goto' && e.data.page) {
+                if (window.LibreReaderNav) window.LibreReaderNav.jumpTo(e.data.page);
+                else scrollToPage(parseInt(e.data.page, 10) || 1);
+            } else if (e.data.action === 'open_jump' && window.LibreReaderNav) {
+                window.LibreReaderNav.openJumpPopover();
+            } else if (e.data.action === 'toggle_toc' && window.LibreReaderNav) {
+                window.LibreReaderNav.toggleTocDrawer();
+            }
+        } else if (e.data.type === 'READER_IMMERSIVE') {
+            if (window.LibreReaderNav) window.LibreReaderNav.setImmersive(!!e.data.active);
         } else if (e.data.type === 'READER_FOCUS') {
             focusViewerSurface();
         } else if (e.data.type === 'SET_THEME' && e.data.theme) {
@@ -556,14 +622,82 @@
     const zoomInBtn = document.getElementById('zoom-in');
     const zoomOutBtn = document.getElementById('zoom-out');
     const zoomResetBtn = document.getElementById('zoom-reset');
-    const prevBtn = document.getElementById('prev');
-    const nextBtn = document.getElementById('next');
 
     if (zoomInBtn) zoomInBtn.addEventListener('click', zoomIn);
     if (zoomOutBtn) zoomOutBtn.addEventListener('click', zoomOut);
     if (zoomResetBtn) zoomResetBtn.addEventListener('click', zoomReset);
-    if (prevBtn) prevBtn.addEventListener('click', prevPage);
-    if (nextBtn) nextBtn.addEventListener('click', nextPage);
+
+    if (window.LibreReaderNav) {
+        window.LibreReaderNav.init({
+            onJumpPage: (p) => scrollToPage(p),
+            onJumpToc: (item) => {
+                if (item && typeof item.page === 'number') scrollToPage(item.page, { instant: true });
+            },
+            onJumpBack: (prev) => {
+                if (prev && prev.page) scrollToPage(prev.page, { instant: true });
+            },
+            onPrev: prevPage,
+            onNext: nextPage,
+            getCurrentState: () => ({ page: currentPage, total: totalPages }),
+            showToast,
+        });
+    } else {
+        const prevBtn = document.getElementById('prev');
+        const nextBtn = document.getElementById('next');
+        if (prevBtn) prevBtn.addEventListener('click', prevPage);
+        if (nextBtn) nextBtn.addEventListener('click', nextPage);
+    }
+
+    async function loadPdfOutline(doc) {
+        if (!window.LibreReaderNav) return;
+        const items = [];
+        try {
+            const outline = await doc.getOutline();
+            const walk = async (entries, level) => {
+                if (!Array.isArray(entries)) return;
+                for (const entry of entries) {
+                    let pageNum = null;
+                    try {
+                        let dest = entry.dest;
+                        if (typeof dest === 'string') dest = await doc.getDestination(dest);
+                        if (Array.isArray(dest) && dest[0]) {
+                            const idx = await doc.getPageIndex(dest[0]);
+                            if (typeof idx === 'number' && idx >= 0) pageNum = idx + 1;
+                        }
+                    } catch (_) {}
+                    if (pageNum !== null) {
+                        items.push({
+                            label: (entry.title || `Page ${pageNum}`).trim(),
+                            page: pageNum,
+                            level: Math.min(2, level),
+                        });
+                    }
+                    if (entry.items && entry.items.length) {
+                        await walk(entry.items, level + 1);
+                    }
+                }
+            };
+            if (outline && outline.length) {
+                await walk(outline, 0);
+            }
+        } catch (_) {}
+
+        if (items.length > 0) {
+            window.LibreReaderNav.setTocItems(items, 'Chapters');
+            return;
+        }
+
+        // Graceful fallback: generate evenly spaced page milestones when PDF has no outline
+        const milestones = [{ label: 'Start of Document', page: 1, level: 0 }];
+        if (totalPages > 1) {
+            const step = Math.max(1, Math.ceil(totalPages / 16));
+            for (let p = step + 1; p < totalPages; p += step) {
+                milestones.push({ label: `Page ${p}`, page: p, level: 0 });
+            }
+            milestones.push({ label: 'End of Document', page: totalPages, level: 0 });
+        }
+        window.LibreReaderNav.setTocItems(milestones, 'Sections');
+    }
 
     const popZoomIn = document.getElementById('pop-zoom-in');
     const popZoomOut = document.getElementById('pop-zoom-out');
@@ -572,12 +706,15 @@
     if (popZoomOut) popZoomOut.addEventListener('click', zoomOut);
     if (popZoomFit) popZoomFit.addEventListener('click', zoomReset);
 
-    if (pageNumInput) {
-        pageNumInput.addEventListener('change', (e) => {
-            const p = parseInt(e.target.value, 10);
-            if (!isNaN(p)) scrollToPage(p);
-        });
-    }
+            if (pageNumInput) {
+                pageNumInput.addEventListener('change', (e) => {
+                    const p = parseInt(e.target.value, 10);
+                    if (!isNaN(p)) {
+                        if (window.LibreReaderNav) window.LibreReaderNav.jumpTo(p);
+                        else scrollToPage(p);
+                    }
+                });
+            }
 
     // 10. Mobile Touch Pinch-to-Zoom Gesture Engine
     let touchStartDist = 0;
@@ -684,11 +821,12 @@
             if (pdfViewer) pdfViewer.appendChild(fragment);
 
             window.AnnotationManager.fetchAnnotations();
+            loadPdfOutline(doc);
 
             if (initialPage > 1) {
                 setTimeout(() => {
                     restoringInitialPage = false;
-                    scrollToPage(initialPage);
+                    scrollToPage(initialPage, { instant: true });
                 }, 150);
             }
         })

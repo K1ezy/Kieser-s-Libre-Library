@@ -1,10 +1,14 @@
+import asyncio
 import base64
 import logging
+from io import BytesIO
 from typing import Callable, Any, Optional
 from nicegui import ui, app
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from core.database.mongo_manager import mongo_db
-from core.utils.media_handler import save_user_media, extract_upload_file
+from core.utils.assets import static_url
+from core.utils.media_handler import MAX_AVATAR_SIZE, MAX_COVER_SIZE, save_user_media, extract_upload_file, validate_image
 from components.header import refresh_header_avatar
 
 logger = logging.getLogger("MEDIA_MODALS")
@@ -53,6 +57,8 @@ MEDIA_UPLOAD_CSS = """
     color: #4F46E5 !important;
     border-radius: 9999px !important;
     padding: 0.35rem !important;
+    min-width: 44px;
+    min-height: 44px;
 }
 
 /* Scoped Cropper.js Alignment & Precision Crop Overlays */
@@ -82,6 +88,17 @@ MEDIA_UPLOAD_CSS = """
 """
 
 
+def _prepare_crop_image(raw_bytes: bytes) -> bytes:
+    with Image.open(BytesIO(raw_bytes)) as photo:
+        if photo.format not in ('JPEG', 'PNG', 'WEBP') or photo.width * photo.height > 65_000_000:
+            raise ValueError('Choose a JPEG, PNG, or WebP photo under 65 megapixels.')
+        photo = ImageOps.exif_transpose(photo)
+        photo.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+        output = BytesIO()
+        photo.convert('RGB').save(output, 'JPEG', quality=82)
+        return output.getvalue()
+
+
 def _open_media_upload_modal(
     mode: str,
     user_id: str,
@@ -94,10 +111,6 @@ def _open_media_upload_modal(
     DRY media modal featuring pre-confirm align, zoom, rotate, and precision cropping.
     Strictly adheres to 10 Laws of UX (Jakob, Fitts, Hick, Peak-End, Doherty Threshold).
     """
-    ui.add_head_html('''
-        <link rel="stylesheet" href="/static/js/cropper.min.css">
-        <script src="/static/js/cropper.min.js"></script>
-    ''')
     ui.add_css(MEDIA_UPLOAD_CSS)
 
     is_avatar = mode == 'avatar'
@@ -106,12 +119,8 @@ def _open_media_upload_modal(
     target_height = 320 if is_avatar else 400
     title = 'Update Profile Photo' if is_avatar else 'Update Cover Photo'
     icon_name = 'photo_camera' if is_avatar else 'wallpaper'
-    helper_text = (
-        'Drag, zoom, and align your photo inside the circular frame (1:1 ratio, Max 2MB).'
-        if is_avatar
-        else 'Drag, zoom, and align your banner inside the widescreen frame (~3.1:1 ratio, Max 5MB).'
-    )
-    max_bytes = 2 * 1024 * 1024 if is_avatar else 5 * 1024 * 1024
+    max_bytes = MAX_AVATAR_SIZE if is_avatar else MAX_COVER_SIZE
+    helper_text = f'Choose a JPEG, PNG, or WebP image up to {max_bytes // (1024 * 1024)} MB.'
 
     can_adjust_existing = bool(start_in_editor and current_media)
     staged = {
@@ -194,28 +203,35 @@ def _open_media_upload_modal(
                                 ui.notify(f'File exceeds maximum size of {max_mb}MB.', type='negative')
                                 return
 
-                            mime = getattr(e, 'type', None) or 'image/png'
-                            b64 = base64.b64encode(raw_bytes).decode('utf-8')
-                            staged['data_url'] = f'data:{mime};base64,{b64}'
-                            staged['raw_bytes'] = raw_bytes
-                            staged['filename'] = filename or getattr(e, 'name', 'photo.png')
+                            valid, message, _ = validate_image(filename, raw_bytes, max_bytes)
+                            if not valid:
+                                ui.notify(message, type='negative')
+                                return
+                            preview = await asyncio.to_thread(_prepare_crop_image, raw_bytes)
+                            b64 = base64.b64encode(preview).decode('ascii')
+                            staged['data_url'] = f'data:image/jpeg;base64,{b64}'
+                            staged['raw_bytes'] = preview
+                            staged['filename'] = f'{mode}.jpg'
                             staged['reset'] = False
                             staged['mode'] = 'editor'
 
                             render_stage()
                             if ui_refs['save_btn']:
                                 ui_refs['save_btn'].enable()
+                        except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
+                            ui.notify('This photo could not be opened. Try a JPEG, PNG, or WebP image.', type='negative')
                         except Exception as err:
                             logger.error(f"Upload error: {err}")
                             ui.notify(f'Upload failed: {err}', type='negative')
 
                     ui.upload(
-                        label="Click the + icon or drag & drop photo here to align & crop",
+                        label='Choose photo',
                         auto_upload=True,
                         max_files=1,
                         on_upload=handle_file_upload,
+                        on_rejected=lambda: ui.notify(helper_text, type='negative'),
                         max_file_size=max_bytes
-                    ).props('accept=".jpg,.jpeg,.png,.webp" flat').classes('libre-dropzone w-full')
+                    ).props('accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" flat').classes('libre-dropzone w-full')
 
                 else:
                     # --- STAGE B: INTERACTIVE ALIGN, CROP & SCALE VIEWPORT ---
@@ -231,12 +247,32 @@ def _open_media_upload_modal(
                             </div>
                         ''', sanitize=False).classes('w-full')
 
-                    # Initialize Cropper.js in browser
+                    # Initialize Cropper.js in browser (lazy-load CSS & JS only when cropper opens)
                     crop_mask_class = 'cropper-avatar' if is_avatar else 'cropper-cover'
+                    cropper_css_url = static_url('/static/js/cropper.min.css')
+                    cropper_url = static_url('/static/js/cropper.min.js')
                     ui.run_javascript(f'''
-                        setTimeout(() => {{
+                        if (!document.querySelector('link[data-libre-cropper-css]')) {{
+                            const link = document.createElement('link');
+                            link.rel = 'stylesheet';
+                            link.href = {cropper_css_url!r};
+                            link.setAttribute('data-libre-cropper-css', '1');
+                            document.head.appendChild(link);
+                        }}
+                        if (!window.Cropper && !window.libreCropperLoading) {{
+                            const script = document.createElement('script');
+                            window.libreCropperLoading = true;
+                            script.src = {cropper_url!r};
+                            script.onload = script.onerror = () => {{ window.libreCropperLoading = false; }};
+                            document.head.appendChild(script);
+                        }}
+                        let attempts = 0;
+                        function startCropper() {{
                             const target = document.getElementById('libre-crop-target');
-                            if (!target) return;
+                            if (!target || !target.complete || !target.naturalWidth || !target.clientWidth || !window.Cropper) {{
+                                if (++attempts < 300) requestAnimationFrame(startCropper);
+                                return;
+                            }}
                             if (window.cropper) {{
                                 window.cropper.destroy();
                             }}
@@ -260,7 +296,8 @@ def _open_media_upload_modal(
                                     }}
                                 }}
                             }});
-                        }}, 100);
+                        }}
+                        requestAnimationFrame(startCropper);
                     ''')
 
                     # Real-Time Calibration Controls (Hick's & Fitts's Law)
@@ -332,10 +369,12 @@ def _open_media_upload_modal(
                 if staged['reset']:
                     # Reset to default state
                     if is_avatar:
-                        await mongo_db.update_user_media(user_id, avatar_url=None)
+                        if not await mongo_db.update_user_media(user_id, avatar_url=''):
+                            raise RuntimeError('Could not reset your profile photo. Please try again.')
                         app.storage.user['avatar_url'] = ''
                     else:
-                        await mongo_db.update_user_media(user_id, cover_url=None)
+                        if not await mongo_db.update_user_media(user_id, cover_url=''):
+                            raise RuntimeError('Could not reset your cover photo. Please try again.')
                         app.storage.user['cover_url'] = ''
 
                     close_dialog_cleanly()
@@ -395,10 +434,12 @@ def _open_media_upload_modal(
 
                 # Save to MongoDB
                 if is_avatar:
-                    await mongo_db.update_user_media(user_id, avatar_url=saved_url)
+                    if not await mongo_db.update_user_media(user_id, avatar_url=saved_url):
+                        raise RuntimeError('Could not update your profile. Please try again.')
                     app.storage.user['avatar_url'] = saved_url
                 else:
-                    await mongo_db.update_user_media(user_id, cover_url=saved_url)
+                    if not await mongo_db.update_user_media(user_id, cover_url=saved_url):
+                        raise RuntimeError('Could not update your profile. Please try again.')
                     app.storage.user['cover_url'] = saved_url
 
                 close_dialog_cleanly()

@@ -2,8 +2,9 @@ import os
 import tempfile
 import time
 import unittest
+from unittest.mock import Mock, patch
 
-from app_startup import init_app_startup, shutdown_app
+from app_startup import _background_ai_warmup, init_app_startup, shutdown_app
 from core.ai_engine.fast_chunker import (
     compute_fast_file_signature,
     fast_chunk_book,
@@ -184,6 +185,16 @@ class TestFastChunkerAndIndexer(unittest.IsolatedAsyncioTestCase):
         elapsed = await init_app_startup()
         self.assertLess(elapsed, 1.0, f"Startup took {elapsed:.3f}s, exceeding 1.0s limit!")
         await shutdown_app()
+
+    async def test_ai_warmup_prepares_query_models_before_first_chat(self):
+        archive = Mock()
+        with patch("core.ai_engine.rag_pipeline.tars_archive", archive), \
+             patch("app_startup.settings.AI_WARMUP_ON_STARTUP", True), \
+             patch("app_startup.settings.AUTO_INDEX_ON_STARTUP", False), \
+             patch("app_startup.tars_engine.ensure_loaded"):
+            await _background_ai_warmup()
+
+        archive.warmup_retrieval.assert_called_once_with()
 
 
 if __name__ == "__main__":

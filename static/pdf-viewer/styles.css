@@ -764,11 +764,6 @@ canvas {
         padding: 5px 8px;
         font-size: 11px;
     }
-    #controls {
-        height: 44px;
-        gap: 8px;
-        padding-bottom: max(6px, env(safe-area-inset-bottom, 6px));
-    }
     #page-info {
         font-size: 11px;
     }

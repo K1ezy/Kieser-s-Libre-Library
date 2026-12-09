@@ -2,7 +2,7 @@ from nicegui import ui, app
 from components.sidebar import sidebar
 from components.header import header
 from components.pull_to_refresh import pull_to_refresh
-from components.book_card import book_card, has_disk_cover, get_format_color
+from components.book_card import book_card, get_disk_cover_url, get_format_color
 from components.book_details import open_cover_dialog
 from core.auth.jwt_handler import get_current_user_role
 from core.database.mongo_manager import mongo_db
@@ -17,8 +17,9 @@ def get_greeting() -> str:
 def get_reading_cover_url(book_doc: Dict[str, Any]) -> str:
     """Safely retrieves the best cover image URL for active reading cards."""
     b_id = str(book_doc.get('id') or book_doc.get('book_id') or book_doc.get('_id') or '')
-    if has_disk_cover(b_id):
-        return f"/static_books/{b_id}/cover.jpg"
+    disk_cover = get_disk_cover_url(b_id)
+    if disk_cover:
+        return disk_cover
     elif book_doc.get('cover_image') and not str(book_doc.get('cover_image')).endswith(('default_cover.png', 'default_cover.svg')):
         return book_doc.get('cover_image')
     elif book_doc.get('cover_url') and not str(book_doc.get('cover_url')).endswith(('default_cover.png', 'default_cover.svg')):

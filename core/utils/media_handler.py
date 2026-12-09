@@ -19,8 +19,8 @@ AVATAR_DIR.mkdir(parents=True, exist_ok=True)
 COVER_DIR.mkdir(parents=True, exist_ok=True)
 USER_ID_DIR.mkdir(parents=True, exist_ok=True)
 
-MAX_AVATAR_SIZE = 2 * 1024 * 1024  # 2MB
-MAX_COVER_SIZE = 5 * 1024 * 1024   # 5MB
+MAX_AVATAR_SIZE = 20 * 1024 * 1024  # 20MB
+MAX_COVER_SIZE = 20 * 1024 * 1024   # 20MB
 MAX_PHYSICAL_ID_SIZE = 5 * 1024 * 1024  # 5MB high-definition physical ID
 
 ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
@@ -79,7 +79,7 @@ def save_user_avatar(user_id: str, file_name: str, file_bytes: bytes, mime_type:
         dest_path.write_bytes(file_bytes)
         
         # Cache-busted static URL
-        url = f"/static/uploads/avatars/{filename}?t={int(time.time())}"
+        url = f"/static/uploads/avatars/{filename}?t={time.time_ns()}"
         return True, url
     except Exception as e:
         logger.error(f"Save Avatar Error: {e}")
@@ -103,7 +103,7 @@ def save_user_cover(user_id: str, file_name: str, file_bytes: bytes, mime_type: 
         dest_path.write_bytes(file_bytes)
         
         # Cache-busted static URL
-        url = f"/static/uploads/covers/{filename}?t={int(time.time())}"
+        url = f"/static/uploads/covers/{filename}?t={time.time_ns()}"
         return True, url
     except Exception as e:
         logger.error(f"Save Cover Error: {e}")

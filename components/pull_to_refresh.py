@@ -66,8 +66,8 @@ def pull_to_refresh() -> None:
         if (window.__librePtrInit) return;
         window.__librePtrInit = true;
 
-        const THRESH = 72;
-        const MAX = 110;
+        const THRESH = 105;
+        const MAX = 140;
         let startY = 0, startX = 0, pulling = false, engaged = false, dist = 0;
 
         function ind() { return document.getElementById('libre-ptr-indicator'); }
@@ -79,8 +79,8 @@ def pull_to_refresh() -> None:
         }
         function blocked(t) {
             return !!(t && t.closest && t.closest(
-                '.q-drawer, .q-dialog, .mobile-scroll-row, input, textarea, select, ' +
-                '[contenteditable="true"], .q-menu, [id^="reader"]'
+                '.q-drawer, .q-dialog, .mobile-scroll-row, .q-scrollarea, .libre-id-scene, ' +
+                'input, textarea, select, [contenteditable="true"], .q-menu, [id^="reader"]'
             ));
         }
         function modalOpen() {
@@ -114,8 +114,12 @@ def pull_to_refresh() -> None:
                 if (!engaged) pulling = false;
                 return;
             }
+            if (!engaged) {
+                if (dy <= 24 || dy <= Math.abs(dx) * 1.8) return;
+                if (!atTop()) { pulling = false; reset(); return; }
+                engaged = true;
+            }
             if (!atTop()) { pulling = false; reset(); return; }
-            engaged = true;
             e.preventDefault(); // stop native rubber-band / browser refresh
             dist = Math.min(MAX, dy * 0.5);
             const i = ind();

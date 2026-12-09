@@ -34,25 +34,36 @@ def sign_in(page, url, path='/planner'):
 
 
 def check_empty_planner_and_full_journey(page, url):
-    # 1. Zero topics: both study cards visible immediately in order (Multiple Choice Q&A, then Flashcard)
+    # 1. Zero topics: minimal empty state visible, NO duplicate top-level Q&A/Flashcards entry rows
     sign_in(page, url, '/planner')
-    mc_card = page.locator('[data-testid="planner-entry-multiple-choice"]')
-    fc_card = page.locator('[data-testid="planner-entry-flashcards"]')
-    mc_card.wait_for(timeout=10000)
-    fc_card.wait_for(timeout=5000)
+    page.locator('[data-testid="planner-empty-state"]').wait_for(timeout=10000)
+    assert page.locator('[data-testid="planner-entry-multiple-choice"]').count() == 0
+    assert page.locator('[data-testid="planner-entry-flashcards"]').count() == 0
 
-    # Verify ordering: Multiple Choice Q&A appears before Flashcard
-    order_ok = page.evaluate('''() => {
-        const mc = document.querySelector('[data-testid="planner-entry-multiple-choice"]').getBoundingClientRect();
-        const fc = document.querySelector('[data-testid="planner-entry-flashcards"]').getBoundingClientRect();
-        return mc.left <= fc.left && mc.top <= fc.top + 10;
-    }''')
-    assert order_ok, 'Multiple Choice Q&A card must appear before Flashcard card'
+    # 2. Create a topic via the unified + New Topic modal
+    page.locator('[data-testid="planner-new-topic-btn"]').click()
+    name_input = page.locator('[data-testid="new-topic-name-input"]')
+    name_input.wait_for(timeout=5000)
+    name_input.fill('Computer Networks')
+    page.locator('[data-testid="confirm-create-topic-btn"]').click()
 
-    # 2. Open Multiple Choice Q&A from empty planner
-    page.locator('[data-testid="planner-open-mc-btn"]').click()
-    page.wait_for_url('**/planner/multiple-choice', timeout=8000)
+    # Verify compact card shows "No study sets yet", NO "Target: No date", and state-aware "+ Q&A" / "+ Flashcards"
+    card = page.locator('[data-testid^="topic-card-"]').first
+    card.wait_for(timeout=8000)
+    card_text = card.inner_text()
+    assert 'Computer Networks' in card_text
+    assert 'No study sets yet' in card_text
+    assert 'Target: No date' not in card_text
+    mc_btn = card.locator('[data-testid^="topic-mc-btn-"]')
+    fc_btn = card.locator('[data-testid^="topic-fc-btn-"]')
+    assert '+ Q&A' in mc_btn.inner_text()
+    assert '+ Flashcards' in fc_btn.inner_text()
+
+    # 3. Click "+ Q&A" on the topic card -> opens /planner/multiple-choice?topic=<id> bound to this topic
+    mc_btn.click()
+    page.wait_for_url(re.compile(r'/planner/multiple-choice\?topic='), timeout=8000)
     page.get_by_role('heading', name='Multiple Choice Q&A').wait_for(timeout=5000)
+    page.locator('[data-testid="active-topic-pill"]').wait_for(timeout=5000)
     page.get_by_text('Question options', exact=True).click()
     page.locator('[data-testid="quiz-count-caution"]').wait_for(state='visible', timeout=5000)
 
@@ -66,15 +77,10 @@ def check_empty_planner_and_full_journey(page, url):
     count_input.fill('2')
     page.locator('[data-testid="quiz-count-error"]').wait_for(state='hidden', timeout=3000)
 
-    # Choose sparse document first -> inline save step with zero topics prefilled -> failure keeps topic selected
+    # Choose sparse document first -> failure keeps topic bound -> recover to valid document
     page.locator('[data-testid="study-library-select"]').click()
     page.get_by_text('Sparse Outline Notes [TXT]').click()
     page.locator('[data-testid="study-primary-generate-btn"]').click()
-    topic_input = page.get_by_label('Topic title')
-    topic_input.wait_for(timeout=5000)
-    assert topic_input.input_value().strip(), 'New topic title should be prefilled from source'
-    topic_input.fill('Computer Networks')
-    page.locator('[data-testid="study-confirm-save-btn"]').click()
     page.locator('[data-testid="generation-error-panel"]').wait_for(timeout=8000)
     page.locator('[data-testid="choose-another-source-btn"]').click()
 
@@ -143,12 +149,14 @@ def check_empty_planner_and_full_journey(page, url):
     page.get_by_text('Card 1 of').wait_for(timeout=10000)
     page.get_by_role('button', name='Flip Card').click()
 
-    # Return to planner -> verify quiz, flashcard, AND last-score badges + delete confirmation dialog
+    # Return to planner -> verify compact badges AND state-aware button transition ("Q&A" / "Flashcards" without "+")
     page.locator('[data-testid="back-to-planner-btn"]').click()
     page.wait_for_url('**/planner', timeout=8000)
     page.locator('[data-testid^="topic-quiz-badge-"]').first.wait_for(timeout=5000)
     page.locator('[data-testid^="topic-fc-badge-"]').first.wait_for(timeout=5000)
     page.locator('[data-testid^="topic-score-badge-"]').first.wait_for(timeout=5000)
+    assert page.locator('[data-testid^="topic-mc-btn-"]').first.get_attribute('data-has-material') == 'true'
+    assert page.locator('[data-testid^="topic-fc-btn-"]').first.get_attribute('data-has-material') == 'true'
 
     # Delete confirmation dialog protects saved material
     page.locator('[data-testid^="topic-delete-btn-"]').first.click()
@@ -171,22 +179,30 @@ def check_mobile_320_layout(page, url):
     page.get_by_text('Your Study Topics').wait_for(timeout=10000)
     assert page.evaluate('document.documentElement.scrollWidth') <= 322
 
-    # Open Multiple Choice Q&A from planner at 320px
-    mc_btn = page.locator('[data-testid="planner-open-mc-btn"]')
-    mc_btn.scroll_into_view_if_needed()
+    # Verify compact topic card density on 320px phone (< 195px tall) and side-by-side Q&A / Flashcards actions
+    card = page.locator('[data-testid^="topic-card-"]').first
+    card.wait_for(timeout=8000)
+    box = card.bounding_box()
+    assert box and box['height'] <= 195, f'Topic card too tall on 320px phone: {box}'
+
+    mc_btn = card.locator('[data-testid^="topic-mc-btn-"]')
+    fc_btn = card.locator('[data-testid^="topic-fc-btn-"]')
+    mc_box = mc_btn.bounding_box()
+    fc_box = fc_btn.bounding_box()
+    assert mc_box and fc_box and abs(mc_box['y'] - fc_box['y']) < 4, 'Q&A and Flashcards buttons must be side-by-side'
+
+    # Open topic's Q&A at 320px
     mc_btn.click()
-    page.wait_for_url('**/planner/multiple-choice', timeout=10000)
+    page.wait_for_url(re.compile(r'/planner/multiple-choice\?topic='), timeout=10000)
     page.get_by_role('heading', name='Multiple Choice Q&A').wait_for(timeout=8000)
     assert page.evaluate('document.documentElement.scrollWidth') <= 322
 
-    # Return to planner and open Flashcard at 320px
+    # Return to planner and open Flashcards at 320px
     page.locator('[data-testid="back-to-planner-btn"]').click()
     page.wait_for_url('**/planner', timeout=10000)
     page.get_by_text('Your Study Topics').wait_for(timeout=8000)
-    fc_btn = page.locator('[data-testid="planner-open-fc-btn"]')
-    fc_btn.scroll_into_view_if_needed()
-    fc_btn.click()
-    page.wait_for_url('**/planner/flashcards', timeout=10000)
+    page.locator('[data-testid^="topic-fc-btn-"]').first.click()
+    page.wait_for_url(re.compile(r'/planner/flashcards\?topic='), timeout=10000)
     page.get_by_role('heading', name='Flashcard').wait_for(timeout=8000)
     assert page.evaluate('document.documentElement.scrollWidth') <= 322
 

@@ -1,18 +1,20 @@
 /*
  * Libre Library service worker.
  *
- * Deliberately conservative: it only caches immutable static assets (icons, JS,
- * CSS) and Google Fonts with a stale-while-revalidate strategy so the installed
- * app shell loads instantly and survives flaky networks. It never caches HTML
- * pages, API responses, or book content — those stay authenticated and fresh.
+ * Deliberately conservative: it caches versioned immutable NiceGUI framework
+ * bundles (/_nicegui/*) with cache-first, and static assets (/static/*) plus
+ * Google Fonts with stale-while-revalidate so repeat mobile/Ngrok loads skip
+ * ~1.3 MB of redundant JS/CSS downloads. It never caches HTML pages, API
+ * responses, WebSockets, private IDs, or book files.
  */
-const CACHE = 'libre-static-v1';
+const CACHE = 'libre-static-v2';
 const PRECACHE = [
   '/static/Libre-Library_icon.svg',
   '/static/Libre-Library_logo.svg',
   '/static/tars_icon.svg',
   '/manifest.webmanifest'
 ];
+const NICEGUI_IMMUTABLE_EXT = /\.(?:js|css|woff2?|ttf|svg|png|ico)$/i;
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -37,11 +39,32 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
 
   const sameOrigin = url.origin === self.location.origin;
+  const isNiceGuiAsset = sameOrigin &&
+    url.pathname.startsWith('/_nicegui/') &&
+    NICEGUI_IMMUTABLE_EXT.test(url.pathname);
   const isStatic = sameOrigin && url.pathname.startsWith('/static/');
   const isFont = url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com';
 
   // Only intercept cacheable static assets; everything else goes straight to the network.
-  if (!isStatic && !isFont) return;
+  if (!isNiceGuiAsset && !isStatic && !isFont) return;
+
+  if (isNiceGuiAsset) {
+    // Versioned /_nicegui/<version>/static/* bundles are immutable: serve cache-first.
+    event.respondWith(
+      caches.open(CACHE).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((resp) => {
+            if (resp && resp.status === 200) {
+              cache.put(req, resp.clone()).catch(() => {});
+            }
+            return resp;
+          });
+        })
+      )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.open(CACHE).then((cache) =>

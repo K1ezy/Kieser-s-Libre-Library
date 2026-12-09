@@ -29,8 +29,13 @@ async def _background_ai_warmup() -> None:
         await asyncio.to_thread(tars_archive.ensure_initialized)
         logger.info(f"[Startup] TARS ChromaDB & BM25 cache verified in {time.time() - t0:.3f}s.")
 
-        # Loading a local model can compete with active clients for CPU and RAM.
+        # Warm query models before the first chat while the UI starts independently.
         if settings.AI_WARMUP_ON_STARTUP:
+            try:
+                await asyncio.to_thread(tars_archive.warmup_retrieval)
+                logger.info("[Startup] TARS retrieval models ready in %.3fs.", time.time() - t0)
+            except Exception as exc:
+                logger.warning("[Startup] TARS retrieval warm-up note: %s", exc)
             await asyncio.to_thread(tars_engine.ensure_loaded)
             logger.info(f"[Startup] TARS LLM Engine ready in {time.time() - t0:.3f}s.")
 

@@ -97,10 +97,24 @@ def is_user_authenticated() -> bool:
     return True
 
 _SESSION_ACCOUNT_KEYS = ('role', 'username', 'name', 'avatar_url', 'cover_url', 'program', 'department')
+_SESSION_ACCOUNT_CACHE_TTL = 15.0
+_SESSION_ACCOUNT_CACHE_MAX = 512
+_SESSION_ACCOUNT_CACHE: Dict[tuple, tuple[float, Dict[str, Any]]] = {}
+
+
+def invalidate_session_account_cache(user_id: Optional[str] = None) -> None:
+    """Clear cached session-account records for one user or all users."""
+    if user_id is None:
+        _SESSION_ACCOUNT_CACHE.clear()
+        return
+    uid = str(user_id)
+    for key in [k for k in _SESSION_ACCOUNT_CACHE if k[0] == uid]:
+        _SESSION_ACCOUNT_CACHE.pop(key, None)
+
 
 async def refresh_session_account() -> bool:
     """Re-read the signed-in account so role changes, deletion and deactivation
-    take effect on the next request instead of at the next sign-in.
+    take effect quickly while avoiding redundant DB hits on asset bursts.
     Clears the session and returns False when the account no longer qualifies."""
     if not is_session_within_timeouts(app.storage.user):
         clear_user_session()
@@ -108,13 +122,30 @@ async def refresh_session_account() -> bool:
     user_id = app.storage.user.get('user_id')
     if not user_id:
         return False
+    uid = str(user_id)
     from core.database.mongo_manager import mongo_db  # local import: mongo_manager is heavy
-    account = await mongo_db.users.get_session_account(str(user_id))
+    cache_key = (uid, id(mongo_db.users))
+    now_mono = time.monotonic()
+    cached = _SESSION_ACCOUNT_CACHE.get(cache_key)
+    if cached is not None and cached[0] > now_mono:
+        account = cached[1]
+    else:
+        account = await mongo_db.users.get_session_account(uid)
+        if account and account.get('is_active') is not False:
+            if len(_SESSION_ACCOUNT_CACHE) >= _SESSION_ACCOUNT_CACHE_MAX:
+                expired = [k for k, (exp, _) in _SESSION_ACCOUNT_CACHE.items() if exp <= now_mono]
+                for k in expired:
+                    _SESSION_ACCOUNT_CACHE.pop(k, None)
+                if len(_SESSION_ACCOUNT_CACHE) >= _SESSION_ACCOUNT_CACHE_MAX:
+                    _SESSION_ACCOUNT_CACHE.pop(next(iter(_SESSION_ACCOUNT_CACHE)), None)
+            _SESSION_ACCOUNT_CACHE[cache_key] = (now_mono + _SESSION_ACCOUNT_CACHE_TTL, account)
     if not account or account.get('is_active') is False:
+        invalidate_session_account_cache(uid)
         clear_user_session()
         return False
     stored_version = app.storage.user.get('session_version')
     if stored_version is not None and int(account.get('session_version') or 0) != int(stored_version):
+        invalidate_session_account_cache(uid)
         clear_user_session()
         return False
     fresh = {key: account.get(key) or '' for key in _SESSION_ACCOUNT_KEYS}
@@ -178,6 +209,7 @@ def set_user_session(user: dict, token: str) -> str:
     })
     uid = user.get('id')
     if uid:
+        invalidate_session_account_cache(str(uid))
         try:
             from core.services.user_telemetry import telemetry_engine
             telemetry_engine.record_session_login(str(uid))
@@ -191,6 +223,9 @@ def clear_user_session():
     client session state.
     """
     had_credentials = bool(app.storage.user.get('token') or app.storage.user.get('auth_grant'))
+    prev_uid = app.storage.user.get('user_id')
+    if prev_uid:
+        invalidate_session_account_cache(str(prev_uid))
     for key in [
         'token', 'auth_tab_id', 'auth_grant', 'issued_at', 'last_active_at',
         'user_id', 'session_version', 'role', 'username', 'avatar_url', 'cover_url', 'name',

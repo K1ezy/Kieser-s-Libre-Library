@@ -86,9 +86,6 @@ def check_viewport(browser, url: str, width: int, height: int) -> None:
         topics.wait_for(timeout=10000)
         if handheld:
             check_initial_control(page.get_by_test_id('planner-new-topic-btn'), target_size=True)
-            quiz = check_initial_control(page.get_by_test_id('planner-open-mc-btn'), target_size=True)
-            flashcards = check_initial_control(page.get_by_test_id('planner-open-fc-btn'), target_size=True)
-            assert max(flashcards['left'] - quiz['right'], flashcards['top'] - quiz['bottom']) >= 7.5
             if height > 500:
                 check_initial_control(topics)
         if screenshot_root and width in (390, 440, 844, 1440):
@@ -197,7 +194,7 @@ def check_viewport(browser, url: str, width: int, height: int) -> None:
             page.get_by_role('button', name='Cancel', exact=True).click()
 
             # 3. Open Multiple Choice Q&A -> verify drawer highlights Study Planner, has NO bottom profile link, & restores focus
-            page.locator('[data-testid="planner-open-mc-btn"]').click()
+            page.goto(url + '/planner/multiple-choice')
             page.wait_for_url('**/planner/multiple-choice', timeout=8000)
             page.get_by_role('heading', name='Multiple Choice Q&A').wait_for(timeout=5000)
             assert page.evaluate('document.documentElement.scrollWidth') <= width + 2

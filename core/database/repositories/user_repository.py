@@ -219,7 +219,11 @@ class UserRepository(BaseRepository):
                 {"id": user_id, "$or": [{"type": "account"}, {"type": {"$exists": False}}]},
                 {"$set": updates}
             )
-            return result.modified_count > 0 or result.matched_count > 0
+            ok = result.modified_count > 0 or result.matched_count > 0
+            if ok:
+                from core.auth.jwt_handler import invalidate_session_account_cache
+                invalidate_session_account_cache(str(user_id))
+            return ok
         except Exception as e:
             logger.error(f"Update User Profile Error: {e}")
             return False
@@ -251,7 +255,11 @@ class UserRepository(BaseRepository):
                 {"id": user_id, "$or": [{"type": "account"}, {"type": {"$exists": False}}]},
                 {"$set": updates},
             )
-            return result.modified_count > 0 or result.matched_count > 0
+            ok = result.modified_count > 0 or result.matched_count > 0
+            if ok:
+                from core.auth.jwt_handler import invalidate_session_account_cache
+                invalidate_session_account_cache(str(user_id))
+            return ok
         except Exception as e:
             logger.error("Update User Media Error: %s", e)
             return False
@@ -374,7 +382,11 @@ class UserRepository(BaseRepository):
                 {"id": user_id},
                 {"$set": {"role": norm_role}, "$inc": {"session_version": 1}},
             )
-            return bool(getattr(result, "matched_count", 0))
+            ok = bool(getattr(result, "matched_count", 0))
+            if ok:
+                from core.auth.jwt_handler import invalidate_session_account_cache
+                invalidate_session_account_cache(str(user_id))
+            return ok
         except Exception as e:
             logger.error(f"Update User Role Error: {e}")
             return False
@@ -388,7 +400,11 @@ class UserRepository(BaseRepository):
                 {"id": user_id},
                 {"$inc": {"session_version": 1}},
             )
-            return bool(getattr(result, "matched_count", 0))
+            ok = bool(getattr(result, "matched_count", 0))
+            if ok:
+                from core.auth.jwt_handler import invalidate_session_account_cache
+                invalidate_session_account_cache(str(user_id))
+            return ok
         except Exception as e:
             logger.error(f"Revoke User Sessions Error: {e}")
             return False
@@ -405,7 +421,11 @@ class UserRepository(BaseRepository):
             if not is_active:
                 update["$inc"] = {"session_version": 1}
             result = await self.db['users'].update_one({"id": user_id}, update)
-            return bool(getattr(result, "matched_count", 0))
+            ok = bool(getattr(result, "matched_count", 0))
+            if ok:
+                from core.auth.jwt_handler import invalidate_session_account_cache
+                invalidate_session_account_cache(str(user_id))
+            return ok
         except Exception as e:
             logger.error(f"Set User Active Error: {e}")
             return False
@@ -424,6 +444,8 @@ class UserRepository(BaseRepository):
             await self.db['user_favorites'].delete_many({"user_id": user_id})
             await self.db['annotations'].delete_many({"user_id": user_id})
             await self.db['chats'].delete_many({"user_id": user_id})
+            from core.auth.jwt_handler import invalidate_session_account_cache
+            invalidate_session_account_cache(str(user_id))
             return True
         except Exception as e:
             logger.error(f"Delete User Error: {e}")
@@ -973,6 +995,8 @@ class UserRepository(BaseRepository):
                     "$inc": {"session_version": 1},
                 },
             )
+            from core.auth.jwt_handler import invalidate_session_account_cache
+            invalidate_session_account_cache(str(user_id))
             return True, "Password successfully updated!"
         except Exception as e:
             logger.error(f"Change Password Error: {e}")

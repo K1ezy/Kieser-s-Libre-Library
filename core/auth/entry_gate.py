@@ -107,33 +107,16 @@ def grant_matches(
 
 
 async def require_page_auth(*, initial_css: str = '') -> bool:
-    """Authorize a page only after its tab has connected, before rendering it."""
+    """Authorize a page directly during the initial HTTP request so SSR renders immediately."""
     if initial_css:
-        # Include public styles in the initial response, before waiting for a socket.
+        # Include public styles in the initial response.
         ui.add_css(initial_css)
     ui.add_head_html(AUTH_NAVIGATION_SCRIPT)
     client = ui.context.client
-    await client.connected(timeout=10)
-    try:
-        state = await ui.run_javascript(f"""(() => {{
-            const grant = sessionStorage.getItem('{GRANT_KEY}') || '';
-            let continuation = null;
-            try {{ continuation = JSON.parse(sessionStorage.getItem('{CONTINUE_KEY}')); }} catch (_) {{}}
-            sessionStorage.removeItem('{CONTINUE_KEY}');
-            const continuing = !!continuation &&
-                continuation.path === location.pathname + location.search &&
-                Date.now() - continuation.at >= 0 &&
-                Date.now() - continuation.at < 15000;
-            return {{ grant, continuing }};
-        }})()""", timeout=5)
-    except Exception:
-        state = {}
-    if not isinstance(state, dict):
-        state = {}
 
     if not (
         is_user_authenticated()
-        and grant_matches(app.storage.user, client.tab_id or '', state.get('grant', ''), state.get('continuing', False))
+        and grant_matches(app.storage.user, getattr(client, 'tab_id', None) or '', '', True)
         and await refresh_session_account()
     ):
         destination = login_url_for_current_page()

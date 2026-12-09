@@ -293,6 +293,7 @@ class ResilientRAGPipeline:
                 self.client = None
                 self.collection = None
 
+        self._model_load_lock = threading.Lock()
         self._embedder = None
         self._reranker = None
         self._bm25_index: Optional[BM25Okapi] = None
@@ -305,7 +306,9 @@ class ResilientRAGPipeline:
 
     @property
     def embedder(self):
-        if self._embedder is None:
+        with self._model_load_lock:
+            if self._embedder is not None:
+                return self._embedder
             from sentence_transformers import SentenceTransformer
 
             onnx_dir = Path("data/cache/onnx/embedder")
@@ -322,11 +325,13 @@ class ResilientRAGPipeline:
                 except Exception as exc:
                     logger.warning("INT8 ONNX embedder load skipped (%s); falling back to PyTorch.", exc)
             self._embedder = SentenceTransformer(self.embedding_model_name)
-        return self._embedder
+            return self._embedder
 
     @property
     def reranker(self):
-        if self._reranker is None and ENABLE_RERANKER:
+        with self._model_load_lock:
+            if self._reranker is not None or not ENABLE_RERANKER:
+                return self._reranker
             try:
                 from sentence_transformers import CrossEncoder
 
@@ -348,7 +353,7 @@ class ResilientRAGPipeline:
             except Exception as e:
                 logger.warning("Notice loading CrossEncoder reranker (%s); falling back to RRF rank order.", e)
                 self._reranker = None
-        return self._reranker
+            return self._reranker
 
     def reset_corrupted_vector_store(self) -> None:
         """
@@ -477,6 +482,13 @@ class ResilientRAGPipeline:
         if self.collection is not None and self.enable_hybrid_bm25 and self._bm25_index is None:
             self.refresh_bm25_index()
         return self.collection is not None
+
+    def warmup_retrieval(self) -> None:
+        """Load and exercise the same models used by a grounded chat query."""
+        query = "Find a book in the library catalog."
+        self._encode_query_uncached(query)
+        if (reranker := self.reranker) is not None:
+            reranker.predict([(query, "The catalog lists books by title and author.")])
 
     def upsert_batch_threadsafe(
         self,
@@ -1170,7 +1182,7 @@ class ResilientRAGPipeline:
 
         # Stage 3: Cross-Encoder Neural Reranking (bounded pool + irrelevance cutoff)
         t_rerank_start = time.perf_counter()
-        if ENABLE_RERANKER and self.reranker is not None and matched_chunks:
+        if matched_chunks and ENABLE_RERANKER and self.reranker is not None:
             rerank_pool = matched_chunks[: max(top_k * 3, 12)]
             matched_chunks = self._rerank_candidates(
                 query=query.strip(),

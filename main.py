@@ -3,7 +3,7 @@ from ui.theme import apply_theme, apply_theme_head
 from core.config import settings
 from core.external_api.dbooks_manager import shutdown_client
 from core.auth.jwt_handler import session_user_id, get_current_user_role
-from core.auth.entry_gate import require_page_auth, safe_next_path
+from core.auth.entry_gate import login_url_for_current_page, require_page_auth, safe_next_path
 from core.security.rbac_policy import Permission, has_permission
 from core.services.user_telemetry import TELEMETRY_CSS
 from core.auth.jwt_handler import clear_user_session
@@ -12,7 +12,7 @@ from core.utils.security_utils import is_valid_book_id
 from pathlib import Path
 from typing import Optional
 from fastapi import Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 import logging
 import time
@@ -145,7 +145,9 @@ async def protected_book_file(book_id: str, file_path: str, request: Request):
     candidate = (folder / file_path).resolve()
     if folder.parent != root or not candidate.is_relative_to(folder) or not candidate.is_file():
         return Response(status_code=404)
-    return FileResponse(candidate, headers={'Cache-Control': 'private, no-store'})
+    is_cover = candidate.stem.lower() == 'cover' and candidate.suffix.lower() in {'.jpg', '.jpeg', '.png', '.webp'}
+    cache_control = 'private, max-age=86400' if is_cover else 'private, no-store'
+    return FileResponse(candidate, headers={'Cache-Control': cache_control})
 
 
 @app.get('/protected_ids/{target_user_id}/{side}', include_in_schema=False)
@@ -255,7 +257,7 @@ def protected_page(
         async def wrapper(*args, **kwargs):
             apply_theme_head()
             if not await check_auth(initial_css=initial_css):
-                return
+                return RedirectResponse(login_url_for_current_page(), status_code=303)
             if permission is not None:
                 user_role = get_current_user_role()
                 if not has_permission(user_role, permission):
@@ -297,14 +299,12 @@ def protected_page(
 @ui.page('/login')
 async def login_route(next: str = '/'):
     apply_theme()
-    await ui.context.client.connected(timeout=10)
     clear_user_session()
     await _page('auth').login_page(next_path=safe_next_path(next))
 
 @ui.page('/signup')
 async def signup_route(next: str = '/'):
     apply_theme()
-    await ui.context.client.connected(timeout=10)
     clear_user_session()
     await _page('auth').signup_page(next_path=safe_next_path(next))
 
@@ -334,6 +334,10 @@ async def reader_route(
 @protected_page('/profile', initial_css=TELEMETRY_CSS)
 async def profile_route():
     await _page('profile').profile_page()
+
+@protected_page('/profile/{user_id}', page_path='/profile', floating_chat=False)
+async def visitor_profile_route(user_id: str):
+    await _page('profile').visitor_profile_page(user_id)
 
 @protected_page('/book/{book_id}', page_path='/book')
 async def book_detail_route(book_id: str):
@@ -422,6 +426,14 @@ def _ensure_port_available(port: int = 8080):
 
 if __name__ in {"__main__", "__mp_main__"}:
     _ensure_port_available(8080)
+    try:
+        from nicegui import core as _nicegui_core
+        _eio = getattr(getattr(_nicegui_core, 'sio', None), 'eio', None)
+        if _eio is not None:
+            _eio.ping_interval = 25
+            _eio.ping_timeout = 60
+    except Exception:
+        pass
     ui.run(
         title="Libre Library",
         favicon=STATIC_DIR / 'Libre-Library_icon.svg',
@@ -432,7 +444,7 @@ if __name__ in {"__main__", "__mp_main__"}:
         dark=False,
         reload=settings.RELOAD,
         binding_refresh_interval=0.5,
-        reconnect_timeout=30.0,
+        reconnect_timeout=300.0,
         proxy_headers=True,
         forwarded_allow_ips="127.0.0.1,::1",
         uvicorn_reload_excludes=["data/*", "data/**", "data\\*", "data\\**", "chroma_db/*", "chroma_db/**", "chroma_db\\*", "chroma_db\\**", "*.log", "*.sqlite3*", "*all-MiniLM-L6-v2*"]
