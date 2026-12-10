@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 import tempfile
 from pathlib import Path
 
@@ -141,7 +141,9 @@ class TestResilientRAGPipeline(unittest.TestCase):
             {"_id": "b3", "title": "Book 3", "author": "Author 3", "local_path": None},
         ]
 
-        with patch.object(pipeline.embedder, "encode", return_value=MagicMock(tolist=lambda: [[0.1] * 384])):
+        mock_embedder = MagicMock()
+        mock_embedder.encode.return_value = MagicMock(tolist=lambda: [[0.1] * 384])
+        with patch.object(ResilientRAGPipeline, "embedder", new_callable=PropertyMock, return_value=mock_embedder):
             summary = pipeline.reindex_failed_books(unindexed)
 
         self.assertEqual(summary["total_processed"], 3)

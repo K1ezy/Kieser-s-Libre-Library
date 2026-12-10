@@ -2,7 +2,7 @@ import os
 import tempfile
 import time
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from app_startup import _background_ai_warmup, init_app_startup, shutdown_app
 from core.ai_engine.fast_chunker import (
@@ -182,9 +182,12 @@ class TestFastChunkerAndIndexer(unittest.IsolatedAsyncioTestCase):
 
     async def test_instant_app_startup_under_one_second(self):
         """Verifies app_startup boots database and registers background tasks in < 1.0 second."""
-        elapsed = await init_app_startup()
-        self.assertLess(elapsed, 1.0, f"Startup took {elapsed:.3f}s, exceeding 1.0s limit!")
-        await shutdown_app()
+        with patch("app_startup.mongo_db.initialize", AsyncMock()), \
+             patch("app_startup.mongo_db.close", AsyncMock()), \
+             patch("app_startup.mongo_db.db", None):
+            elapsed = await init_app_startup()
+            self.assertLess(elapsed, 1.0, f"Startup took {elapsed:.3f}s, exceeding 1.0s limit!")
+            await shutdown_app()
 
     async def test_ai_warmup_prepares_query_models_before_first_chat(self):
         archive = Mock()

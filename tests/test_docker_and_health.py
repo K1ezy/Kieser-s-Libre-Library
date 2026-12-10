@@ -41,9 +41,11 @@ class TestDockerAndHealthS9(unittest.TestCase):
             if 'markdown' in sig_params:
                 cfg_kwargs['markdown'] = False
             app.config.add_run_config(**cfg_kwargs)
+        from core.database.mongo_manager import mongo_db
         with patch.object(main, 'init_app_startup', AsyncMock()), \
              patch.object(main, 'shutdown_app', AsyncMock()), \
-             patch.object(main, 'shutdown_client', AsyncMock()):
+             patch.object(main, 'shutdown_client', AsyncMock()), \
+             patch.object(mongo_db, 'client', None):
             with TestClient(app, base_url='http://testserver') as client:
                 resp = client.get('/healthz')
         self.assertEqual(resp.status_code, 200)

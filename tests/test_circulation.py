@@ -17,8 +17,13 @@ class TestCirculationSystem(unittest.IsolatedAsyncioTestCase):
             await mongo_db.initialize()
         except Exception as exc:
             self.skipTest(f"MongoDB unavailable: {exc}")
-        if mongo_db.db is None:
+        if mongo_db.client is None or mongo_db.db is None:
             self.skipTest("MongoDB is not running on localhost:27017")
+        try:
+            await mongo_db.client.admin.command("ping")
+        except Exception as exc:
+            await mongo_db.close()
+            self.skipTest(f"MongoDB unavailable: {exc}")
         self.circ = mongo_db.circulation
         self.test_user_ids = []
         self.test_book_ids = []
