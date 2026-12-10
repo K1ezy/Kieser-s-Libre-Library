@@ -1,6 +1,44 @@
+import os
+import re
+
 from nicegui import ui, app
 from core.auth.entry_gate import AUTH_NAVIGATION_SCRIPT
 from core.utils.assets import static_url
+
+
+_SAFE_HOST_RE = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
+
+
+def _sanitize_origin(scheme: str, host: str) -> str:
+    """Return a safe 'scheme://host' origin string or '' if invalid."""
+    clean_scheme = (scheme or "").split(",")[0].strip().lower()
+    clean_host = (host or "").split(",")[0].strip()
+    if clean_scheme not in ("http", "https") or not clean_host:
+        return ""
+    if not _SAFE_HOST_RE.fullmatch(clean_host):
+        return ""
+    return f"{clean_scheme}://{clean_host}"
+
+
+def _resolve_public_origin() -> str:
+    """Resolve the absolute public origin from the current HTTP request or SITE_ADDRESS."""
+    try:
+        from nicegui import context
+
+        req = getattr(context.client, "request", None)
+        if req is not None:
+            headers = getattr(req, "headers", None) or {}
+            scheme = headers.get("x-forwarded-proto") or getattr(getattr(req, "url", None), "scheme", "")
+            host = headers.get("x-forwarded-host") or headers.get("host") or ""
+            origin = _sanitize_origin(scheme, host)
+            if origin:
+                return origin
+    except Exception:
+        pass
+    site_addr = os.environ.get("SITE_ADDRESS", "").strip()
+    if site_addr:
+        return _sanitize_origin("https", site_addr)
+    return ""
 
 
 _CONNECTION_MONITOR_SCRIPT = r"""
@@ -144,9 +182,17 @@ _NAV_PROGRESS_SCRIPT = r"""
 """
 
 
-def _render_theme_head_html(mode: str = "light", text_scale: str = "100", reduce_motion: bool = False) -> str:
+def _render_theme_head_html(
+    mode: str = "light",
+    text_scale: str = "100",
+    reduce_motion: bool = False,
+    public_origin: str = "",
+) -> str:
     app_css = static_url("/static/css/app.css")
     icon_svg = static_url("/static/Libre-Library_icon.svg")
+    og_image_path = static_url("/static/og-preview.png")
+    og_image_url = f"{public_origin}{og_image_path}" if public_origin else og_image_path
+    og_url = f"{public_origin}/" if public_origin else "/"
     kb_js = static_url("/static/js/keyboard_navigation.js")
     is_dark_js = "true" if mode == "dark" else "false"
     scale_val = text_scale if text_scale in VALID_TEXT_SCALES else "100"
@@ -154,6 +200,22 @@ def _render_theme_head_html(mode: str = "light", text_scale: str = "100", reduce
     surface_bg = "#0f172a" if mode == "dark" else "#f8fafc"
     return f"""
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="description" content="Libre-Library — Offline-first academic digital library with Universal PDF/EPUB Reader, TARS AI Research Assistant, Study Planner, and QR Library Pass.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Libre-Library">
+    <meta property="og:title" content="Libre-Library — Academic Digital Library">
+    <meta property="og:description" content="Read PDFs &amp; EPUBs, study with AI flashcards &amp; Q&amp;A, and access campus library resources anywhere.">
+    <meta property="og:url" content="{og_url}">
+    <meta property="og:image" content="{og_image_url}">
+    <meta property="og:image:secure_url" content="{og_image_url}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Libre-Library logo and academic digital library preview">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Libre-Library — Academic Digital Library">
+    <meta name="twitter:description" content="Read PDFs &amp; EPUBs, study with AI flashcards &amp; Q&amp;A, and access campus library resources anywhere.">
+    <meta name="twitter:image" content="{og_image_url}">
     <meta name="theme-color" content="#4f46e5">
     <meta name="color-scheme" content="{'dark' if mode == 'dark' else 'light'}">
     <meta name="mobile-web-app-capable" content="yes">
@@ -308,7 +370,14 @@ def apply_theme_head() -> str:
         context.client._libre_head_injected = True
     except Exception:
         pass
-    ui.add_head_html(_render_theme_head_html(mode, get_text_scale(), get_reduce_motion()))
+    ui.add_head_html(
+        _render_theme_head_html(
+            mode,
+            get_text_scale(),
+            get_reduce_motion(),
+            public_origin=_resolve_public_origin(),
+        )
+    )
     return mode
 
 

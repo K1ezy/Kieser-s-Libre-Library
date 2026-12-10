@@ -179,10 +179,10 @@ def _render_auth_header(
         else 'w-[112px] sm:w-[138px] h-auto object-contain shrink-0'
     )
     eyebrow_cls = (
-        'hidden sm:inline-flex text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-600 '
+        'hidden sm:inline-flex text-xs font-bold uppercase tracking-[0.14em] text-indigo-600 '
         'bg-indigo-50/90 border border-indigo-100 px-2.5 py-0.5 rounded-full'
         if compact
-        else 'text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-600 '
+        else 'text-xs font-bold uppercase tracking-[0.14em] text-indigo-600 '
         'bg-indigo-50/90 border border-indigo-100 px-2.5 py-0.5 rounded-full'
     )
     title_cls = (
