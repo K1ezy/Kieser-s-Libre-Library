@@ -24,8 +24,9 @@ if ! [[ "$BUDGET_AMOUNT" =~ ^[0-9]+([.][0-9]+)?$ ]] || awk "BEGIN { exit !($BUDG
   exit 1
 fi
 
-if [[ -z "$ALERT_EMAIL" || "$ALERT_EMAIL" != *@*.* ]]; then
-  echo "Usage: $0 <monthly_usd_limit> <alert_email>" >&2
+if [[ -z "$ALERT_EMAIL" || "$ALERT_EMAIL" != *@*.* || "$ALERT_EMAIL" == "your-email@example.com" ]]; then
+  echo "[ERROR] Please provide your real email address so Oracle can deliver budget alerts." >&2
+  echo "Usage:   $0 <monthly_usd_limit> <your_real_email>" >&2
   echo "Example: $0 1 kieser@gmail.com   # \$1/month cap" >&2
   echo "Example: $0 3 kieser@gmail.com   # \$3/month cap" >&2
   exit 1
@@ -53,14 +54,14 @@ echo "[*] Budget Name  : $BUDGET_NAME"
 echo "[*] Monthly Cap  : \$$BUDGET_AMOUNT USD"
 echo "[*] Alert Email  : $ALERT_EMAIL"
 
-EXISTING_ID="$(oci budgets budget list \
+EXISTING_ID="$(oci budgets budget budget list \
   --compartment-id "$TENANCY_OCID" \
   --query "data[?\"display-name\"=='${BUDGET_NAME}' && \"lifecycle-state\"=='ACTIVE'].id | [0]" \
   --raw-output 2>/dev/null || true)"
 
-if [[ -n "$EXISTING_ID" && "$EXISTING_ID" != "null" ]]; then
+if [[ "$EXISTING_ID" == ocid1.budget.* ]]; then
   echo "[*] Updating existing budget ($EXISTING_ID) to \$$BUDGET_AMOUNT USD/month..."
-  oci budgets budget update \
+  oci budgets budget budget update \
     --budget-id "$EXISTING_ID" \
     --amount "$BUDGET_AMOUNT" \
     --description "Libre-Library Always-Free monthly spend guardrail (\$$BUDGET_AMOUNT USD cap)" \
@@ -68,7 +69,7 @@ if [[ -n "$EXISTING_ID" && "$EXISTING_ID" != "null" ]]; then
   BUDGET_ID="$EXISTING_ID"
 else
   echo "[*] Creating new root-tenancy monthly budget (\$$BUDGET_AMOUNT USD)..."
-  BUDGET_ID="$(oci budgets budget create \
+  BUDGET_ID="$(oci budgets budget budget create \
     --compartment-id "$TENANCY_OCID" \
     --target-type COMPARTMENT \
     --targets "[\"${TENANCY_OCID}\"]" \
@@ -80,7 +81,7 @@ else
     --raw-output)"
 
   echo "[*] Adding 3 alert rules (50% ACTUAL, 100% FORECAST, 100% ACTUAL)..."
-  oci budgets alert-rule create \
+  oci budgets budget alert-rule create \
     --budget-id "$BUDGET_ID" \
     --display-name "libre-early-warning-50pct" \
     --type ACTUAL \
@@ -90,7 +91,7 @@ else
     --message "Libre-Library OCI alert: Actual monthly spend reached 50% of your \$$BUDGET_AMOUNT USD cap." \
     >/dev/null
 
-  oci budgets alert-rule create \
+  oci budgets budget alert-rule create \
     --budget-id "$BUDGET_ID" \
     --display-name "libre-forecast-100pct" \
     --type FORECAST \
@@ -100,7 +101,7 @@ else
     --message "Libre-Library OCI alert: Forecasted monthly spend is projected to reach 100% of your \$$BUDGET_AMOUNT USD cap." \
     >/dev/null
 
-  oci budgets alert-rule create \
+  oci budgets budget alert-rule create \
     --budget-id "$BUDGET_ID" \
     --display-name "libre-actual-100pct" \
     --type ACTUAL \
