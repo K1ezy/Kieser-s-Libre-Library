@@ -24,7 +24,12 @@ class TestRBACAndOperations(unittest.IsolatedAsyncioTestCase):
     """
 
     async def asyncSetUp(self):
-        await mongo_db.initialize()
+        try:
+            await mongo_db.initialize()
+        except Exception as exc:
+            self.skipTest(f"MongoDB unavailable: {exc}")
+        if mongo_db.db is None:
+            self.skipTest("MongoDB is not running on localhost:27017")
         self.repo = mongo_db.operations
         self.prefix = f"test_rbac_{uuid.uuid4().hex[:6]}"
         self.test_user_ids = []

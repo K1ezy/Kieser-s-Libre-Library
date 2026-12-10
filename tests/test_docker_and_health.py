@@ -1,3 +1,4 @@
+import inspect
 import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -20,20 +21,26 @@ class TestDockerAndHealthS9(unittest.TestCase):
         if app.storage.secret is None:
             storage.set_storage_secret('test-secret')
         if not app.config.has_run_config:
-            app.config.add_run_config(
-                reload=False,
-                title='Libre Library',
-                viewport='width=device-width, initial-scale=1',
-                favicon=None,
-                dark=False,
-                language='en-US',
-                binding_refresh_interval=None,
-                reconnect_timeout=3.0,
-                message_history_length=0,
-                tailwind=True,
-                prod_js=True,
-                show_welcome_message=False,
-            )
+            cfg_kwargs = {
+                'reload': False,
+                'title': 'Libre Library',
+                'viewport': 'width=device-width, initial-scale=1',
+                'favicon': None,
+                'dark': False,
+                'language': 'en-US',
+                'binding_refresh_interval': None,
+                'reconnect_timeout': 3.0,
+                'message_history_length': 0,
+                'tailwind': True,
+                'prod_js': True,
+                'show_welcome_message': False,
+            }
+            sig_params = inspect.signature(app.config.add_run_config).parameters
+            if 'unocss' in sig_params:
+                cfg_kwargs['unocss'] = None
+            if 'markdown' in sig_params:
+                cfg_kwargs['markdown'] = False
+            app.config.add_run_config(**cfg_kwargs)
         with patch.object(main, 'init_app_startup', AsyncMock()), \
              patch.object(main, 'shutdown_app', AsyncMock()), \
              patch.object(main, 'shutdown_client', AsyncMock()):

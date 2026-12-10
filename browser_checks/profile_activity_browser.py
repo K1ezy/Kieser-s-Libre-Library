@@ -378,15 +378,27 @@ def main():
                     return m ? parseFloat(m[1].split(',')[8]) : 0;
                 }""")
                 assert m_mid1 != 0 and m_mid2 != 0 and (m_mid1 * m_mid2) < 0, (m_mid1, m_mid2)
-                mobile.wait_for_timeout(560)
-                # Flip Card button works cleanly
+                mobile.wait_for_function(
+                    "() => !document.querySelector('[data-testid=\"physical-id-flip-card\"]').classList.contains('is-flipping')",
+                    timeout=3000,
+                )
+                # Flip Card button works cleanly (wait for NiceGUI round-trip + class toggle)
                 mobile.get_by_test_id('physical-id-flip-btn').tap()
-                assert m_card.evaluate("el => el.classList.contains('is-flipped')")
-                mobile.wait_for_timeout(680)
+                mobile.wait_for_function(
+                    "() => document.querySelector('[data-testid=\"physical-id-flip-card\"]').classList.contains('is-flipped')",
+                    timeout=4000,
+                )
+                mobile.wait_for_function(
+                    "() => !document.querySelector('[data-testid=\"physical-id-flip-card\"]').classList.contains('is-flipping')",
+                    timeout=3000,
+                )
                 # Reduced-motion toggles is-flipped cleanly without 3D rotation
                 mobile.evaluate("document.documentElement.setAttribute('data-reduce-motion', 'true')")
                 mobile.get_by_test_id('physical-id-flip-btn').tap()
-                assert not m_card.evaluate("el => el.classList.contains('is-flipped')")
+                mobile.wait_for_function(
+                    "() => !document.querySelector('[data-testid=\"physical-id-flip-card\"]').classList.contains('is-flipped')",
+                    timeout=4000,
+                )
                 mobile.evaluate("document.documentElement.setAttribute('data-reduce-motion', 'false')")
                 mobile.close()
 

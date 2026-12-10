@@ -311,6 +311,27 @@ class TestReadingProgressAPI(unittest.IsolatedAsyncioTestCase):
 
 
 class TestBookReaderComponent(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from core.config import settings as _cfg
+
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        books_root = Path(self._tmp_dir.name) / "data" / "books"
+        (books_root / "11").mkdir(parents=True, exist_ok=True)
+        (books_root / "11" / "alice.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+        (books_root / "108").mkdir(parents=True, exist_ok=True)
+        (books_root / "108" / "sherlock.epub").write_bytes(b"PK\x03\x04dummy-epub")
+        witcher_dir = books_root / "The_Complete_Witcher__The_Last___Andrzej_Sapkowski_(1)_ba93"
+        witcher_dir.mkdir(parents=True, exist_ok=True)
+        (witcher_dir / "witcher.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+        self._base_patch = patch.object(_cfg, "BASE_DIR", Path(self._tmp_dir.name))
+        self._base_patch.start()
+
+    def tearDown(self):
+        self._base_patch.stop()
+        self._tmp_dir.cleanup()
+
     def test_reader_initialization(self):
         reader = BookReader(
             book_id="108",
