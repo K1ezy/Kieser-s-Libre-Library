@@ -5,6 +5,8 @@ import unittest
 
 from ui.pages.auth import (
     _auto_format_institutional_id,
+    _build_lockout_countdown_js,
+    _format_lockout_message,
     _password_strength,
     _set_field_error,
 )
@@ -136,6 +138,31 @@ class TestAuthMobileTyping(unittest.TestCase):
         self.assertIn('.libre-auth-logo-light', css_src)
         self.assertIn('.libre-auth-logo-dark', css_src)
         self.assertIn('.libre-auth-accent', css_src)
+
+    def test_lockout_countdown_formatting_and_js_builder(self):
+        self.assertEqual(_format_lockout_message(0), 'Cooldown finished. You can try signing in again.')
+        self.assertEqual(
+            _format_lockout_message(1),
+            'Too many failed sign-in attempts. Please wait 1 second and try again.',
+        )
+        self.assertEqual(
+            _format_lockout_message(29),
+            'Too many failed sign-in attempts. Please wait 29 seconds and try again.',
+        )
+        self.assertEqual(
+            _format_lockout_message(60),
+            'Too many failed sign-in attempts. Please wait 1m and try again.',
+        )
+        self.assertEqual(
+            _format_lockout_message(95),
+            'Too many failed sign-in attempts. Please wait 1m 35s and try again.',
+        )
+
+        js = _build_lockout_countdown_js(30)
+        self.assertIn('Date.now()', js)
+        self.assertIn('login-form-error', js)
+        self.assertIn('__libreStopLockout', js)
+        self.assertIn('Cooldown finished. You can try signing in again.', js)
 
 
 if __name__ == '__main__':

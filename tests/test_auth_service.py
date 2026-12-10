@@ -51,8 +51,21 @@ class TestAuthServiceInterfaceAU1(unittest.IsolatedAsyncioTestCase):
         fake_mongo = MagicMock()
         fake_mongo.users.authenticate_user = AsyncMock(side_effect=ValueError("Invalid credentials."))
         with patch("core.auth.service.mongo_db", fake_mongo):
-            with self.assertRaises(AuthError):
+            with self.assertRaises(AuthError) as ctx:
                 await sign_in("24-00001", "bad")
+            self.assertIsNone(ctx.exception.retry_after)
+
+    async def test_sign_in_preserves_retry_after_on_rate_limit_error(self):
+        from core.auth.rate_limit import RateLimitError
+
+        fake_mongo = MagicMock()
+        fake_mongo.users.authenticate_user = AsyncMock(
+            side_effect=RateLimitError("Too many failed sign-in attempts.", retry_after=45)
+        )
+        with patch("core.auth.service.mongo_db", fake_mongo):
+            with self.assertRaises(AuthError) as ctx:
+                await sign_in("24-00001", "bad")
+            self.assertEqual(ctx.exception.retry_after, 45)
 
     async def test_require_enforces_rbac_permission(self):
         with patch("core.auth.service.session_user_id", AsyncMock(return_value="u1")), \

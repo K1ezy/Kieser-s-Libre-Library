@@ -2,6 +2,7 @@ from nicegui import ui, app
 import re
 import logging
 import json
+import time
 from urllib.parse import urlencode
 
 from core.auth import (
@@ -83,6 +84,65 @@ def _set_field_error(field, error_label, message: str = "") -> None:
     field.props('aria-invalid=true')
     error_label.text = message
     error_label.set_visibility(True)
+
+
+def _format_lockout_message(remaining_seconds: int) -> str:
+    """Format a user-friendly lockout message for the remaining cooldown seconds."""
+    remaining = max(0, int(remaining_seconds))
+    if remaining <= 0:
+        return "Cooldown finished. You can try signing in again."
+    if remaining == 1:
+        return "Too many failed sign-in attempts. Please wait 1 second and try again."
+    if remaining < 60:
+        return f"Too many failed sign-in attempts. Please wait {remaining} seconds and try again."
+    mins, secs = divmod(remaining, 60)
+    duration = f"{mins}m {secs:02d}s" if secs else f"{mins}m"
+    return f"Too many failed sign-in attempts. Please wait {duration} and try again."
+
+
+def _build_lockout_countdown_js(seconds: int, element_id: str = 'login-form-error') -> str:
+    """Run a drift-free client-side countdown timer for login lockout (0 WebSocket traffic)."""
+    secs = max(1, int(seconds))
+    id_json = json.dumps(element_id)
+    return (
+        "(() => {"
+        " if (window.__libreStopLockout) window.__libreStopLockout();"
+        f" const targetId = {id_json};"
+        f" const deadline = Date.now() + ({secs} * 1000);"
+        " const fmt = (rem) => {"
+        "   if (rem <= 0) return 'Cooldown finished. You can try signing in again.';"
+        "   if (rem === 1) return 'Too many failed sign-in attempts. Please wait 1 second and try again.';"
+        "   if (rem < 60) return 'Too many failed sign-in attempts. Please wait ' + rem + ' seconds and try again.';"
+        "   const m = Math.floor(rem / 60); const s = rem % 60;"
+        "   const dur = s ? (m + 'm ' + String(s).padStart(2, '0') + 's') : (m + 'm');"
+        "   return 'Too many failed sign-in attempts. Please wait ' + dur + ' and try again.';"
+        " };"
+        " const stop = () => {"
+        "   if (window.__libreLockoutTimer) { clearInterval(window.__libreLockoutTimer); window.__libreLockoutTimer = null; }"
+        " };"
+        " window.__libreStopLockout = stop;"
+        " let lastRem = -1;"
+        " const tick = () => {"
+        "   const el = document.getElementById(targetId);"
+        "   if (!el) { stop(); return; }"
+        "   const rem = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));"
+        "   if (rem === lastRem) return;"
+        "   lastRem = rem;"
+        "   el.textContent = fmt(rem);"
+        "   if (rem > 0) {"
+        "     el.classList.remove('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');"
+        "     el.classList.add('bg-red-50', 'border-red-200', 'text-red-700');"
+        "     el.setAttribute('aria-live', 'off');"
+        "   } else {"
+        "     stop();"
+        "     el.classList.remove('bg-red-50', 'border-red-200', 'text-red-700');"
+        "     el.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');"
+        "     el.setAttribute('aria-live', 'polite');"
+        "   }"
+        " };"
+        " setTimeout(() => { tick(); if (Date.now() < deadline) { window.__libreLockoutTimer = setInterval(tick, 250); } }, 0);"
+        "})()"
+    )
 
 
 def _bind_enter_submit(field, handler) -> None:
@@ -240,8 +300,18 @@ async def login_page(next_path: str = '/'):
                         role_text = f"Your {registered_role.capitalize()} account" if registered_role else "Your account"
                         ui.label(f'{role_text} has been registered. Please sign in below with your password to continue.').classes('text-xs text-emerald-800 leading-snug')
 
-            form_error = ui.label('').classes('w-full p-3 mb-3 rounded-xl bg-red-50 border border-red-200 text-sm font-semibold text-red-700').props('role="alert" aria-live="polite"')
+            form_error = ui.label('').classes('w-full p-3 mb-3 rounded-xl bg-red-50 border border-red-200 text-sm font-semibold text-red-700').props('id="login-form-error" role="alert" aria-live="polite"')
             form_error.set_visibility(False)
+            lockout_state = {'until': 0.0}
+
+            def _reset_error_banner_style():
+                form_error.classes(
+                    replace='w-full p-3 mb-3 rounded-xl bg-red-50 border border-red-200 text-sm font-semibold text-red-700'
+                )
+
+            def _stop_lockout_countdown():
+                lockout_state['until'] = 0.0
+                ui.run_javascript('window.__libreStopLockout && window.__libreStopLockout()')
 
             identifier = ui.input(
                 label='Institutional ID, Username, or Email',
@@ -261,7 +331,7 @@ async def login_page(next_path: str = '/'):
                 if formatted != raw:
                     identifier.value = formatted
                 _set_field_error(identifier, id_err, '')
-                if form_error.visible:
+                if form_error.visible and time.monotonic() >= lockout_state['until']:
                     form_error.set_visibility(False)
 
             identifier.on('blur', _on_identifier_blur)
@@ -281,7 +351,7 @@ async def login_page(next_path: str = '/'):
 
             def _on_login_pwd_blur():
                 _set_field_error(pwd, pwd_err, '')
-                if form_error.visible:
+                if form_error.visible and time.monotonic() >= lockout_state['until']:
                     form_error.set_visibility(False)
 
             pwd.on('blur', _on_login_pwd_blur)
@@ -294,6 +364,8 @@ async def login_page(next_path: str = '/'):
             async def try_login():
                 _set_field_error(identifier, id_err, '')
                 _set_field_error(pwd, pwd_err, '')
+                _stop_lockout_countdown()
+                _reset_error_banner_style()
                 form_error.set_visibility(False)
 
                 raw_id = (identifier.value or '').strip()
@@ -332,11 +404,22 @@ async def login_page(next_path: str = '/'):
                     ui.notify(f"Welcome back, {matched_user.get('name') or matched_user.get('username', 'User')}!", type='positive')
                     ui.navigate.to(next_path)
                 except AuthError as auth_err:
-                    form_error.text = str(auth_err)
-                    form_error.set_visibility(True)
+                    _reset_error_banner_style()
+                    retry_after = getattr(auth_err, 'retry_after', None)
+                    if retry_after and retry_after > 0:
+                        lockout_state['until'] = time.monotonic() + retry_after
+                        form_error.text = _format_lockout_message(retry_after)
+                        form_error.set_visibility(True)
+                        ui.run_javascript(_build_lockout_countdown_js(retry_after))
+                    else:
+                        lockout_state['until'] = 0.0
+                        form_error.text = str(auth_err)
+                        form_error.set_visibility(True)
                 except Exception as err:
                     clear_user_session()
                     logger.error(f"Sign in error: {err}")
+                    lockout_state['until'] = 0.0
+                    _reset_error_banner_style()
                     form_error.text = 'Invalid credentials. Please verify your identifier and password.'
                     form_error.set_visibility(True)
                 finally:

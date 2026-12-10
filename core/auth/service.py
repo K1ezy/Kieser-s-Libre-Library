@@ -35,6 +35,10 @@ def _get_db() -> Any:
 class AuthError(ValueError):
     """User-safe authentication or credential error raised across the auth seam."""
 
+    def __init__(self, message: str, *, retry_after: Optional[int] = None) -> None:
+        super().__init__(message)
+        self.retry_after = int(retry_after) if retry_after is not None else None
+
 
 @dataclass(frozen=True)
 class SignupForm:
@@ -61,7 +65,8 @@ async def sign_in(
     try:
         user = await db.users.authenticate_user(identifier, password, client_ip=client_ip)
     except ValueError as exc:
-        raise AuthError(str(exc)) from exc
+        retry_after = getattr(exc, "retry_after", None)
+        raise AuthError(str(exc), retry_after=retry_after) from exc
 
     token = create_access_token({"sub": user["id"], "role": user.get("role", "student")})
     grant = set_user_session(user, token)
@@ -117,7 +122,8 @@ async def register_student(form: SignupForm) -> Dict[str, Any]:
             year_level=form.year_level,
         )
     except ValueError as exc:
-        raise AuthError(str(exc)) from exc
+        retry_after = getattr(exc, "retry_after", None)
+        raise AuthError(str(exc), retry_after=retry_after) from exc
     if not created:
         raise AuthError("Registration failed. Please try again.")
     return created
@@ -128,7 +134,8 @@ async def change_password(user_id: str, old_password: str, new_password: str) ->
     try:
         validate_password(new_password)
     except ValueError as exc:
-        raise AuthError(str(exc)) from exc
+        retry_after = getattr(exc, "retry_after", None)
+        raise AuthError(str(exc), retry_after=retry_after) from exc
     ok, msg = await _get_db().users.change_user_password(user_id, old_password, new_password)
     if not ok:
         raise AuthError(msg)
