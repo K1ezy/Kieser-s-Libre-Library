@@ -158,6 +158,57 @@ def create_password_toggle(input_field):
         toggle_btn.on_click(toggle)
 
 
+def _render_auth_header(
+    title: str,
+    subtitle: str,
+    *,
+    eyebrow: str = 'Digital Library Portal',
+    compact: bool = False,
+) -> None:
+    """Render a centered, theme-aware Libre-Library brand lockup harmonized with the auth message."""
+    ui.element('div').classes('libre-auth-accent').props('aria-hidden="true"')
+
+    header_spacing = (
+        'w-full items-center text-center gap-1 sm:gap-2 pb-2.5 sm:pb-4 mb-1 sm:mb-2 border-b border-slate-100'
+        if compact
+        else 'w-full items-center text-center gap-2 sm:gap-2.5 pb-4 sm:pb-5 mb-2 sm:mb-3 border-b border-slate-100'
+    )
+    logo_size = (
+        'w-[84px] sm:w-[116px] h-auto object-contain shrink-0'
+        if compact
+        else 'w-[112px] sm:w-[138px] h-auto object-contain shrink-0'
+    )
+    eyebrow_cls = (
+        'hidden sm:inline-flex text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-600 '
+        'bg-indigo-50/90 border border-indigo-100 px-2.5 py-0.5 rounded-full'
+        if compact
+        else 'text-[11px] font-bold uppercase tracking-[0.14em] text-indigo-600 '
+        'bg-indigo-50/90 border border-indigo-100 px-2.5 py-0.5 rounded-full'
+    )
+    title_cls = (
+        'text-xl sm:text-[1.7rem] font-extrabold text-slate-900 tracking-tight leading-tight'
+        if compact
+        else 'text-2xl sm:text-[1.75rem] font-extrabold text-slate-900 tracking-tight leading-tight'
+    )
+    subtitle_cls = (
+        'text-xs sm:text-sm text-slate-600 leading-snug max-w-[44ch]'
+        if compact
+        else 'text-sm text-slate-600 leading-snug max-w-[38ch]'
+    )
+
+    with ui.column().classes(header_spacing):
+        ui.image('/static/Libre-Library_logo.svg').classes(f'{logo_size} libre-auth-logo-light').props(
+            'no-spinner alt="Libre-Library"'
+        )
+        ui.image('/static/Libre-Library_logo_white.svg').classes(f'{logo_size} libre-auth-logo-dark').props(
+            'no-spinner alt="Libre-Library"'
+        )
+        if eyebrow:
+            ui.label(eyebrow).classes(eyebrow_cls)
+        ui.label(title).classes(title_cls)
+        ui.label(subtitle).classes(subtitle_cls)
+
+
 async def login_page(next_path: str = '/'):
     next_path = safe_next_path(next_path)
     prefill_val = app.storage.user.pop('prefill_identifier', '')
@@ -166,13 +217,13 @@ async def login_page(next_path: str = '/'):
     assigned_id_display = app.storage.user.pop('just_registered_id', '')
 
     with ui.column().classes('w-full min-h-[100svh] items-center justify-start sm:justify-center bg-slate-50 p-3 pb-24 sm:p-8 libre-auth-page'):
-        with ui.card().classes('w-full max-w-[560px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-lg sm:shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
-            with ui.row().classes('w-full items-center gap-2 sm:gap-6 mb-1 sm:mb-6 flex-nowrap text-left'):
-                ui.image('/static/Libre-Library_icon.svg').classes('w-11 sm:hidden object-contain shrink-0').props('no-spinner alt=""')
-                ui.image('/static/Libre-Library_logo.svg').classes('hidden sm:block w-44 h-auto object-contain shrink-0').props('no-spinner alt=""')
-                with ui.column().classes('gap-0.5 min-w-0 flex-1 justify-center items-center sm:items-start'):
-                    ui.label('Welcome Back').classes('text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight')
-                    ui.label('Sign in with your Institutional ID (YY-NNNNN), Username, or Email').classes('text-sm text-slate-600 leading-snug')
+        with ui.card().classes('w-full max-w-[520px] p-5 sm:p-10 gap-2 sm:gap-4 shadow-lg sm:shadow-2xl border border-slate-200/90 bg-white rounded-3xl libre-auth-card'):
+            _render_auth_header(
+                'Welcome Back',
+                'Sign in with your Institutional ID (YY-NNNNN), username, or email to continue reading.',
+                eyebrow='Digital Library Portal',
+                compact=False,
+            )
 
             if just_registered:
                 with ui.column().classes('w-full p-4 mb-5 rounded-2xl bg-emerald-50/95 border border-emerald-200 shadow-sm gap-1.5').props('role="status" aria-live="polite"'):
@@ -307,13 +358,13 @@ async def signup_page(next_path: str = '/'):
     step_state = {'step': 1}
 
     with ui.column().classes('w-full min-h-[100svh] items-center justify-start sm:justify-center bg-slate-50 p-3 pb-24 sm:p-8 sm:py-12 libre-auth-page'):
-        with ui.card().classes('w-full max-w-[620px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-lg sm:shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
-            with ui.row().classes('w-full items-center gap-2 sm:gap-6 mb-1 sm:mb-5 flex-nowrap text-left'):
-                ui.image('/static/Libre-Library_icon.svg').classes('w-11 sm:hidden object-contain shrink-0').props('no-spinner alt=""')
-                ui.image('/static/Libre-Library_logo.svg').classes('hidden sm:block w-44 h-auto object-contain shrink-0').props('no-spinner alt=""')
-                with ui.column().classes('gap-0.5 min-w-0 flex-1 justify-center items-center sm:items-start'):
-                    ui.label('Create Student Account').classes('text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight')
-                    ui.label('Faculty and library staff accounts are provisioned by an administrator.').classes('text-sm text-slate-600 leading-snug')
+        with ui.card().classes('w-full max-w-[580px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-lg sm:shadow-2xl border border-slate-200/90 bg-white rounded-3xl libre-auth-card'):
+            _render_auth_header(
+                'Create Student Account',
+                'Set up your student library pass. Faculty and staff accounts are provisioned by an administrator.',
+                eyebrow='Digital Library Portal',
+                compact=True,
+            )
 
             # Step indicator (Miller's law / progressive disclosure: 2 clear chunks)
             with ui.row().classes('w-full items-center gap-2 sm:mb-5'):

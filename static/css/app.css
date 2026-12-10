@@ -1301,6 +1301,34 @@ img {
     contain: layout style;
 }
 
+.libre-auth-card {
+    position: relative;
+    overflow: hidden;
+}
+
+.libre-auth-accent {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #38b6ff 0%, #6366f1 55%, #4f46e5 100%);
+}
+
+.libre-auth-logo-dark {
+    display: none !important;
+}
+
+:root[data-theme="dark"] .libre-auth-logo-light,
+body.body--dark .libre-auth-logo-light {
+    display: none !important;
+}
+
+:root[data-theme="dark"] .libre-auth-logo-dark,
+body.body--dark .libre-auth-logo-dark {
+    display: block !important;
+}
+
 .libre-auth-page .q-field__native {
     font-size: 16px;
 }

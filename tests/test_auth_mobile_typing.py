@@ -123,6 +123,20 @@ class TestAuthMobileTyping(unittest.TestCase):
         self.assertIn('.libre-auth-page .q-field__native', css_src)
         self.assertIn('font-size: 16px;', css_src)
 
+    def test_auth_header_shows_full_logo_on_all_viewports_with_dark_swap(self):
+        auth_src = (REPO_ROOT / 'ui' / 'pages' / 'auth.py').read_text(encoding='utf-8')
+        css_src = (REPO_ROOT / 'static' / 'css' / 'app.css').read_text(encoding='utf-8')
+
+        self.assertIn('def _render_auth_header(', auth_src)
+        self.assertIn('/static/Libre-Library_logo.svg', auth_src)
+        self.assertIn('/static/Libre-Library_logo_white.svg', auth_src)
+        self.assertNotIn('/static/Libre-Library_icon.svg', auth_src)
+        self.assertNotIn('hidden sm:block', auth_src)
+
+        self.assertIn('.libre-auth-logo-light', css_src)
+        self.assertIn('.libre-auth-logo-dark', css_src)
+        self.assertIn('.libre-auth-accent', css_src)
+
 
 if __name__ == '__main__':
     unittest.main()
