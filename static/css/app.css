@@ -1294,6 +1294,15 @@ img {
 .libre-auth-page {
     padding-inline: max(0.75rem, var(--safe-area-left)) max(0.75rem, var(--safe-area-right));
     padding-block: max(0.75rem, var(--safe-area-top)) max(0.75rem, var(--safe-area-bottom));
+    overflow-anchor: none;
+}
+
+.libre-auth-page .q-card {
+    contain: layout style;
+}
+
+.libre-auth-page .q-field__native {
+    font-size: 16px;
 }
 
 @media (min-width: 640px) {

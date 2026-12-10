@@ -1,0 +1,74 @@
+# Production override for Oracle Cloud Always Free (2 OCPU ARM64 / 12 GB RAM / 200 GB Block Storage)
+# Usage:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+
+services:
+  mongodb:
+    command: ["mongod", "--wiredTigerCacheSizeGB", "1"]
+    mem_limit: 2g
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  libre-library:
+    # Close raw port 8080 on the public interface; all external traffic enters via Caddy TLS (80/443).
+    ports: !reset []
+    mem_limit: 8g
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      - MONGO_URI=mongodb://${MONGO_ROOT_USER:?Set MONGO_ROOT_USER in .env}:${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}@mongodb:27017/libre_library_db?authSource=admin
+      - PORT=8080
+      - RELOAD=false
+      - SESSION_HTTPS_ONLY=true
+      - FORWARDED_ALLOW_IPS=127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8
+      - CORS_ALLOWED_ORIGINS=https://${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in .env}
+      - GPU_LAYERS=0
+      - LOCAL_LLM_THREADS=${LOCAL_LLM_THREADS:-2}
+      - LOCAL_LLM_BATCH_THREADS=${LOCAL_LLM_BATCH_THREADS:-2}
+      - AUTO_INDEX_ON_STARTUP=${AUTO_INDEX_ON_STARTUP:-false}
+      - AI_WARMUP_ON_STARTUP=${AI_WARMUP_ON_STARTUP:-false}
+      - AI_PROVIDER=${AI_PROVIDER:-local}
+      - OPENAI_API_BASE=${OPENAI_API_BASE:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-}
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: libre-library-caddy
+    restart: unless-stopped
+    depends_on:
+      libre-library:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      - SITE_ADDRESS=${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

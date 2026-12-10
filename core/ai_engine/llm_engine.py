@@ -25,6 +25,14 @@ from core.config import (
 logger = logging.getLogger(__name__)
 
 
+def compute_llm_threads(cpu_count: int, requested: int) -> int:
+    """Resolve safe CPU thread count for llama.cpp without halving 2-core VMs."""
+    cores = max(1, int(cpu_count or 1))
+    req = max(1, int(requested or 1))
+    available = cores if cores <= 2 else max(1, cores - 2)
+    return min(req, available)
+
+
 class TarsEngine:
     """Singleton LLM engine supporting local GGUF (llama-cpp-python) and OpenAI endpoints."""
 
@@ -109,9 +117,8 @@ class TarsEngine:
 
         import os
         cpu_ct = os.cpu_count() or 6
-        available_threads = max(1, cpu_ct - 2)
-        gen_threads = min(max(1, settings.LOCAL_LLM_THREADS), available_threads)
-        batch_threads = min(max(1, settings.LOCAL_LLM_BATCH_THREADS), available_threads)
+        gen_threads = compute_llm_threads(cpu_ct, settings.LOCAL_LLM_THREADS)
+        batch_threads = compute_llm_threads(cpu_ct, settings.LOCAL_LLM_BATCH_THREADS)
 
         try:
             self.llm = Llama(

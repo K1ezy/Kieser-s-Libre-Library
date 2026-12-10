@@ -1,0 +1,128 @@
+"""Regression tests for handheld/mobile keyboard smoothness and zero-storm typing on /login and /signup."""
+
+from pathlib import Path
+import unittest
+
+from ui.pages.auth import (
+    _auto_format_institutional_id,
+    _password_strength,
+    _set_field_error,
+)
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class _TrackingProps(dict):
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def __call__(self, add=None, *, remove=None):
+        self.calls.append((add, remove))
+
+
+class _FakeField:
+    def __init__(self):
+        self._props = {}
+        self.props = _TrackingProps()
+
+    def sync_error_prop(self):
+        self._props['error'] = self.props.get('error', False)
+
+
+class _FakeErrorLabel:
+    def __init__(self):
+        self.text = ''
+        self.visible = False
+        self.visibility_calls = []
+
+    def set_visibility(self, visible: bool):
+        self.visible = bool(visible)
+        self.visibility_calls.append(self.visible)
+
+
+class TestAuthMobileTyping(unittest.TestCase):
+    def test_set_field_error_is_strictly_idempotent(self):
+        field = _FakeField()
+        lbl = _FakeErrorLabel()
+
+        # Clearing an already-clear field must produce ZERO DOM/WebSocket mutations
+        _set_field_error(field, lbl, '')
+        self.assertEqual(field.props.calls, [])
+        self.assertEqual(lbl.visibility_calls, [])
+
+        # Setting an error mutates once
+        _set_field_error(field, lbl, 'Required')
+        field.sync_error_prop()
+        self.assertEqual(lbl.text, 'Required')
+        self.assertTrue(lbl.visible)
+        self.assertEqual(len(field.props.calls), 1)
+        self.assertEqual(len(lbl.visibility_calls), 1)
+
+        # Setting the exact same error again is a no-op
+        _set_field_error(field, lbl, 'Required')
+        self.assertEqual(len(field.props.calls), 1)
+        self.assertEqual(len(lbl.visibility_calls), 1)
+
+        # Clearing an active error mutates once
+        _set_field_error(field, lbl, '')
+        field.sync_error_prop()
+        self.assertEqual(lbl.text, '')
+        self.assertFalse(lbl.visible)
+        self.assertEqual(len(field.props.calls), 2)
+        self.assertEqual(len(lbl.visibility_calls), 2)
+
+        # Clearing again is a no-op
+        _set_field_error(field, lbl, '')
+        self.assertEqual(len(field.props.calls), 2)
+        self.assertEqual(len(lbl.visibility_calls), 2)
+
+    def test_auto_format_institutional_id(self):
+        self.assertEqual(_auto_format_institutional_id('2300125'), '23-00125')
+        self.assertEqual(_auto_format_institutional_id('23-00125'), '23-00125')
+        self.assertEqual(_auto_format_institutional_id('23'), '23')
+        self.assertEqual(_auto_format_institutional_id('kieser'), 'kieser')
+
+    def test_password_strength_tiers(self):
+        label_empty, _, prog_empty = _password_strength('')
+        self.assertEqual(prog_empty, 0.0)
+        self.assertIn('8', label_empty)
+
+        label_short, _, _ = _password_strength('abc')
+        self.assertIn('Too short', label_short)
+
+        label_long, _, _ = _password_strength('a' * 80)
+        self.assertIn('Too long', label_long)
+
+        label_common, _, _ = _password_strength('password')
+        self.assertIn('Too common', label_common)
+
+        label_strong, _, prog_strong = _password_strength('Libre-Campus!2026')
+        self.assertEqual(label_strong, 'Strong passphrase')
+        self.assertEqual(prog_strong, 1.0)
+
+    def test_auth_page_avoids_keystroke_storms_and_dvh_thrashing(self):
+        auth_src = (REPO_ROOT / 'ui' / 'pages' / 'auth.py').read_text(encoding='utf-8')
+        css_src = (REPO_ROOT / 'static' / 'css' / 'app.css').read_text(encoding='utf-8')
+
+        # Debounce and 16px inner input font size prevent mobile zoom and keystroke WS storms
+        self.assertIn('debounce="200"', auth_src)
+        self.assertIn('input-class="text-base"', auth_src)
+
+        # No server-side per-keystroke on_value_change callbacks fighting mobile IME/Gboard
+        self.assertNotIn('institutional_id_input.on_value_change', auth_src)
+        self.assertNotIn('pwd.on_value_change', auth_src)
+        self.assertNotIn('identifier.on_value_change', auth_src)
+
+        # Stable viewport height + top-aligned mobile flow prevent keyboard jump
+        self.assertNotIn('min-h-[100dvh]', auth_src)
+        self.assertIn('min-h-[100svh]', auth_src)
+        self.assertIn('justify-start sm:justify-center', auth_src)
+
+        # Explicit 16px native input lock in CSS
+        self.assertIn('.libre-auth-page .q-field__native', css_src)
+        self.assertIn('font-size: 16px;', css_src)
+
+
+if __name__ == '__main__':
+    unittest.main()

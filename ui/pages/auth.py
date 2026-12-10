@@ -67,15 +67,72 @@ def _password_strength(pwd: str) -> tuple[str, str, float]:
 
 
 def _set_field_error(field, error_label, message: str = "") -> None:
-    field.props['error'] = bool(message)
-    if message:
-        field.props('aria-invalid=true')
-        error_label.text = message
-        error_label.set_visibility(True)
-    else:
+    has_error = bool(message)
+    current_error = bool(field._props.get('error'))
+    if not has_error:
+        if not current_error and not error_label.visible and not (error_label.text or ''):
+            return
+        field.props['error'] = False
         field.props(remove='aria-invalid')
         error_label.text = ''
         error_label.set_visibility(False)
+        return
+    if current_error and error_label.text == message and error_label.visible:
+        return
+    field.props['error'] = True
+    field.props('aria-invalid=true')
+    error_label.text = message
+    error_label.set_visibility(True)
+
+
+def _bind_enter_submit(field, handler) -> None:
+    """Flush Quasar QInput debounce synchronously before invoking Enter submit handler."""
+    field.on(
+        'keydown.enter',
+        handler,
+        js_handler='(e) => { if (e && e.target) e.target.dispatchEvent(new Event("change", { bubbles: true })); setTimeout(() => emit(), 0); }',
+    )
+
+
+def _build_password_strength_js(element_id: int) -> str:
+    """Bind a pure client-side native DOM input listener (0 WebSocket traffic) for live password strength."""
+    common_json = json.dumps(sorted(COMMON_PASSWORDS))
+    return (
+        f"(() => {{"
+        f" const wrap = document.getElementById('c{element_id}');"
+        f" const inp = wrap ? (wrap.tagName === 'INPUT' ? wrap : wrap.querySelector('input')) : null;"
+        f" const bar = document.getElementById('su-pwd-bar');"
+        f" const hint = document.getElementById('su-pwd-hint');"
+        f" if (!inp || !bar || !hint || inp.dataset.librePwdBound) return;"
+        f" inp.dataset.librePwdBound = '1';"
+        f" const common = new Set({common_json});"
+        f" const enc = new TextEncoder();"
+        f" const update = () => {{"
+        f"   const val = inp.value || '';"
+        f"   const byteLen = enc.encode(val).length;"
+        f"   let label = 'Enter at least {MIN_PASSWORD_LENGTH} characters';"
+        f"   let textColor = '#475569'; let barColor = '#4f46e5'; let pct = 0;"
+        f"   if (!val) {{ pct = 0; }}"
+        f"   else if (byteLen > {MAX_PASSWORD_BYTES}) {{ label = 'Too long (' + byteLen + '/{MAX_PASSWORD_BYTES} bytes max)'; textColor = '#dc2626'; barColor = '#dc2626'; pct = 100; }}"
+        f"   else if (val.length < {MIN_PASSWORD_LENGTH}) {{ label = 'Too short (' + val.length + '/{MIN_PASSWORD_LENGTH} characters)'; textColor = '#b45309'; barColor = '#d97706'; pct = Math.round((val.length / {MIN_PASSWORD_LENGTH}) * 40); }}"
+        f"   else if (common.has(val.toLowerCase())) {{ label = 'Too common — choose a more unique passphrase'; textColor = '#dc2626'; barColor = '#dc2626'; pct = 25; }}"
+        f"   else {{"
+        f"     let score = 1;"
+        f"     if (val.length >= 12) score += 1;"
+        f"     if (/[0-9]/.test(val) && /[A-Za-z]/.test(val)) score += 1;"
+        f"     if (/[^A-Za-z0-9]/.test(val) || (/[A-Z]/.test(val) && /[a-z]/.test(val))) score += 1;"
+        f"     if (score >= 4) {{ label = 'Strong passphrase'; textColor = '#047857'; barColor = '#10b981'; pct = 100; }}"
+        f"     else if (score === 3) {{ label = 'Good password'; textColor = '#4338ca'; barColor = '#4f46e5'; pct = 75; }}"
+        f"     else {{ label = 'Acceptable — adding length or variety makes it stronger'; textColor = '#b45309'; barColor = '#d97706'; pct = 55; }}"
+        f"   }}"
+        f"   bar.style.width = pct + '%';"
+        f"   bar.style.backgroundColor = barColor;"
+        f"   hint.textContent = label;"
+        f"   hint.style.color = textColor;"
+        f" }};"
+        f" inp.addEventListener('input', update, {{ passive: true }});"
+        f"}})()"
+    )
 
 
 def create_password_toggle(input_field):
@@ -108,8 +165,8 @@ async def login_page(next_path: str = '/'):
     registered_role = app.storage.user.pop('signup_role', '')
     assigned_id_display = app.storage.user.pop('just_registered_id', '')
 
-    with ui.column().classes('w-full min-h-[100dvh] items-center justify-center bg-slate-50 p-3 sm:p-8 libre-auth-page'):
-        with ui.card().classes('w-full max-w-[560px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
+    with ui.column().classes('w-full min-h-[100svh] items-center justify-start sm:justify-center bg-slate-50 p-3 pb-24 sm:p-8 libre-auth-page'):
+        with ui.card().classes('w-full max-w-[560px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-lg sm:shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
             with ui.row().classes('w-full items-center gap-2 sm:gap-6 mb-1 sm:mb-6 flex-nowrap text-left'):
                 ui.image('/static/Libre-Library_icon.svg').classes('w-11 sm:hidden object-contain shrink-0').props('no-spinner alt=""')
                 ui.image('/static/Libre-Library_logo.svg').classes('hidden sm:block w-44 h-auto object-contain shrink-0').props('no-spinner alt=""')
@@ -140,35 +197,43 @@ async def login_page(next_path: str = '/'):
                 placeholder='e.g. 23-00125, username, or email@nemsu.edu.ph',
                 value=prefill_val,
             ).classes(INPUT_CLASSES).props(
-                'rounded outlined stack-label dense autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="login-id-err"'
+                'rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="next" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="login-id-err"'
             )
             with identifier.add_slot('prepend'):
                 ui.icon('badge').classes('text-indigo-600')
             id_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2 px-1').props('id="login-id-err" role="alert"')
             id_err.set_visibility(False)
 
-            def _on_identifier_change(e):
-                formatted = _auto_format_institutional_id(e.value or '')
-                if formatted != (e.value or ''):
+            def _on_identifier_blur():
+                raw = identifier.value or ''
+                formatted = _auto_format_institutional_id(raw)
+                if formatted != raw:
                     identifier.value = formatted
                 _set_field_error(identifier, id_err, '')
-                form_error.set_visibility(False)
+                if form_error.visible:
+                    form_error.set_visibility(False)
 
-            identifier.on_value_change(_on_identifier_change)
+            identifier.on('blur', _on_identifier_blur)
 
             pwd = ui.input(
                 label='Password',
                 placeholder='Enter your password',
                 password=True,
-            ).classes('w-full mb-1').props(
-                'rounded outlined stack-label dense autocomplete="current-password" aria-describedby="login-pwd-err"'
+            ).classes('w-full mb-1 text-base').props(
+                'rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="go" autocomplete="current-password" aria-describedby="login-pwd-err"'
             )
             with pwd.add_slot('prepend'):
                 ui.icon('lock').classes('text-indigo-600')
             create_password_toggle(pwd)
             pwd_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2 px-1').props('id="login-pwd-err" role="alert"')
             pwd_err.set_visibility(False)
-            pwd.on_value_change(lambda _e: (_set_field_error(pwd, pwd_err, ''), form_error.set_visibility(False)))
+
+            def _on_login_pwd_blur():
+                _set_field_error(pwd, pwd_err, '')
+                if form_error.visible:
+                    form_error.set_visibility(False)
+
+            pwd.on('blur', _on_login_pwd_blur)
 
             if prefill_val:
                 ui.timer(0.1, lambda: pwd.run_method('focus'), once=True)
@@ -227,8 +292,8 @@ async def login_page(next_path: str = '/'):
                     if login_btn:
                         login_btn.props(remove='loading')
 
-            identifier.on('keydown.enter', try_login)
-            pwd.on('keydown.enter', try_login)
+            _bind_enter_submit(identifier, try_login)
+            _bind_enter_submit(pwd, try_login)
 
             login_btn = ui.button('Sign In', on_click=try_login).classes(BTN_STYLE)
 
@@ -241,8 +306,8 @@ async def signup_page(next_path: str = '/'):
     next_path = safe_next_path(next_path)
     step_state = {'step': 1}
 
-    with ui.column().classes('w-full min-h-[100dvh] items-center justify-center bg-slate-50 p-3 sm:p-8 py-3 sm:py-12 libre-auth-page'):
-        with ui.card().classes('w-full max-w-[620px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
+    with ui.column().classes('w-full min-h-[100svh] items-center justify-start sm:justify-center bg-slate-50 p-3 pb-24 sm:p-8 sm:py-12 libre-auth-page'):
+        with ui.card().classes('w-full max-w-[620px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-lg sm:shadow-2xl border border-slate-200/90 bg-white rounded-3xl'):
             with ui.row().classes('w-full items-center gap-2 sm:gap-6 mb-1 sm:mb-5 flex-nowrap text-left'):
                 ui.image('/static/Libre-Library_icon.svg').classes('w-11 sm:hidden object-contain shrink-0').props('no-spinner alt=""')
                 ui.image('/static/Libre-Library_logo.svg').classes('hidden sm:block w-44 h-auto object-contain shrink-0').props('no-spinner alt=""')
@@ -261,17 +326,18 @@ async def signup_page(next_path: str = '/'):
             # --- STEP 1: Account Details ---
             step1_box = ui.column().classes('w-full gap-1')
             with step1_box:
-                fullname = ui.input(label='Full Legal Name *', placeholder='e.g. Maria Clara Santos').classes(INPUT_CLASSES).props('rounded outlined stack-label dense autocomplete="name" aria-describedby="su-name-err"')
+                fullname = ui.input(label='Full Legal Name *', placeholder='e.g. Maria Clara Santos').classes(INPUT_CLASSES).props('rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="next" autocomplete="name" aria-describedby="su-name-err"')
                 with fullname.add_slot('prepend'):
                     ui.icon('person').classes('text-indigo-600')
                 name_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2 px-1').props('id="su-name-err" role="alert"')
                 name_err.set_visibility(False)
+                fullname.on('blur', lambda: _set_field_error(fullname, name_err, ''))
 
                 institutional_id_input = ui.input(
                     label='Registered Institutional ID *',
                     placeholder='e.g. 23-00125',
                 ).classes('w-full text-base').props(
-                    'rounded outlined stack-label dense inputmode="numeric" autocomplete="off" aria-describedby="su-id-err"'
+                    'rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="next" inputmode="numeric" autocomplete="off" aria-describedby="su-id-err"'
                 )
                 with institutional_id_input.add_slot('prepend'):
                     ui.icon('badge').classes('text-indigo-600')
@@ -279,51 +345,49 @@ async def signup_page(next_path: str = '/'):
                 id_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2 px-1').props('id="su-id-err" role="alert"')
                 id_err.set_visibility(False)
 
-                def _on_signup_id_change(e):
-                    formatted = _auto_format_institutional_id(e.value or '')
-                    if formatted != (e.value or ''):
+                def _on_signup_id_blur():
+                    raw = institutional_id_input.value or ''
+                    formatted = _auto_format_institutional_id(raw)
+                    if formatted != raw:
                         institutional_id_input.value = formatted
                     _set_field_error(institutional_id_input, id_err, '')
 
-                institutional_id_input.on_value_change(_on_signup_id_change)
+                institutional_id_input.on('blur', _on_signup_id_blur)
 
-                username = ui.input(label='Username *', placeholder='At least 3 characters (no hyphens)').classes(INPUT_CLASSES).props('rounded outlined stack-label dense autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="su-user-err"')
+                username = ui.input(label='Username *', placeholder='At least 3 characters (no hyphens)').classes(INPUT_CLASSES).props('rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="next" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="su-user-err"')
                 with username.add_slot('prepend'):
                     ui.icon('person_outline').classes('text-indigo-600')
                 user_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2 px-1').props('id="su-user-err" role="alert"')
                 user_err.set_visibility(False)
+                username.on('blur', lambda: _set_field_error(username, user_err, ''))
 
-                email = ui.input(label='Institutional Email Address *', placeholder='you@nemsu.edu.ph').classes(INPUT_CLASSES).props('rounded outlined stack-label dense autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="su-email-err"')
+                email = ui.input(label='Institutional Email Address *', placeholder='you@nemsu.edu.ph').classes(INPUT_CLASSES).props('rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="next" autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="su-email-err"')
                 with email.add_slot('prepend'):
                     ui.icon('alternate_email').classes('text-indigo-600')
                 email_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2 px-1').props('id="su-email-err" role="alert"')
                 email_err.set_visibility(False)
+                email.on('blur', lambda: _set_field_error(email, email_err, ''))
 
-                pwd = ui.input(label='Password (min 8 characters) *', placeholder='Use a memorable passphrase (8–72 bytes)', password=True).classes('w-full mb-1 text-base').props('rounded outlined stack-label dense autocomplete="new-password" aria-describedby="su-pwd-err"')
+                pwd = ui.input(label='Password (min 8 characters) *', placeholder='Use a memorable passphrase (8–72 bytes)', password=True).classes('w-full mb-1 text-base').props('rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="next" autocomplete="new-password" aria-describedby="su-pwd-err"')
                 with pwd.add_slot('prepend'):
                     ui.icon('lock_outline').classes('text-indigo-600')
                 create_password_toggle(pwd)
-                strength_bar = ui.linear_progress(value=0.0, show_value=False).classes('w-full h-1.5 rounded-full').props('color=indigo')
-                strength_hint = ui.label('At least 8 characters, max 72 bytes, not a common password.').classes('text-xs text-slate-600 mb-1 px-1')
+                with ui.element('div').classes('w-full h-1.5 rounded-full bg-slate-200 overflow-hidden'):
+                    ui.element('div').props('id="su-pwd-bar"').classes('h-full rounded-full transition-all duration-150').style('width: 0%; background-color: #4f46e5;')
+                ui.label('At least 8 characters, max 72 bytes, not a common password.').props('id="su-pwd-hint"').classes('text-xs font-medium text-slate-600 mb-1 px-1')
                 pwd_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2 px-1').props('id="su-pwd-err" role="alert"')
                 pwd_err.set_visibility(False)
 
-                def _on_pwd_change(e):
-                    val = e.value or ''
-                    label, color_cls, prog = _password_strength(val)
-                    strength_bar.value = prog
-                    strength_hint.text = label
-                    strength_hint.classes(replace=f'text-xs font-medium mb-1 px-1 {color_cls}')
-                    _set_field_error(pwd, pwd_err, '')
+                ui.timer(0.05, lambda: ui.run_javascript(_build_password_strength_js(pwd.id)), once=True)
+                pwd.on('blur', lambda: _set_field_error(pwd, pwd_err, ''))
 
-                pwd.on_value_change(_on_pwd_change)
-
-                confirm_pwd = ui.input(label='Confirm Password *', placeholder='Re-enter your password', password=True).classes(INPUT_CLASSES).props('rounded outlined stack-label dense autocomplete="new-password" aria-describedby="su-confirm-err"')
+                confirm_pwd = ui.input(label='Confirm Password *', placeholder='Re-enter your password', password=True).classes(INPUT_CLASSES).props('rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="done" autocomplete="new-password" aria-describedby="su-confirm-err"')
                 with confirm_pwd.add_slot('prepend'):
                     ui.icon('lock_reset').classes('text-indigo-600')
                 create_password_toggle(confirm_pwd)
                 confirm_err = ui.label('').classes('text-xs font-semibold text-red-600 mb-2 px-1').props('id="su-confirm-err" role="alert"')
                 confirm_err.set_visibility(False)
+                confirm_pwd.on('blur', lambda: _set_field_error(confirm_pwd, confirm_err, ''))
 
             # --- STEP 2: Program Details ---
             step2_box = ui.column().classes('w-full gap-3')
@@ -459,7 +523,7 @@ async def signup_page(next_path: str = '/'):
                     if signup_btn:
                         signup_btn.props(remove='loading')
 
-            confirm_pwd.on('keydown.enter', go_to_step2)
+            _bind_enter_submit(confirm_pwd, go_to_step2)
             next_btn = ui.button('Continue to Program Details', icon='arrow_forward', on_click=go_to_step2).classes(BTN_STYLE)
 
             with ui.row().classes('w-full gap-3') as step2_actions:

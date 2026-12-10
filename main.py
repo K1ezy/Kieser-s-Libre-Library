@@ -425,7 +425,7 @@ def _ensure_port_available(port: int = 8080):
             raise SystemExit(f"Port {port} is already in use. The running Libre-Library server was left untouched.")
 
 if __name__ in {"__main__", "__mp_main__"}:
-    _ensure_port_available(8080)
+    _ensure_port_available(settings.PORT)
     try:
         from nicegui import core as _nicegui_core
         _eio = getattr(getattr(_nicegui_core, 'sio', None), 'eio', None)
@@ -438,14 +438,18 @@ if __name__ in {"__main__", "__mp_main__"}:
         title="Libre Library",
         favicon=STATIC_DIR / 'Libre-Library_icon.svg',
         host="0.0.0.0",
-        port=8080,
+        port=settings.PORT,
         storage_secret=settings.SECRET_KEY,
-        session_middleware_kwargs={"max_age": None},
+        session_middleware_kwargs={
+            "max_age": None,
+            "https_only": settings.SESSION_HTTPS_ONLY,
+            "same_site": "lax",
+        },
         dark=False,
         reload=settings.RELOAD,
         binding_refresh_interval=0.5,
         reconnect_timeout=300.0,
         proxy_headers=True,
-        forwarded_allow_ips="127.0.0.1,::1",
+        forwarded_allow_ips=settings.FORWARDED_ALLOW_IPS,
         uvicorn_reload_excludes=["data/*", "data/**", "data\\*", "data\\**", "chroma_db/*", "chroma_db/**", "chroma_db\\*", "chroma_db\\**", "*.log", "*.sqlite3*", "*all-MiniLM-L6-v2*"]
     )

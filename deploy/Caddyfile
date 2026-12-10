@@ -1,0 +1,25 @@
+# Automatic Let's Encrypt HTTPS reverse proxy for Libre-Library (Oracle Cloud Always Free)
+# Set SITE_ADDRESS in .env (e.g., librelibrary.duckdns.org or <OCI_PUBLIC_IP>.sslip.io).
+
+{$SITE_ADDRESS::80} {
+	# Edge compression (HTTP/2 + HTTP/3 QUIC are enabled automatically by Caddy)
+	encode zstd gzip
+
+	# Match Libre-Library's 100 MB book ingestion cap + multipart overhead
+	request_body {
+		max_size 105MB
+	}
+
+	# Edge security headers (app-level SecurityHeadersMiddleware also sets HSTS, nosniff, SAMEORIGIN, CSP)
+	header {
+		-Server
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+	}
+
+	# Reverse proxy HTTP + NiceGUI WebSockets (/_nicegui_ws/) + streaming TARS responses
+	reverse_proxy libre-library:8080 {
+		flush_interval -1
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Real-IP {remote_host}
+	}
+}

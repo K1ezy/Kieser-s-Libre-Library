@@ -276,7 +276,8 @@ graph TD
 | **Web UI & API** | [NiceGUI 3.4+](https://nicegui.io/) (FastAPI + Uvicorn + Vue 3 + Quasar) · Tailwind CSS · Light/Dark Theme · PWA Service Worker |
 | **Primary Database** | [MongoDB 7.0](https://www.mongodb.com/) via `motor` / `pymongo` · Pydantic v2 (`pydantic-settings`) |
 | **Telemetry Store** | SQLite3 (WAL mode, append-only triggers, rolling backups) + MongoDB `user_activity_history` mirror |
-| **AI, RAG & OCR** | `llama-cpp-python` (Qwen 2.5 3B / Gemma 4 E4B GGUF) · ChromaDB · `sentence-transformers` · `rank-bm25` · `rapidocr-onnxruntime` |
+| **Main Local AI** | **Qwen 2.5 3B** (`llama-cpp-python` GGUF) & **Gemma 4 E4B** (`llama.cpp` CUDA/GGUF server via `scripts/start_gemma4.ps1`) |
+| **RAG & Offline OCR** | ChromaDB · `sentence-transformers` (`all-MiniLM-L6-v2` ONNX INT8) · `rank-bm25` · CrossEncoder · `rapidocr-onnxruntime` |
 | **Document Engines** | PyMuPDF (`fitz`) · Bundled PDF.js 3.11 · Bundled EPUB.js + JSZip · `pypdf` · `python-docx` · `python-pptx` · `EbookLib` |
 | **Auth & Media** | Stdlib HMAC-SHA256 JWT · `bcrypt` · `cryptography` · Pillow · Lazy Cropper.js · `qrcode` · Bundled `html5-qrcode` |
 | **Deployment & QA** | Docker & Docker Compose · GitHub Actions · `unittest` · Playwright · `ruff` · `pyright` · `pip-audit` |

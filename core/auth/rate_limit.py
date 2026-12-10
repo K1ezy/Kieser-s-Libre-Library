@@ -2,6 +2,7 @@
 
 from collections import deque
 from datetime import datetime, timezone
+import ipaddress
 import math
 import time
 from typing import Any, Deque, Dict, List, Optional
@@ -170,21 +171,66 @@ class SlidingWindowLimiter:
         self._buckets.clear()
 
 
-def extract_client_ip(request: Any) -> str:
+def _is_trusted_proxy(ip_str: str, allow_spec: str) -> bool:
+    """Return True if ip_str matches an exact IP, CIDR range, or '*' in allow_spec."""
+    clean_ip = (ip_str or "").strip()
+    if not clean_ip:
+        return False
+    tokens = [tok.strip() for tok in (allow_spec or "").split(",") if tok.strip()]
+    if "*" in tokens:
+        return True
+    if clean_ip == "localhost":
+        return any(t in ("127.0.0.1", "::1", "localhost") for t in tokens)
+    try:
+        addr = ipaddress.ip_address(clean_ip)
+    except ValueError:
+        return clean_ip in tokens
+    for tok in tokens:
+        if tok == "localhost" and clean_ip in ("127.0.0.1", "::1"):
+            return True
+        try:
+            if "/" in tok:
+                if addr in ipaddress.ip_network(tok, strict=False):
+                    return True
+            elif addr == ipaddress.ip_address(tok):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def _default_trusted_proxies() -> str:
+    try:
+        from core.config import settings
+        return getattr(settings, "FORWARDED_ALLOW_IPS", "127.0.0.1,::1") or "127.0.0.1,::1"
+    except Exception:
+        return "127.0.0.1,::1"
+
+
+def extract_client_ip(request: Any, *, trusted_proxies: Optional[str] = None) -> str:
     """Extract client IP from a Starlette/FastAPI request.
 
-    Only honors X-Forwarded-For when the direct peer is a local/loopback reverse proxy
-    to prevent trivial header spoofing against IP-based brute-force throttling.
+    Only honors X-Forwarded-For when the direct peer matches FORWARDED_ALLOW_IPS,
+    and walks hops right-to-left to return the first untrusted client IP so a
+    caller cannot spoof leftmost X-Forwarded-For entries to bypass rate limits.
     """
     if request is None:
         return ""
     try:
         client = getattr(request, "client", None)
         peer_ip = str(getattr(client, "host", "") or "").strip()
-        if peer_ip in ("127.0.0.1", "::1", "localhost"):
+        allow_spec = trusted_proxies if trusted_proxies is not None else _default_trusted_proxies()
+        if _is_trusted_proxy(peer_ip, allow_spec):
             forwarded = request.headers.get("x-forwarded-for") if hasattr(request, "headers") else None
             if forwarded:
-                return str(forwarded).split(",")[0].strip()
+                hops = [h.strip() for h in str(forwarded).split(",") if h.strip()]
+                if hops:
+                    if allow_spec.strip() == "*":
+                        return hops[-1]
+                    for hop in reversed(hops):
+                        if not _is_trusted_proxy(hop, allow_spec):
+                            return hop
+                    return hops[0]
         if peer_ip:
             return peer_ip
     except Exception:

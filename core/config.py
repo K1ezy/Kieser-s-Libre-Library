@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     UI_THEME_COLOR: str = "#4f46e5"
+    PORT: int = 8080
+    FORWARDED_ALLOW_IPS: str = "127.0.0.1,::1"
+    SESSION_HTTPS_ONLY: bool = False
     DEBUG: bool = False
     RELOAD: bool = False
     AUTO_INDEX_ON_STARTUP: bool = False
