@@ -22,9 +22,9 @@
 | Group Member | Primary Defense Role | Presentation Slides | System Demonstration Responsibility |
 | :--- | :--- | :---: | :--- |
 | **Kenneth Pañares** | Frontend Experience & HCI Lead | **Slides 01, 02, 03** | Demonstrates Doorway QR Attendance & FM-LIBS-009 Logbook Export |
-| **Josepito Quezada** | QA & Database Systems Lead | **Slides 04, 05, 06** | Demonstrates 74/74 Test Verification & Faculty Requisition FM-LIBS-002 |
-| **Emmanuel Amista** | Systems Architecture & Backend Lead | **Slides 07, 08, 09** | Demonstrates Multi-Format Reader, RA 8293 Read-Only DRM & Accreditation AI |
-| **Kieser Loren** | AI Engineering & Vector Pipeline Lead | **Slide 10** | Demonstrates TARS Socratic AI, Ingestion & 3D Flashcards |
+| **Josepito Quezada** | QA & Database Systems Lead | **Slides 04, 05, 06** | Demonstrates 376/376 Test Verification & Book Requests / FM-LIBS-002 |
+| **Emmanuel Amista** | Systems Architecture & Backend Lead | **Slides 07, 08, 09** | Demonstrates Offline Multi-Format Reader, Solid-3D Physical ID & Accreditation AI |
+| **Kieser Loren** | AI Engineering & Vector Pipeline Lead | **Slide 10** | Demonstrates TARS Local AI (Qwen 2.5 / Gemma 4), Offline OCR Summarizer & Topic-First Study Planner |
 
 ---
 
@@ -131,12 +131,12 @@ To design, develop, implement, and evaluate **Libre-Library**, an intelligent, s
 
 ```mermaid
 graph TD
-    GO["General Objective: Libre-Library Platform"] --> SO1["1. Multi-Format Ingestion (PDF, EPUB, DOCX, PPTX, TXT)"]
-    GO --> SO2["2. On-Premise Socratic AI (Local Llama 3.2 3B RAG + Citations)"]
-    GO --> SO3["3. High-Speed QR Attendance (< 0.2s Camera Scan + FM-LIBS-009)"]
-    GO --> SO4["4. Faculty Requisitions (FM-LIBS-002 Stepper & Budget Tracking)"]
-    GO --> SO5["5. Accreditation Analytics (Heatmaps & AI CHED/AACCUP Narratives)"]
-    GO --> SO6["6. Institutional Compliance (RA 8293 Read-Only DRM & 74/74 Tests)"]
+    GO["General Objective: Libre-Library Platform"] --> SO1["1. Offline Multi-Format Archive (Bundled PDF.js/EPUB.js + DOCX/PPTX/TXT)"]
+    GO --> SO2["2. On-Premise Local AI (Qwen 2.5 3B / Gemma 4 E4B RAG + RapidOCR + Study Planner)"]
+    GO --> SO3["3. High-Speed QR Attendance (< 0.2s Offline Scanner + FM-LIBS-009)"]
+    GO --> SO4["4. Book Requests & Faculty Requisitions (FM-LIBS-002 Stepper & Budget Tracking)"]
+    GO --> SO5["5. Accreditation Analytics & Solid-3D Physical ID Inspector (5-Layer Shield)"]
+    GO --> SO6["6. Institutional Compliance (RA 10173 / RA 8293 & 376/376 Automated Tests + CI)"]
 ```
 
 ---
@@ -145,12 +145,12 @@ graph TD
 > *"Thank you, Kenneth. Respected panel, to systematically address these issues, we formulated one general objective and six specific, measurable deliverables.  
 > Our general objective is to design, implement, and evaluate Libre-Library as an offline-capable, self-hosted academic workstation for NEMSU Tandag Campus.  
 > Specifically, we set six deliverables:  
-> First, build an automated ingestion engine supporting PDF, EPUB, Word, PowerPoint, and Text files with persistent reading progress.  
-> Second, integrate an offline Socratic AI companion using local Llama 3.2 3B with vector-backed page citations.  
-> Third, engineer a contactless QR attendance scanner achieving sub-second entrance throughput with ISO-aligned FM-LIBS-009 exports.  
-> Fourth, create a faculty curriculum book requisition portal featuring FM-LIBS-002 budget tracking and a 5-stage procurement stepper.  
-> Fifth, generate real-time accreditation analytics and automated CHED report narratives.  
-> And sixth, guarantee institutional security through RA 8293 copyright read-only DRM and 74 passing automated test suites."*
+> First, build an automated ingestion engine and 100% offline bundled reader supporting PDF, EPUB, Word, PowerPoint, and Text files with persistent reading progress.  
+> Second, integrate an offline AI research and study suite powered by local Qwen 2.5 3B and Gemma 4 E4B with hybrid RAG page citations, offline RapidOCR summarization, and a topic-first Study Planner with offline Multiple Choice Q&A and 3D flashcards.  
+> Third, engineer a contactless offline QR attendance scanner achieving sub-second entrance throughput with ISO-aligned FM-LIBS-009 exports and RA 10173 staff-only privacy gating.  
+> Fourth, create a unified Student Book Requests and Faculty Curriculum Requisition portal featuring peer upvoting, FM-LIBS-002 budget tracking, and a 5-stage procurement stepper.  
+> Fifth, generate real-time accreditation analytics, automated CHED report narratives, and a 5-layer anti-extraction Solid-3D Physical ID Inspector.  
+> And sixth, guarantee institutional security and reliability through 4-tier RBAC, RA 8293 copyright controls, and 376 passing automated unit tests backed by Playwright browser checks and GitHub Actions CI."*
 
 ---
 
@@ -171,17 +171,17 @@ graph TD
   ┌──────────────────────┐      ┌──────────▼───────────┐
   │ 4. CUTOVER &         │      │ 3. CONSTRUCTION      │
   │    VERIFICATION      │ <─── │ • 4-Tier Architecture│
-  │ • 74/74 Automated    │      │ • Motor & ChromaDB   │
-  │   Pytest Suite       │      │ • Local LLM Engine   │
+  │ • 376/376 Automated  │      │ • Motor & ChromaDB   │
+  │   Tests + Playwright │      │ • Qwen 2.5 / Gemma 4 │
   └──────────────────────┘      └──────────────────────┘
 ```
 
 * **Why RAD?** Fast iteration, continuous stakeholder prototyping, and rapid architectural refinement without heavy waterfall delays.
 * **4-Tier RAD Architecture:**
-  1. **Presentation Tier:** NiceGUI (FastAPI + Vue 3 + Quasar + Tailwind CSS)
-  2. **AI & Cognitive Tier:** Local Llama 3.2 3B, ChromaDB Vector Embeddings, RAG Pipeline
-  3. **Core Services Tier:** Authentication (JWT + Bcrypt), Ingestion, Attendance, Requisition, DRM Guards
-  4. **Persistence Tier:** Asynchronous MongoDB (Motor Driver) & Structured File Store
+  1. **Presentation Tier:** NiceGUI 3.4+ (FastAPI + Vue 3 + Quasar + Tailwind CSS + Offline Bundled PDF.js/EPUB.js/QR)
+  2. **AI & Cognitive Tier:** Local **Qwen 2.5 3B** (`llama-cpp-python`) & **Gemma 4 E4B** (`llama.cpp`), Hybrid RAG (ChromaDB + BM25 + CrossEncoder/ONNX), Offline RapidOCR
+  3. **Core Services Tier:** Authentication (HMAC-SHA256 JWT + Bcrypt), RBAC Policy, Ingestion, Attendance, Requisitions, Study Planner, 5-Layer Physical ID Shield
+  4. **Persistence Tier:** Asynchronous MongoDB 7.0 (Motor Driver), Append-Only SQLite3 WAL Telemetry + Mirror, and Protected Local Vault
 
 ---
 
@@ -190,9 +190,9 @@ graph TD
 > RAD was selected because its four iterative phases—Requirements Planning, User Design Prototyping, Construction, and Cutover—enabled us to rapidly build functional prototypes and refine them based on actual library workflows.  
 > Architecturally, we structured the software into four distinct tiers:  
 > A reactive Presentation Tier powered by NiceGUI and Vue 3;  
-> An AI Cognitive Tier hosting local Llama 3.2 3B and ChromaDB vector search;  
+> An AI Cognitive Tier hosting local Qwen 2.5 3B and Gemma 4 E4B alongside hybrid ChromaDB and BM25 vector search;  
 > A Core Services Tier managing role-based access control, institutional form exports, and business logic;  
-> And an asynchronous Persistence Tier backed by MongoDB Motor.  
+> And an asynchronous Persistence Tier backed by MongoDB Motor and append-only SQLite WAL telemetry.  
 > This separation guarantees modularity, sub-second response times, and effortless future extensibility."*
 
 ---
@@ -208,14 +208,14 @@ graph TD
   * **File Formats:** Ingestion, automated cover rendering, and reading for PDF, EPUB, DOCX, PPTX, and TXT.
   * **Institutional Forms:** Standard digital compliance for **FM-LIBS-009** (Visitor Logbook) and **FM-LIBS-002** (Book Request Form).
   * **Copyright DRM Protection:** Strict in-browser read-only viewing for students; download permissions restricted to librarians.
-  * **On-Premise AI:** 100% offline document Q&A, page citation chips, 4 summarization modes, and 3D flashcards.
-  * **Attendance Logistics:** Real-time camera QR scanning, barcode support, purpose tagging, dwell time, and CSV export.
-  * **Curricular Portal:** Faculty book acquisition tracking with 5-stage procurement lifecycle stepper.
+  * **On-Premise AI & Study Suite:** 100% offline hybrid RAG Q&A (Qwen 2.5 3B / Gemma 4 E4B), clickable page citation chips, extract-first 4-mode summarizer with offline RapidOCR, and Topic-First Study Planner (offline Multiple Choice Q&A & 3D flashcards).
+  * **Attendance & Identity Logistics:** Offline camera QR scanning (`html5-qrcode`), barcode support, purpose tagging, dwell time, RA 10173 staff-only gate access, CSV export, and Solid-3D 360° Physical ID Inspector with a 5-layer anti-extraction shield.
+  * **Patron & Curricular Portal:** Student Book Requests (upvoting, duplicate check, 5-pending quota) and Faculty Curriculum Requisitions with 5-stage procurement lifecycle stepper.
   * **Accreditation Ready:** Hourly foot-traffic charts and automated LLM-generated accreditation narratives.
 * **System Limitations (Deliberate Boundaries):**
   * **Hardware-Bound AI Inference:** Local LLM requires at least 8 GB RAM; inference speed is governed by host CPU/GPU specs.
-  * **Local Campus Network:** Deployed over NEMSU LAN; off-campus access requires secure VPN or reverse proxy.
-  * **Digital Text Layer Dependency:** Ingestion processes text-based documents; scanned image PDFs require OCR pre-processing.
+  * **Self-Hosted Network Deployment:** Optimized for NEMSU campus LAN or dedicated cloud VM; off-campus access requires HTTPS reverse proxy or tunnel.
+  * **OCR Page Budget:** Scanned image PDFs and uploaded lecture photos are supported offline via RapidOCR up to a configurable page budget (default 30 pages per pass) to protect host CPU responsiveness.
   * **Logistics Scope:** Attendance automates digital gate logs; it does not control physical motorized turnstiles.
 
 ---
@@ -225,7 +225,7 @@ graph TD
 > Within our scope: Libre-Library serves four user roles across NEMSU Tandag Campus. It natively parses and renders five academic document formats, conducts local vector-backed AI research, tracks doorway attendance in real time, generates ISO-standard institutional forms, and synthesizes accreditation analytics.  
 > Regarding limitations: first, our AI engine operates entirely offline without paid cloud APIs, which means inference throughput is governed by host hardware resources.  
 > Second, the platform is optimized for deployment on the local campus intranet.  
-> Third, document parsing relies on digital text streams; scanned physical books without an OCR layer must be pre-digitized.  
+> Third, while scanned documents and lecture images are handled offline via RapidOCR, OCR passes are bounded by a configurable page budget to preserve server responsiveness.  
 > And fourth, our attendance module manages digital visitor verification and logging, rather than controlling physical motorized turnstile barriers."*
 
 ---
@@ -317,16 +317,16 @@ graph TD
 * **FR 3: QR Attendance System & FM-LIBS-009:** Sub-second camera scanning, auto-toggle check-in/out, dwell tracking, Year Level logging, and official ISO `FM-LIBS-009` CSV export.
 * **FR 4: Faculty Book Requisition & FM-LIBS-002:** 5-stage procurement stepper (`Pending` $\rightarrow$ `Approved` $\rightarrow$ `Procurement` $\rightarrow$ `Available`), capturing publisher, copyright year, unit price, copies, total cost, and `FM-LIBS-002` CSV export.
 * **FR 5: Accreditation Analytics & AI Interpretation:** Program heatmaps, hourly traffic charts, and automated TARS LLM-generated narrative reports for CHED and AACCUP visits.
-* **FR 6: Socratic AI & Study Tools:** Local Llama 3.2 3B RAG with page citations, 4 summarizer modes, 3D flashcards.
-* **FR 7: Role-Based Access Control:** 4 tiers (`student`, `faculty`, `librarian`, `admin`) with JWT HS256 & Bcrypt.
-* **FR 8: Copyright DRM Access Control:** Read-only in-browser viewing for students/guests to enforce RA 8293; raw file downloads restricted to librarians and administrators.
+* **FR 6: On-Premise AI & Topic-First Study Tools:** Local **Qwen 2.5 3B / Gemma 4 E4B** hybrid RAG with clickable page citations, extract-first 4-mode summarizer with offline RapidOCR, and Topic-First Study Planner (offline Multiple Choice Q&A & 3D flashcards).
+* **FR 7: Role-Based Access Control & Identity:** 4 tiers (`student`, `faculty`, `librarian`, `admin`) with stdlib HMAC-SHA256 JWT, Bcrypt, and 5-layer anti-extraction Solid-3D Physical ID Inspector.
+* **FR 8: Copyright & Privacy Controls:** Role-gated circulation, RA 10173 staff-only attendance scanner/ledgers, and tamper-resistant WAL SQLite + MongoDB activity telemetry.
 
 #### Non-Functional Requirements (NFR)
-* **NFR 1 (Performance):** Sub-second QR scanning ($< 0.2\text{s}$), LRU-cached document parsing ($< 0.1\text{ms}$), DB query time ($< 1\text{ms}$).
-* **NFR 2 (Security):** 100% local inference protecting student IP; Bcrypt cost factor 12 password hashing; JWT route guards; RA 8293 copyright enforcement.
-* **NFR 3 (Reliability):** Thread-safe async queues, bounded connection pools, graceful local model offline fallback.
-* **NFR 4 (Cognitive Usability):** Adherence to 10 HCI cognitive laws (Fitts's, Miller's, Zeigarnik effect, Aesthetic-Usability).
-* **NFR 5 (Verification):** **74/74 unit and integration tests executing cleanly in 21.6 seconds** across all core modules.
+* **NFR 1 (Performance):** Sub-second QR scan ($< 0.2\text{s}$), instant SSR auth gate, 24h cache-busted covers, `libre-static-v2` PWA caching, and debounced mobile auth inputs.
+* **NFR 2 (Security):** 100% local inference protecting student IP; Bcrypt hashing; HMAC-SHA256 sessions; rate limiting; 5-layer Physical ID anti-extraction shield; CSV/XSS sanitization.
+* **NFR 3 (Reliability):** Thread-safe async queues, retryable background RAG indexing, append-only SQLite WAL + MongoDB mirror, and full `tools/backup.py` disaster recovery.
+* **NFR 4 (Cognitive Usability):** Adherence to 10 HCI cognitive laws, handheld-first thumb-zone reader scrubber & jump sheet, WCAG AA contrast, and Account & Accessibility Center.
+* **NFR 5 (Verification):** **376/376 automated unit tests passing cleanly** alongside Playwright browser checks, Ruff static analysis, Pyright type checking, and GitHub Actions CI.
 
 ---
 
@@ -337,7 +337,7 @@ graph TD
 > Non-functionally, our architecture excels across performance, security, and usability.  
 > Our QR scanner processes student badges in under 0.2 seconds. Document queries resolve in under 0.1 milliseconds thanks to thread-safe LRU caching.  
 > User data is protected through salted Bcrypt hashing and local offline model execution in strict compliance with RA 10173.  
-> Furthermore, the entire system is validated by 74 automated test cases passing in under 22 seconds.  
+> Furthermore, the entire system is validated by 376 automated unit tests, Playwright browser checks, and automated GitHub Actions CI.  
 > With our requirements established, I now turn over the floor to Kieser Loren and our team for the live system demonstration."*
 
 ---
@@ -364,10 +364,10 @@ graph TD
 │       │                      │                      │ • Persistent Progress │
 │       │                      │                      │ • Verify DRM Lock     │
 ├───────┼──────────────────────┼──────────────────────┼───────────────────────┤
-│ **3** │ TARS Socratic AI &   │ Kieser Loren         │ • Local RAG Inference │
-│       │ Pedagogical Tools    │                      │ • Page Citation Chips │
-│       │                      │                      │ • 4-Mode Summarizer   │
-│       │                      │                      │ • 3D Interactive Flip │
+│ **3** │ TARS Local AI &      │ Kieser Loren         │ • Qwen 2.5 / Gemma 4  │
+│       │ Study Planner Suite  │                      │ • Page Citation Chips │
+│       │                      │                      │ • Offline OCR Summary │
+│       │                      │                      │ • Topic Q&A & Cards   │
 ├───────┼──────────────────────┼──────────────────────┼───────────────────────┤
 │ **4** │ Requisition Stepper, │ Josepito Quezada     │ • Submit FM-LIBS-002  │
 │       │ FM-LIBS-002 Export & │                      │ • 5-Stage Step Update │
@@ -388,12 +388,12 @@ graph TD
 > Next, Emmanuel navigates to the ingestion portal. He uploads an academic document. In the background, PyMuPDF extracts high-resolution cover art, extracts text chunks, and vectors them into ChromaDB. As he opens the book, the system tracks his exact page position, fulfilling the Zeigarnik effect on the user dashboard. Notice the '🔒 Read-Only' badge: students can study in-browser, but raw file downloads are protected under RA 8293.  
 > 
 > **[Step 3: TARS On-Premise AI & Study Tools — Kieser]**  
-> Now, we demonstrate TARS, our local AI research assistant. I will ask TARS a technical question scoped directly to our ingested textbook. Running 100% locally on quantized Llama 3.2 3B weights with zero internet connection, TARS streams the response and provides clickable citation chips linking to the exact page passage. Additionally, we showcase our 4-mode summarizer and 3D flip study flashcards synthesized in seconds.  
+> Now, we demonstrate TARS, our local AI research assistant. I will ask TARS a technical question scoped directly to our ingested textbook. Running 100% locally on quantized Qwen 2.5 3B or Gemma 4 E4B weights with zero internet connection, TARS streams the response and provides clickable citation chips linking directly to the exact page passage. Additionally, we showcase our extract-first 4-mode summarizer with offline RapidOCR and our Topic-First Study Planner with offline Multiple Choice Q&A and 3D flip flashcards.  
 > 
 > **[Step 4: Requisitions, FM-LIBS-002 & Accreditation Analytics — Josepito]**  
-> Finally, Josepito demonstrates administrative operations: a faculty member submits a syllabus coursebook request complete with publisher, copyright year, and estimated price. The librarian advances it through our 5-stage procurement stepper and clicks 'Export FM-LIBS-002 (CSV)' to produce the formal Book Request Form. Over on the Analytics dashboard, real-time college heatmaps and hourly foot-traffic charts render dynamically. With one click on 'Export Accreditation Report', TARS synthesizes an automated narrative report ready for CHED and AACCUP auditors.  
+> Finally, Josepito demonstrates administrative operations: students submit and upvote book requests while faculty submit syllabus coursebook requisitions complete with publisher, copyright year, and estimated price. The librarian advances them through our 5-stage procurement stepper and clicks 'Export FM-LIBS-002 (CSV)' to produce the formal Book Request Form. Over on the Analytics dashboard, real-time college heatmaps and hourly foot-traffic charts render dynamically. With one click on 'Export Accreditation Report', TARS synthesizes an automated narrative report ready for CHED and AACCUP auditors.  
 > 
-> Respected panel, Libre-Library is complete, validated with 74 passing automated tests, and ready for institutional deployment. We now welcome your questions and feedback. Thank you very much!"*
+> Respected panel, Libre-Library is complete, validated with 376 passing automated tests plus Playwright browser checks, and ready for institutional deployment. We now welcome your questions and feedback. Thank you very much!"*
 
 ---
 
@@ -401,10 +401,10 @@ graph TD
 
 | Potential Panel Question | Recommended Technical Defense Response |
 | :--- | :--- |
-| **Q1: "Why use local Llama 3.2 instead of ChatGPT or Claude API?"** | *"Commercial cloud APIs require sending student research drafts to overseas cloud databases, violating data sovereignty under the **Philippine Data Privacy Act of 2012 (RA 10173)**. Local execution guarantees 100% data sovereignty, eliminates recurring monthly dollar subscription fees, and functions reliably during campus internet outages."* |
-| **Q2: "How does the system comply with copyright laws (RA 8293) if documents are digitized?"** | *"We enforce institutional read-only DRM. Students and guest users can read documents in-browser with persistent progress tracking, but cannot download raw source files. The download button is restricted by role guards strictly to authorized librarians and administrators."* |
-| **Q3: "How does Libre-Library improve upon NEMSU's existing Follett Destiny OPAC?"** | *"Destiny OPAC indexes only basic bibliographic metadata like author, title, and call number. If a student searches for a concept discussed inside Chapter 5 of a textbook, Destiny returns zero hits. Libre-Library vectors full document text into ChromaDB, enabling semantic natural language search and conversational Q&A with exact page citation chips."* |
-| **Q4: "How does the QR gate prevent doorway bottlenecks during peak morning hours?"** | *"Our QR scan engine runs asynchronously with MongoDB Motor non-blocking queries, recording check-ins in under 0.2 seconds ($< 200\text{ms}$). This eliminates the 30-second pen-and-paper signature delay at the door."* |
-| **Q5: "How does the system support institutional ISO 9001:2015 library standards?"** | *"We implemented exact digital schemas for standard forms: **FM-LIBS-009** (Library User's Logbook Form) capturing student ID, year level, purpose, and dwell time, and **FM-LIBS-002** (Book Request Form) capturing publisher, copyright year, unit price, copies, and total procurement budget, both exportable to official CSV format."* |
-| **Q6: "What is your testing methodology and test coverage?"** | *"We execute **74 automated unit and integration tests** covering RBAC permissions, Bcrypt hashing, JWT expiration, LRU caching, QR scan throughput, FM-LIBS-009/002 exports, and RAG vector retrieval, running cleanly in 21.6 seconds."* |
-| **Q7: "What happens if the local AI server hardware is low-spec or lacks a dedicated GPU?"** | *"We utilize quantized 4-bit (Q4_K_M) Qwen 2.5 3B GGUF model weights running offline via llama-cpp-python with 100% CUDA GPU offloading (e.g. RTX 3050 Laptop GPU) and graceful CPU fallback. The quantized model consumes only ~1.96GB of storage and runs with ultra-fast 3–5 second token latency (~25 tokens/sec)."* |
+| **Q1: "Why use local Qwen 2.5 / Gemma 4 instead of ChatGPT or Claude API?"** | *"Commercial cloud APIs require sending student research drafts to overseas cloud databases, violating data sovereignty under the **Philippine Data Privacy Act of 2012 (RA 10173)**. Local execution guarantees 100% data sovereignty, eliminates recurring monthly dollar subscription fees, and functions reliably during campus internet outages."* |
+| **Q2: "How does the system comply with copyright laws (RA 8293) and protect student IDs?"** | *"Circulation permissions are centrally enforced via 4-tier RBAC, and student Physical ID images are stored in a private gitignored vault behind a 5-layer anti-extraction shield (authenticated route, 90-second viewer-bound HMAC tokens, canvas rendering with revoked object URLs, forensic pixel watermark, and right-click/print blocking)."* |
+| **Q3: "How does Libre-Library improve upon NEMSU's existing Follett Destiny OPAC?"** | *"Destiny OPAC indexes only basic bibliographic metadata like author, title, and call number. If a student searches for a concept discussed inside Chapter 5 of a textbook, Destiny returns zero hits. Libre-Library vectors full document text into ChromaDB with BM25 hybrid search and CrossEncoder reranking, enabling semantic natural language search and conversational Q&A with exact page citation chips."* |
+| **Q4: "How does the QR gate prevent doorway bottlenecks during peak morning hours?"** | *"Our offline-bundled QR scan engine (`html5-qrcode`) runs asynchronously with MongoDB Motor non-blocking queries, recording check-ins in under 0.2 seconds ($< 200\text{ms}$). This eliminates the 30-second pen-and-paper signature delay at the door."* |
+| **Q5: "How does the system support institutional ISO 9001:2015 library standards?"** | *"We implemented exact digital schemas for standard forms: **FM-LIBS-009** (Library User's Logbook Form) capturing student ID, year level, purpose, and dwell time, and **FM-LIBS-002** (Book Request Form) capturing publisher, copyright year, unit price, copies, and total procurement budget, both exportable to formula-sanitized CSV format."* |
+| **Q6: "What is your testing methodology and test coverage?"** | *"We execute **376 automated unit tests** covering RBAC permissions, Bcrypt hashing, HMAC-SHA256 sessions, rate limiting, QR scan throughput, FM-LIBS-009/002 exports, Physical ID security, offline summarizer/planner, and RAG retrieval, plus Playwright end-to-end browser checks, Ruff, and Pyright on GitHub Actions CI."* |
+| **Q7: "What happens if the local AI server hardware is low-spec or lacks a dedicated GPU?"** | *"We support quantized 4-bit (Q4_K_M) **Qwen 2.5 3B** GGUF weights via `llama-cpp-python` (~1.96 GB) and **Gemma 4 E4B** via local `llama.cpp` server with CUDA GPU offloading and automatic CPU fallback. Extract-first TF-IDF + MMR summarization, RapidOCR, offline quizzes, and 3D flashcards also run cleanly with zero GPU required."* |

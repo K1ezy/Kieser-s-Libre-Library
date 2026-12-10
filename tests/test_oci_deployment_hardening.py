@@ -2,7 +2,9 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+import os
 import unittest
+from unittest.mock import patch
 
 from core.ai_engine import llm_engine
 from core.auth.rate_limit import extract_client_ip
@@ -91,6 +93,7 @@ class TestOCIDeploymentArtifacts(unittest.TestCase):
             "no-new-privileges:true",
             "--wiredTigerCacheSizeGB",
             "max-size:",
+            "LIBRE_TELEMETRY_DB=/app/data/libre_library.db",
         ):
             self.assertIn(required, text, f"Missing required directive in docker-compose.prod.yml: {required}")
 
@@ -129,6 +132,16 @@ class TestOCIDeploymentArtifacts(unittest.TestCase):
         self.assertIn("$3", md_text)
         self.assertIn("VM.Standard.A1.Flex", md_text)
         self.assertIn("tools/backup.py", md_text)
+
+    def test_backup_default_paths_resolve_cleanly(self):
+        from tools import backup as backup_mod
+
+        targets = backup_mod._default_file_targets()
+        self.assertIn("user_ids", targets)
+        self.assertTrue(str(targets["user_ids"]).endswith(str(Path("data") / "user_ids")))
+
+        with patch.dict(os.environ, {"LIBRE_TELEMETRY_DB": "/app/data/libre_library.db"}):
+            self.assertEqual(backup_mod._default_telemetry_db_path(), Path("/app/data/libre_library.db"))
 
 
 if __name__ == "__main__":

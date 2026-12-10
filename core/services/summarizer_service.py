@@ -177,14 +177,16 @@ class SummarizerService:
         """Extracts cached page/chapter structure asynchronously with expanded OCR budget."""
         if not file_path or not Path(file_path).exists():
             return []
-        return await run.io_bound(
-            lambda: extract_document_structure(
-                file_path,
-                enable_ocr=True,
-                max_ocr_pages=max_ocr_pages,
-                progress_callback=progress_callback,
+        return (
+            await run.io_bound(
+                lambda: extract_document_structure(
+                    file_path,
+                    enable_ocr=True,
+                    max_ocr_pages=max_ocr_pages,
+                    progress_callback=progress_callback,
+                )
             )
-        )
+        ) or []
 
     @staticmethod
     async def extract_from_uploaded_images(
@@ -208,7 +210,7 @@ class SummarizerService:
                         'source': 'ocr',
                     })
             return pages
-        return await run.io_bound(_run)
+        return (await run.io_bound(_run)) or []
 
     @staticmethod
     async def generate_quick_summary(
@@ -241,6 +243,16 @@ class SummarizerService:
                 page_end=page_end,
             )
         )
+        if result is None:
+            result = build_extractive_summary(
+                pages,
+                title=title,
+                book_id=book_id,
+                mode=mode,
+                length=length,
+                page_start=page_start,
+                page_end=page_end,
+            )
         if cache_key is not None and result.markdown:
             put_cached_summary(cache_key, result)
         return result

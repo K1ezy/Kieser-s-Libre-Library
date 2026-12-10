@@ -9,6 +9,7 @@ import argparse
 import asyncio
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -50,14 +51,16 @@ def _default_file_targets() -> Dict[str, Path]:
     return {
         "books": settings.BOOKS_INFO_DIR,
         "chroma_db": settings.CHROMA_PATH,
-        "user_ids": settings.DATA_DIR / "user_ids",
+        "user_ids": settings.BASE_DIR / "data" / "user_ids",
         "profile_uploads": settings.BASE_DIR / "static" / "uploads",
     }
 
 
 def _default_telemetry_db_path() -> Path:
-    from core.services.telemetry_store import resolve_default_db_path
-    return resolve_default_db_path()
+    env_db = os.environ.get("LIBRE_TELEMETRY_DB", "").strip()
+    if env_db:
+        return Path(env_db)
+    return settings.BASE_DIR / "libre_library.db"
 
 
 def _sqlite_online_backup(src_db: Path, dst_db: Path) -> bool:

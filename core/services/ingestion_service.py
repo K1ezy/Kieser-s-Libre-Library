@@ -124,7 +124,7 @@ class IngestionService:
             from core.utils.cover_manager import cover_manager
 
             await report(3, 6, "Metadata Extraction", "Parsing document structure & extracting embedded metadata...", 45, "info")
-            local_meta = await run.io_bound(extract_local_file_metadata, file_path)
+            local_meta = await run.io_bound(extract_local_file_metadata, file_path) or {}
             clean_title = local_meta.get('title') or clean_filename.replace(ext, "").replace("_", " ").replace("-", " ").strip().title()
             authors = local_meta.get('authors') or ["Unknown"]
             display_author = authors[0] if authors else "Unknown"
@@ -153,15 +153,20 @@ class IngestionService:
             try:
                 subjects_list = local_meta.get('subjects', [])
                 category_val = subjects_list[0] if subjects_list else "General"
-                facts_learned = await run.io_bound(
-                    tars_archive.ingest_document,
-                    str(file_path),
-                    clean_filename,
-                    book_id,
-                    clean_title,
-                    False,
-                    display_author,
-                    category_val,
+                facts_learned = int(
+                    (
+                        await run.io_bound(
+                            tars_archive.ingest_document,
+                            str(file_path),
+                            clean_filename,
+                            book_id,
+                            clean_title,
+                            False,
+                            display_author,
+                            category_val,
+                        )
+                    )
+                    or 0
                 )
                 if facts_learned == 0:
                     indexing_status = "failed"
@@ -312,20 +317,25 @@ class IngestionService:
 
                 try:
                     filename = Path(resolved_path).name if resolved_path else f"{title}.pdf"
-                    chunks = await run.io_bound(
-                        tars_archive.reindex_document,
-                        resolved_path,
-                        filename,
-                        book_id,
-                        title,
-                        display_author,
-                        category,
-                        False,  # CRITICAL: Defer BM25 rebuild until entire batch finishes!
-                        enable_ocr,
-                        max_ocr_pages,
-                        enable_metadata_fallback,
-                        sub_progress_reporter,
-                        b,  # book_doc for catalog metadata fallback
+                    chunks = int(
+                        (
+                            await run.io_bound(
+                                tars_archive.reindex_document,
+                                resolved_path,
+                                filename,
+                                book_id,
+                                title,
+                                display_author,
+                                category,
+                                False,  # CRITICAL: Defer BM25 rebuild until entire batch finishes!
+                                enable_ocr,
+                                max_ocr_pages,
+                                enable_metadata_fallback,
+                                sub_progress_reporter,
+                                b,  # book_doc for catalog metadata fallback
+                            )
+                        )
+                        or 0
                     )
 
                     if chunks > 0:

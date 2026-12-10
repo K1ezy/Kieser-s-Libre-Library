@@ -33,6 +33,7 @@ services:
       - FORWARDED_ALLOW_IPS=127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8
       - CORS_ALLOWED_ORIGINS=https://${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
       - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in .env}
+      - LIBRE_TELEMETRY_DB=/app/data/libre_library.db
       - GPU_LAYERS=0
       - LOCAL_LLM_THREADS=${LOCAL_LLM_THREADS:-2}
       - LOCAL_LLM_BATCH_THREADS=${LOCAL_LLM_BATCH_THREADS:-2}

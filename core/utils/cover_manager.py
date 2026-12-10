@@ -111,7 +111,7 @@ class CoverManager:
             for item in book.get_items():
                 if item.get_type() == ebooklib.ITEM_COVER or ('cover' in item.get_name().lower() and 'image' in (item.media_type or '')):
                     content = item.get_content()
-                    if content and len(content) > 1000:
+                    if isinstance(content, bytes) and len(content) > 1000:
                         img = Image.open(io.BytesIO(content))
                         if cls._optimize_and_save_image(img, output_path):
                             return True
