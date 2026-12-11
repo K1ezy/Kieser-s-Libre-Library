@@ -73,6 +73,7 @@ class SecurityHeadersMiddleware:
                     (b"x-content-type-options", b"nosniff"),
                     (b"referrer-policy", b"same-origin"),
                     (b"x-frame-options", b"SAMEORIGIN"),
+                    (b"permissions-policy", b"camera=(self), microphone=(), geolocation=()"),
                     (b"content-security-policy-report-only", _CSP_REPORT_ONLY.encode("latin1")),
                 ]
                 if is_https:

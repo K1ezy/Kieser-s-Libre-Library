@@ -28,6 +28,7 @@ backups/
 
 # NiceGUI / App Local Storage
 .nicegui/
+logs/
 *.log
 
 # IDE & OS
