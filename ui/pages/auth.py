@@ -154,6 +154,41 @@ def _bind_enter_submit(field, handler) -> None:
     )
 
 
+def _build_institutional_id_guard_js(element_id: int) -> str:
+    """Format the native signup field before Quasar's debounced model update."""
+    return rf"""(() => {{
+        const wrap = document.getElementById('c{element_id}');
+        const inp = wrap?.tagName === 'INPUT' ? wrap : wrap?.querySelector('input');
+        if (!inp || inp.dataset.libreIdGuardBound) return;
+        inp.dataset.libreIdGuardBound = '1';
+        let redispatching = false;
+
+        inp.addEventListener('input', (event) => {{
+            if (redispatching || event.isComposing) return;
+            const raw = inp.value;
+            const digits = raw.replace(/\D/g, '').slice(0, 7);
+            const formatted = digits.length > 2 ? digits.slice(0, 2) + '-' + digits.slice(2) : digits;
+            if (formatted === raw) return;
+
+            const cursor = inp.selectionStart ?? raw.length;
+            const digitIndex = Math.min(digits.length, raw.slice(0, cursor).replace(/\D/g, '').length);
+            // Keep the caret on the appropriate side when a deletion crosses the separator.
+            const afterSeparator = digitIndex === 2 && (raw[cursor - 1] === '-' || event.inputType === 'deleteContentForward');
+            const caret = digitIndex + Number(digits.length > 2 && (digitIndex > 2 || afterSeparator));
+
+            event.stopImmediatePropagation();
+            inp.value = formatted;
+            inp.setSelectionRange(caret, caret);
+            redispatching = true;
+            try {{
+                inp.dispatchEvent(new Event('input', {{ bubbles: true }}));
+            }} finally {{
+                redispatching = false;
+            }}
+        }}, {{ capture: true }});
+    }})()"""
+
+
 def _build_password_strength_js(element_id: int) -> str:
     """Bind a pure client-side native DOM input listener (0 WebSocket traffic) for live password strength."""
     common_json = json.dumps(sorted(COMMON_PASSWORDS))
@@ -236,7 +271,7 @@ def _render_auth_header(
     logo_size = (
         'w-[84px] sm:w-[116px] h-auto object-contain shrink-0'
         if compact
-        else 'w-[112px] sm:w-[138px] h-auto object-contain shrink-0'
+        else 'w-[116px] min-[360px]:w-[132px] sm:w-[156px] lg:w-[172px] h-auto object-contain shrink-0'
     )
     eyebrow_cls = (
         'hidden sm:inline-flex text-xs font-bold uppercase tracking-[0.14em] text-indigo-600 '
@@ -248,12 +283,12 @@ def _render_auth_header(
     title_cls = (
         'text-xl sm:text-[1.7rem] font-extrabold text-slate-900 tracking-tight leading-tight'
         if compact
-        else 'text-2xl sm:text-[1.75rem] font-extrabold text-slate-900 tracking-tight leading-tight'
+        else 'text-2xl sm:text-3xl lg:text-[2rem] font-extrabold text-slate-900 tracking-tight leading-tight'
     )
     subtitle_cls = (
         'text-xs sm:text-sm text-slate-600 leading-snug max-w-[44ch]'
         if compact
-        else 'text-sm text-slate-600 leading-snug max-w-[38ch]'
+        else 'text-sm sm:text-[0.95rem] text-slate-600 leading-snug max-w-[40ch]'
     )
 
     with ui.column().classes(header_spacing):
@@ -276,8 +311,15 @@ async def login_page(next_path: str = '/'):
     registered_role = app.storage.user.pop('signup_role', '')
     assigned_id_display = app.storage.user.pop('just_registered_id', '')
 
-    with ui.column().classes('w-full min-h-[100svh] items-center justify-start sm:justify-center bg-slate-50 p-3 pb-24 sm:p-8 libre-auth-page'):
-        with ui.card().classes('w-full max-w-[520px] p-5 sm:p-10 gap-2 sm:gap-4 shadow-lg sm:shadow-2xl border border-slate-200/90 bg-white rounded-3xl libre-auth-card'):
+    with ui.column().classes(
+        'w-full min-h-[100svh] items-center justify-center bg-slate-50 '
+        'px-3 py-5 min-[360px]:px-4 sm:p-8 libre-auth-page libre-auth-login'
+    ):
+        with ui.card().classes(
+            'w-full my-auto max-w-[580px] lg:max-w-[620px] p-5 min-[360px]:p-6 sm:p-10 lg:p-12 '
+            'gap-3 min-[360px]:gap-3.5 sm:gap-4 shadow-lg sm:shadow-2xl '
+            'border border-slate-200/90 bg-white rounded-3xl libre-auth-card'
+        ):
             _render_auth_header(
                 'Welcome Back',
                 'Sign in with your Institutional ID (YY-NNNNN), username, or email to continue reading.',
@@ -429,7 +471,7 @@ async def login_page(next_path: str = '/'):
             _bind_enter_submit(identifier, try_login)
             _bind_enter_submit(pwd, try_login)
 
-            login_btn = ui.button('Sign In', on_click=try_login).classes(BTN_STYLE)
+            login_btn = ui.button('Sign In', on_click=try_login).classes(BTN_STYLE).classes('min-h-[48px]', remove='min-h-[44px]')
 
             with ui.row().classes('w-full justify-center items-center mt-6 gap-1 text-sm'):
                 ui.label("Don't have an account?").classes('text-slate-600')
@@ -441,7 +483,7 @@ async def signup_page(next_path: str = '/'):
     step_state = {'step': 1}
 
     with ui.column().classes('w-full min-h-[100svh] items-center justify-start sm:justify-center bg-slate-50 p-3 pb-24 sm:p-8 sm:py-12 libre-auth-page'):
-        with ui.card().classes('w-full max-w-[580px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-lg sm:shadow-2xl border border-slate-200/90 bg-white rounded-3xl libre-auth-card'):
+        with ui.card().classes('w-full max-w-[580px] lg:max-w-[620px] p-4 sm:p-10 gap-2 sm:gap-4 shadow-lg sm:shadow-2xl border border-slate-200/90 bg-white rounded-3xl libre-auth-card'):
             _render_auth_header(
                 'Create Student Account',
                 'Set up your student library pass. Faculty and staff accounts are provisioned by an administrator.',
@@ -471,7 +513,8 @@ async def signup_page(next_path: str = '/'):
                     label='Registered Institutional ID *',
                     placeholder='e.g. 23-00125',
                 ).classes('w-full text-base').props(
-                    'rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="next" inputmode="numeric" autocomplete="off" aria-describedby="su-id-err"'
+                    'rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="next" '
+                    'inputmode="numeric" autocomplete="off" aria-describedby="su-id-err" maxlength="8"'
                 )
                 with institutional_id_input.add_slot('prepend'):
                     ui.icon('badge').classes('text-indigo-600')
@@ -481,11 +524,12 @@ async def signup_page(next_path: str = '/'):
 
                 def _on_signup_id_blur():
                     raw = institutional_id_input.value or ''
-                    formatted = _auto_format_institutional_id(raw)
+                    formatted = _auto_format_institutional_id(re.sub(r'[^0-9]', '', raw))
                     if formatted != raw:
                         institutional_id_input.value = formatted
                     _set_field_error(institutional_id_input, id_err, '')
 
+                ui.timer(0.05, lambda: ui.run_javascript(_build_institutional_id_guard_js(institutional_id_input.id)), once=True)
                 institutional_id_input.on('blur', _on_signup_id_blur)
 
                 username = ui.input(label='Username *', placeholder='At least 3 characters (no hyphens)').classes(INPUT_CLASSES).props('rounded outlined stack-label dense debounce="200" input-class="text-base" enterkeyhint="next" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="su-user-err"')

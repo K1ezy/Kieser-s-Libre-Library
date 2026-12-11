@@ -64,31 +64,23 @@ def continue_reading_card(book_prog: Dict[str, Any]):
         'p-2.5 sm:p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs '
         'hover:shadow-md hover:border-indigo-300 transition-all flex flex-col justify-between gap-3 sm:gap-4'
     ):
-        with ui.row().classes('items-stretch gap-2 sm:gap-5 w-full flex-nowrap'):
+        with ui.row().classes('items-stretch gap-3 sm:gap-5 w-full flex-nowrap'):
             # Book Cover Thumbnail (Click to preview full-size cover image only)
             with ui.element('div').classes(
-                'w-12 sm:w-28 md:w-32 lg:w-36 xl:w-40 aspect-[2/3] rounded-xl overflow-hidden bg-slate-100 '
-                'relative shrink-0 border border-slate-200/70 shadow-xs cursor-pointer group'
+                'w-20 min-[360px]:w-24 sm:w-28 md:w-32 lg:w-36 xl:w-40 aspect-[2/3] '
+                'rounded-xl overflow-hidden bg-slate-100 '
+                'relative shrink-0 border border-slate-200/70 shadow-xs cursor-pointer'
             ).style('aspect-ratio: 2/3;').on(
                 'click', lambda t=b_title, c=cover_url: open_cover_dialog(t, c, image_only=True)
             ):
-                ui.image(cover_url).classes('w-full h-full object-cover group-hover:scale-105 transition-transform duration-300')
-                with ui.element('div').classes(
-                    'absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 '
-                    'flex flex-col items-center justify-center gap-1 text-white backdrop-blur-[2px]'
-                ):
-                    ui.icon('zoom_in', size='1.75rem')
-                    ui.label('Preview Cover').classes('text-xs font-bold tracking-wider uppercase drop-shadow')
-                with ui.element('div').classes(
-                    f'absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 px-1.5 sm:px-2 py-0.5 rounded text-xs font-black border shadow-xs {txt_col} {bg_col}'
-                ):
-                    ui.label(file_type)
+                ui.image(cover_url).props('fit=contain ratio=0.6666667 alt=""').classes('w-full h-full')
                 ui.tooltip('Click to preview full-size cover')
 
             # Book Title & Author
-            with ui.column().classes('gap-1 flex-1 min-w-0 justify-center self-stretch py-0.5'):
-                ui.label(b_title).classes('font-bold text-sm sm:text-base md:text-lg text-slate-900 leading-snug line-clamp-2')
-                ui.label(f"by {b_author}").classes('text-xs sm:text-sm text-slate-500 truncate')
+            with ui.column().classes('gap-1 min-w-0 flex-1 justify-center self-stretch py-0.5'):
+                ui.label(b_title).classes('font-bold text-sm sm:text-base md:text-lg text-slate-900 leading-snug break-words line-clamp-2')
+                ui.label(f"by {b_author}").classes('text-xs sm:text-sm text-slate-500 max-w-full truncate')
+                ui.label(file_type).classes(f'px-2 py-0.5 rounded-full text-xs font-bold border {txt_col} {bg_col}')
 
         # Action Buttons
         with ui.row().classes('w-full justify-end items-center gap-2 pt-2.5 border-t border-slate-100'):

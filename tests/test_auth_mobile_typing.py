@@ -1,15 +1,20 @@
 """Regression tests for handheld/mobile keyboard smoothness and zero-storm typing on /login and /signup."""
 
+from inspect import getsource
 from pathlib import Path
 import unittest
 
 from ui.pages.auth import (
     _auto_format_institutional_id,
+    _build_institutional_id_guard_js,
     _build_lockout_countdown_js,
     _format_lockout_message,
     _password_strength,
     _set_field_error,
+    login_page,
+    signup_page,
 )
+from ui.pages.home import continue_reading_card
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -84,6 +89,51 @@ class TestAuthMobileTyping(unittest.TestCase):
         self.assertEqual(_auto_format_institutional_id('23-00125'), '23-00125')
         self.assertEqual(_auto_format_institutional_id('23'), '23')
         self.assertEqual(_auto_format_institutional_id('kieser'), 'kieser')
+
+    def test_signup_id_guard_formats_native_input_and_binds_once(self):
+        js = _build_institutional_id_guard_js(123)
+        self.assertIn("getElementById('c123')", js)
+        self.assertIn('if (!inp || inp.dataset.libreIdGuardBound) return', js)
+        self.assertIn("inp.dataset.libreIdGuardBound = '1'", js)
+        self.assertIn(r"raw.replace(/\D/g, '').slice(0, 7)", js)
+        self.assertIn("digits.length > 2 ? digits.slice(0, 2) + '-' + digits.slice(2) : digits", js)
+        self.assertIn('if (formatted === raw) return', js)
+        self.assertIn('inp.setSelectionRange(caret, caret)', js)
+        self.assertIn("inp.dispatchEvent(new Event('input', { bubbles: true }))", js)
+
+    def test_id_length_limit_and_guard_are_signup_only(self):
+        signup_src = getsource(signup_page)
+        login_src = getsource(login_page)
+        id_field = signup_src.split('institutional_id_input = ui.input(', 1)[1].split('.add_slot(', 1)[0]
+        self.assertIn('maxlength="8"', id_field)
+        self.assertIn('debounce="200"', id_field)
+        self.assertIn('inputmode="numeric"', id_field)
+        self.assertIn('_build_institutional_id_guard_js(institutional_id_input.id)), once=True)', signup_src)
+        self.assertIn("institutional_id_input.on('blur', _on_signup_id_blur)", signup_src)
+        self.assertNotIn('institutional_id_input.on_value_change', signup_src)
+        self.assertNotIn('maxlength=', login_src)
+        self.assertNotIn('_build_institutional_id_guard_js', login_src)
+
+    def test_login_card_centers_and_scales_while_signup_keeps_mobile_alignment(self):
+        login_src = getsource(login_page)
+        signup_src = getsource(signup_page)
+        for classes in ('items-center justify-center', 'libre-auth-page libre-auth-login', 'my-auto', 'min-h-[48px]'):
+            self.assertIn(classes, login_src)
+        for source in (login_src, signup_src):
+            self.assertIn('max-w-[580px] lg:max-w-[620px]', source)
+        self.assertIn('justify-start sm:justify-center', signup_src)
+
+    def test_readers_show_pages_loading_copy(self):
+        for viewer, old_label in (('epub', 'Loading book coordinates...'), ('pdf', 'Loading PDF coordinates...')):
+            with self.subTest(viewer=viewer):
+                html = (REPO_ROOT / 'static' / f'{viewer}-viewer' / 'index.html').read_text(encoding='utf-8')
+                self.assertIn('<span id="page-info">Loading pages...</span>', html)
+                self.assertNotIn(old_label, html)
+
+    def test_continue_reading_card_uses_larger_mobile_cover_sizes(self):
+        card_src = getsource(continue_reading_card)
+        self.assertIn('w-20 min-[360px]:w-24 sm:w-28 md:w-32 lg:w-36 xl:w-40 aspect-[2/3]', card_src)
+        self.assertNotIn('w-12 ', card_src)
 
     def test_password_strength_tiers(self):
         label_empty, _, prog_empty = _password_strength('')
